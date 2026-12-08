@@ -65,8 +65,8 @@ pub fn volume_id(path: &Path) -> Option<String> {
         file_id::FileId::LowRes {
             volume_serial_number,
             ..
-        }
-        | file_id::FileId::HighRes {
+        } => Some(format!("{volume_serial_number:x}")),
+        file_id::FileId::HighRes {
             volume_serial_number,
             ..
         } => Some(format!("{volume_serial_number:x}")),
