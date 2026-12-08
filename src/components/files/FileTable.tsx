@@ -4,19 +4,12 @@ import type { FileFilter, FileRow, FileSort, SortKey, Workspace } from "../../li
 import { extBadge, useFileRows, useFileTotal } from "../../lib/files";
 import { formatBytes, formatModified, missingFor } from "../../lib/format";
 import { useWorkspaces } from "../../lib/queries";
-import { ArrowIcon, CheckIcon, MoreIcon, PinIcon, XIcon } from "../icons";
+import { ArrowIcon, MoreIcon, PinIcon } from "../icons";
 import { REVEAL_LABEL, revealFile } from "../../lib/fileActions";
 
 const ROW_HEIGHT = 46;
 
 type OpenMenu = (file: FileRow, x: number, y: number) => void;
-
-export type Suggestions = {
-  rows: FileRow[];
-  onAccept: (f: FileRow) => void;
-  onReject: (f: FileRow) => void;
-  busy: boolean;
-};
 
 type Props = {
   filter: FileFilter;
@@ -26,7 +19,6 @@ type Props = {
   showWorkspace: boolean;
   onTag: (tag: string) => void;
   openMenu: OpenMenu;
-  suggestions?: Suggestions;
   empty: ReactNode;
 };
 
@@ -41,7 +33,7 @@ const COLUMNS: { key: SortKey | null; label: string; className?: string }[] = [
  * pages they fall in are fetched, so it stays smooth with 50,000 files.
  */
 export function FileTable(props: Props) {
-  const { filter, sort, onSort, showWorkspace, suggestions } = props;
+  const { filter, sort, onSort, showWorkspace } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [margin, setMargin] = useState(0);
@@ -62,10 +54,10 @@ export function FileTable(props: Props) {
   const end = (items[items.length - 1]?.index ?? 0) + 1;
   const rows = useFileRows(filter, sort, start, end);
 
-  // The header and suggestions sit above the list inside the same scroller.
+  // The header sits above the list inside the same scroller.
   useLayoutEffect(() => {
     if (listRef.current) setMargin(listRef.current.offsetTop);
-  }, [suggestions?.rows.length, total]);
+  }, [total]);
 
   // A new filter or sort starts at the top.
   const resetKey = JSON.stringify([filter, sort]);
@@ -75,8 +67,7 @@ export function FileTable(props: Props) {
 
   const wsById = new Map(workspaces?.map((w) => [w.id, w]));
   const cls = showWorkspace ? "ftable with-ws" : "ftable";
-  const hasSuggestions = !!suggestions && suggestions.rows.length > 0;
-  const nothing = total === 0 && !hasSuggestions && !loading;
+  const nothing = total === 0 && !loading;
 
   function header(key: SortKey | null, label: string, className?: string) {
     if (!key) {
@@ -117,11 +108,6 @@ export function FileTable(props: Props) {
           {header("size", "Size", "num")}
           <span aria-hidden="true" />
         </div>
-
-        {hasSuggestions &&
-          suggestions.rows.map((f) => (
-            <SuggestionRow key={f.id} file={f} s={suggestions} openMenu={props.openMenu} />
-          ))}
 
         {(error ?? rows.error) && (
           <p className="form-error ftable-msg" role="alert">
@@ -258,54 +244,5 @@ function MenuButton({ file, openMenu }: { file: FileRow; openMenu: OpenMenu }) {
         <MoreIcon size={15} />
       </button>
     </span>
-  );
-}
-
-function SuggestionRow({ file: f, s, openMenu }: { file: FileRow; s: Suggestions; openMenu: OpenMenu }) {
-  return (
-    <div
-      className="frow suggested"
-      role="row"
-      onDoubleClick={() => revealFile(f)}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        openMenu(f, e.clientX, e.clientY);
-      }}
-    >
-      <NameCell file={f} />
-      <span className="fcell-loc mono" role="cell" title={f.path}>
-        {f.location}
-      </span>
-      <span className="fcell-tags" role="cell">
-        <button
-          className="suggest-chip"
-          onClick={() => s.onAccept(f)}
-          disabled={s.busy}
-          title="Put this file in the workspace"
-        >
-          <CheckIcon size={12} />
-          Suggested · accept
-        </button>
-      </span>
-      {/* Keeps the columns in step when the Workspace column is on. */}
-      <span className="fcell-ws" role="cell" />
-      <span className="muted nowrap" role="cell">
-        {formatModified(f.mtime)}
-      </span>
-      <span className="muted nowrap num" role="cell">
-        {formatBytes(f.size)}
-      </span>
-      <span role="cell" className="fcell-menu">
-        <button
-          className="icon-button"
-          onClick={() => s.onReject(f)}
-          disabled={s.busy}
-          aria-label={`Don't suggest ${f.name} again`}
-          title="Don't suggest it again"
-        >
-          <XIcon size={14} />
-        </button>
-      </span>
-    </div>
   );
 }

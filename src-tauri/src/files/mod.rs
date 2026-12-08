@@ -5,7 +5,6 @@
 pub mod assign;
 pub mod category;
 pub mod pins;
-pub mod suggest;
 pub mod tags;
 
 #[cfg(test)]

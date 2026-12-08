@@ -35,7 +35,7 @@ export function WorkspacePage() {
   if (!ws) {
     return (
       <Message title="Workspace not found">
-        It may have been removed. <Link to="/tasks">Go to Tasks</Link>
+        It may have been removed. <Link to="/">Go to Home</Link>
       </Message>
     );
   }

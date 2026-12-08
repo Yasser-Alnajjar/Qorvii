@@ -21,6 +21,8 @@ import "./styles/tasks.css";
 import "./styles/scripts.css";
 import "./styles/organize.css";
 import "./styles/settings.css";
+import "./styles/home.css";
+import "./styles/motion.css";
 
 import { initTheme } from "./app/theme";
 import { queryClient } from "./app/queryClient";

@@ -13,7 +13,7 @@ export const queryKeys = {
   workspaces: ["workspaces"] as const,
   roots: ["roots"] as const,
   ignore: ["ignore"] as const,
-  /** Everything about files: pages, facets, pins, tags, suggestions, links. */
+  /** Everything about files: pages, facets, pins, tags, links. */
   files: ["files"] as const,
   tasks: ["tasks"] as const,
   scripts: ["scripts"] as const,

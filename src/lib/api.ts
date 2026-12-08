@@ -74,6 +74,8 @@ export type Root = {
   file_count: number;
   missing_count: number;
   total_size: number;
+  /** The workspace the whole folder is linked to, if any. */
+  workspace_id: number | null;
 };
 
 export type IndexState = "queued" | "walking" | "indexing" | "idle" | "offline" | "error";
@@ -435,11 +437,6 @@ export const api = {
   pinAdd: (fileId: number) => call<void>("pin_add", { fileId }),
   pinRemove: (fileId: number) => call<void>("pin_remove", { fileId }),
   pinList: () => call<FileRow[]>("pin_list"),
-
-  suggestionList: (workspaceId: number, category: Category | null) =>
-    call<FileRow[]>("suggestion_list", { workspaceId, category }),
-  suggestionDismiss: (fileId: number, workspaceId: number) =>
-    call<void>("suggestion_dismiss", { fileId, workspaceId }),
 
   search: (q: string, scope: SearchScope) => call<SearchResults>("search", { q, scope }),
 

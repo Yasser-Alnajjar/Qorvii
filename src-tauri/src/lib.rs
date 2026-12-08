@@ -28,6 +28,11 @@ pub fn run() {
             let dir = app.path().app_data_dir()?;
             let db = db::Db::open(&dir)?;
             db.blocking(|c| scripts::runner::mark_interrupted(c))?;
+            // Picks up scripts in folders indexed before every folder counted
+            // for scripts; only new or changed files are read from disk.
+            if let Err(e) = db.blocking(scripts::sync) {
+                eprintln!("Registering scripts failed: {e}");
+            }
             let runner = scripts::runner::Runner::new(
                 db.clone(),
                 std::sync::Arc::new(scripts::secrets::OsKeyring),
@@ -82,8 +87,6 @@ pub fn run() {
             commands::pin_add,
             commands::pin_remove,
             commands::pin_list,
-            commands::suggestion_list,
-            commands::suggestion_dismiss,
             commands::search,
             commands::task_list,
             commands::task_create,

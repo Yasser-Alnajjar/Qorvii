@@ -29,6 +29,19 @@
   background: color-mix(in srgb, var(--accent) 88%, #000);
 }
 
+/* A destructive action, such as the confirm button of a delete dialog. */
+.btn.danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--on-danger);
+  font-weight: 600;
+}
+
+.btn.danger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--danger) 88%, var(--ink));
+  background: color-mix(in srgb, var(--danger) 88%, var(--ink));
+}
+
 .btn:disabled {
   opacity: 0.5;
 }

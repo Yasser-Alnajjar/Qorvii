@@ -199,10 +199,6 @@
   opacity: 0.55;
 }
 
-.frow.suggested {
-  background: color-mix(in srgb, var(--hi) 35%, transparent);
-}
-
 .frow.skeleton span {
   grid-column: 1 / -1;
   height: 10px;
@@ -291,25 +287,6 @@ button.tag-chip:hover {
 .tag-chip-x:hover {
   color: var(--ink);
   background: color-mix(in srgb, var(--ink) 8%, transparent);
-}
-
-.suggest-chip {
-  flex: none;
-  font-size: 12px;
-  padding: 1px 8px;
-  border-radius: 99px;
-  border: 1px dashed var(--acc);
-  background: none;
-  color: var(--acc);
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.suggest-chip:hover:not(:disabled) {
-  background: var(--hi);
-  border-style: solid;
 }
 
 .fcell-menu {

@@ -3,6 +3,7 @@ import { Shell } from "../components/Shell";
 import { WorkspacePage } from "../pages/WorkspacePage";
 import { FolderPage } from "../pages/FolderPage";
 import { PinnedPage } from "../pages/PinnedPage";
+import { HomePage } from "../pages/HomePage";
 import { TasksPage } from "../pages/TasksPage";
 import { ScriptsPage } from "../pages/ScriptsPage";
 import { RulesPage } from "../pages/RulesPage";
@@ -15,7 +16,7 @@ export const router = createMemoryRouter(
       path: "/",
       element: <Shell />,
       children: [
-        { index: true, element: <Navigate to="/tasks" replace /> },
+        { index: true, element: <HomePage /> },
         { path: "tasks", element: <TasksPage /> },
         { path: "workspaces/:id/:tab?", element: <WorkspacePage /> },
         { path: "folders/:id/:tab?", element: <FolderPage /> },
@@ -23,9 +24,9 @@ export const router = createMemoryRouter(
         { path: "scripts", element: <ScriptsPage /> },
         { path: "rules", element: <RulesPage /> },
         { path: "settings", element: <SettingsPage /> },
-        { path: "*", element: <Navigate to="/tasks" replace /> },
+        { path: "*", element: <Navigate to="/" replace /> },
       ],
     },
   ],
-  { initialEntries: ["/tasks"] },
+  { initialEntries: ["/"] },
 );

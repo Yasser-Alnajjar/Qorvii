@@ -42,7 +42,6 @@ export function WorkspaceFiles({ ws, onAddFolder }: { ws: Workspace; onAddFolder
       <FilesView
         scope={{ workspace_id: ws.id }}
         showWorkspace={false}
-        suggestFor={ws.archived ? undefined : { id: ws.id, name: ws.name }}
         openMenu={menu.open}
         empty={
           <>

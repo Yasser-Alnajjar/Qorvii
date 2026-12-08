@@ -529,69 +529,6 @@ fn pins_keep_their_order_and_go_with_the_file() {
 }
 
 #[test]
-fn suggestions_from_name_words_and_rules() {
-    let (mut c, falcon, orbit, ids) = fixture();
-    root(&c, 2, "/dl");
-    let backup = file(&c, 2, "falcon-db-backup.sql", 56, 900);
-    let camel = file(&c, 2, "FalconRates.csv", 1, 800);
-    let not_a_word = file(&c, 2, "falconry.txt", 1, 1);
-    let ruled = file(&c, 2, "routes-export.csv", 1, 700);
-    let by_path = file(&c, 2, "Falcon Docs/spec.docx", 1, 600);
-    c.execute(
-        "INSERT INTO rules (pattern, workspace_id) VALUES ('ROUTES-*.csv', ?1), ('*docs/*', ?1)",
-        [falcon],
-    )
-    .unwrap();
-
-    let got: Vec<i64> = suggest::list(&c, falcon, None)
-        .unwrap()
-        .iter()
-        .map(|r| r.id)
-        .collect();
-    assert_eq!(got, [backup, camel, ruled, by_path]);
-    assert!(!got.contains(&not_a_word));
-    assert!(!got.contains(&ids[0]));
-
-    let only_code: Vec<i64> = suggest::list(&c, falcon, Some(Category::Code))
-        .unwrap()
-        .iter()
-        .map(|r| r.id)
-        .collect();
-    assert_eq!(only_code, [backup]);
-
-    // Rejected and assigned files stop being suggested.
-    suggest::dismiss(&c, backup, falcon).unwrap();
-    assign_files(&mut c, &[camel], Some(orbit)).unwrap();
-    let got: Vec<i64> = suggest::list(&c, falcon, None)
-        .unwrap()
-        .iter()
-        .map(|r| r.id)
-        .collect();
-    assert_eq!(got, [ruled, by_path]);
-    // A rejection for Falcon doesn't hide the file from Orbit's rules.
-    c.execute(
-        "INSERT INTO rules (pattern, workspace_id) VALUES ('*.sql', ?1)",
-        [orbit],
-    )
-    .unwrap();
-    let got: Vec<i64> = suggest::list(&c, orbit, None)
-        .unwrap()
-        .iter()
-        .map(|r| r.id)
-        .collect();
-    assert_eq!(got, [backup]);
-}
-
-#[test]
-fn short_workspace_names_suggest_nothing_by_themselves() {
-    let mut c = conn();
-    let ws = ws(&mut c, "A B");
-    root(&c, 1, "/w");
-    file(&c, 1, "a.txt", 1, 1);
-    assert!(suggest::list(&c, ws, None).unwrap().is_empty());
-}
-
-#[test]
 fn existing_path_refuses_missing_and_offline_files() {
     let mut c = conn();
     let dir = tempfile::tempdir().unwrap();
@@ -683,8 +620,4 @@ fn fifty_thousand_files_page_fast() {
         facets(&c, &filter).unwrap();
         assert!(t.elapsed().as_millis() < 150);
     }
-    let t = std::time::Instant::now();
-    suggest::list(&c, falcon, None).unwrap();
-    println!("suggestions in {}ms", t.elapsed().as_millis());
-    assert!(t.elapsed().as_millis() < 300);
 }

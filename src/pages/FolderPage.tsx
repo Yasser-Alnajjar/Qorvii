@@ -7,15 +7,17 @@ import {
   useRescan,
   useRoot,
   useSetRootMode,
+  useWorkspaces,
 } from "../lib/queries";
 import { isBusy, markQueued, useIndexStatus } from "../lib/indexer";
 import { formatBytes, plural, timeAgo } from "../lib/format";
-import { FolderIcon, RefreshIcon, RevealIcon, SparkleIcon, UnplugIcon, XIcon } from "../components/icons";
+import { FolderIcon, FolderPlusIcon, RefreshIcon, RevealIcon, SparkleIcon, UnplugIcon, XIcon } from "../components/icons";
 import { IgnoreEditor } from "../components/IgnoreEditor";
 import { OrganizeDialog } from "../components/organize/OrganizeDialog";
 import { OrganizeHistory } from "../components/organize/OrganizeHistory";
 import { FilesView } from "../components/files/FilesView";
 import { useFileMenu } from "../components/files/useFileMenu";
+import { FolderWorkspaceDialog } from "../components/FolderWorkspaceDialog";
 
 const TABS = ["files", "history", "index"] as const;
 type Tab = (typeof TABS)[number];
@@ -36,7 +38,7 @@ export function FolderPage() {
   if (!root) {
     return (
       <Message title="Folder not found">
-        It may have been removed. <Link to="/tasks">Go to Tasks</Link>
+        It may have been removed. <Link to="/">Go to Home</Link>
       </Message>
     );
   }
@@ -50,6 +52,8 @@ function FolderView({ root, tab }: { root: Root; tab: Tab }) {
   const rescan = useRescan();
   const [removing, setRemoving] = useState(false);
   const [organizing, setOrganizing] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const linkedWs = useWorkspaces().data?.find((w) => w.id === root.workspace_id);
   const busy = isBusy(status);
 
   return (
@@ -65,6 +69,27 @@ function FolderView({ root, tab }: { root: Root; tab: Tab }) {
               {root.display_path}
             </p>
           </div>
+          <button
+            className="btn"
+            onClick={() => setLinking(true)}
+            title={
+              linkedWs
+                ? `Linked to ${linkedWs.name}. Change or unlink it.`
+                : "Link this folder to a workspace: its files join it, now and later"
+            }
+          >
+            {linkedWs ? (
+              <>
+                <span className="ws-dot" style={{ background: linkedWs.color ?? "var(--muted)" }} />
+                {linkedWs.name}
+              </>
+            ) : (
+              <>
+                <FolderPlusIcon size={14} />
+                Link workspace
+              </>
+            )}
+          </button>
           <button
             className="btn"
             onClick={() => revealItemInDir(root.path)}
@@ -151,6 +176,7 @@ function FolderView({ root, tab }: { root: Root; tab: Tab }) {
       )}
 
       {removing && <RemoveDialog root={root} onClose={() => setRemoving(false)} />}
+      {linking && <FolderWorkspaceDialog root={root} onClose={() => setLinking(false)} />}
       {organizing && (
         <OrganizeDialog
           scope={{ root_id: root.id }}
@@ -349,7 +375,7 @@ function RemoveDialog({ root, onClose }: { root: Root; onClose: () => void }) {
             remove.mutate(root.id, {
               onSuccess: () => {
                 onClose();
-                navigate("/tasks");
+                navigate("/");
               },
             })
           }

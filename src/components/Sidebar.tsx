@@ -11,6 +11,7 @@ import { isMac, openSearch } from "../lib/search";
 import {
   CodeIcon,
   GearIcon,
+  HomeIcon,
   MonitorIcon,
   MoonIcon,
   PinIcon,
@@ -39,12 +40,17 @@ export function Sidebar() {
         <kbd>{isMac ? "⌘K" : "Ctrl K"}</kbd>
       </button>
 
-      <NavLink to="/tasks" className={navClass} style={{ marginTop: -8, fontWeight: 500 }}>
-        <TasksIcon />
-        Tasks
-        {!!openTasks && <span className="count">{openTasks}</span>}
-      </NavLink>
-
+      <nav className="nav-group" aria-label="Main" style={{ marginTop: -8 }}>
+        <NavLink to="/" end className={navClass} style={{ fontWeight: 500 }}>
+          <HomeIcon />
+          Home
+        </NavLink>
+        <NavLink to="/tasks" className={navClass} style={{ fontWeight: 500 }}>
+          <TasksIcon />
+          Tasks
+          {!!openTasks && <span className="count">{openTasks}</span>}
+        </NavLink>
+      </nav>
       <WorkspaceNav />
 
       <section className="nav-group" aria-labelledby="nav-global">
@@ -54,12 +60,16 @@ export function Sidebar() {
         <NavLink to="/pinned" className={navClass}>
           <PinIcon />
           Pinned
-          {!!pins.data?.length && <span className="count">{pins.data.length}</span>}
+          {!!pins.data?.length && (
+            <span className="count">{pins.data.length}</span>
+          )}
         </NavLink>
         <NavLink to="/scripts" className={navClass}>
           <CodeIcon />
           Script library
-          {!!scripts.data?.length && <span className="count">{scripts.data.length}</span>}
+          {!!scripts.data?.length && (
+            <span className="count">{scripts.data.length}</span>
+          )}
         </NavLink>
         <NavLink to="/settings" className={navClass}>
           <GearIcon />
@@ -75,7 +85,11 @@ export function Sidebar() {
   );
 }
 
-const themeOptions: { value: ThemePref; label: string; Icon: typeof SunIcon }[] = [
+const themeOptions: {
+  value: ThemePref;
+  label: string;
+  Icon: typeof SunIcon;
+}[] = [
   { value: "light", label: "Light theme", Icon: SunIcon },
   { value: "system", label: "System theme", Icon: MonitorIcon },
   { value: "dark", label: "Dark theme", Icon: MoonIcon },

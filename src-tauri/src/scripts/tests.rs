@@ -69,7 +69,7 @@ import os
 ";
 
 #[test]
-fn files_in_script_folders_become_scripts() {
+fn script_files_in_added_folders_become_scripts() {
     let (db, _dir, root) = setup(&[
         ("scripts/deploy_staging.py", DEPLOY_PY),
         (
@@ -79,14 +79,13 @@ fn files_in_script_folders_become_scripts() {
         ("scripts/tail.sh", "echo hi\n"),
         ("scripts/notes.txt", "not a script"),
         ("other/outside.py", "print(1)\n"),
+        ("node_modules/pkg/index.js", "module.exports = 1\n"),
     ]);
-    assert!(names(&db).is_empty(), "nothing before a script folder");
-    let path = format!("{}/scripts", root_path(&db, root));
-    let (folder, added) = db.blocking(|c| add_folder(c, &path)).unwrap();
-    assert_eq!(added, None);
-    assert_eq!(folder.rel_dir, "scripts");
-    assert_eq!(folder.script_count, 3);
-    assert_eq!(names(&db), vec!["Deploy staging", "Sync fleet", "Tail"]);
+    // No script folder needed; ignored paths such as node_modules stay out.
+    assert_eq!(
+        names(&db),
+        vec!["Deploy staging", "Outside", "Sync fleet", "Tail"]
+    );
 
     let all = db.blocking(|c| list(c, None)).unwrap();
     let deploy = &all[0];
@@ -95,7 +94,7 @@ fn files_in_script_folders_become_scripts() {
     assert_eq!(deploy.secrets, vec!["DEPLOY_TOKEN"]);
     assert_eq!(deploy.params.len(), 2);
     assert_eq!(deploy.workspace_hint.as_deref(), Some("falcon"));
-    let tail = &all[2];
+    let tail = &all[3];
     assert_eq!(tail.platforms, vec![Platform::Mac]);
     if cfg!(windows) {
         assert!(!tail.available);
@@ -103,9 +102,14 @@ fn files_in_script_folders_become_scripts() {
         assert!(tail.available);
     }
 
-    // Removing the folder removes its scripts; the files stay indexed.
+    // A script folder still counts its scripts; removing it keeps them.
+    let path = format!("{}/scripts", root_path(&db, root));
+    let (folder, added) = db.blocking(|c| add_folder(c, &path)).unwrap();
+    assert_eq!(added, None);
+    assert_eq!(folder.rel_dir, "scripts");
+    assert_eq!(folder.script_count, 3);
     db.blocking(|c| remove_folder(c, folder.id)).unwrap();
-    assert!(names(&db).is_empty());
+    assert_eq!(names(&db).len(), 4);
 }
 
 #[test]

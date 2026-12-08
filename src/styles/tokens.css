@@ -12,6 +12,7 @@
   --hi: color-mix(in srgb, var(--accent) 11%, transparent);
   --acc: var(--accent);
   --danger: #c0392b;
+  --on-danger: #ffffff;
   --warn: #b4410c;
   --logo-ring: var(--accent);
   --logo-square: #6d9ea1;
@@ -37,6 +38,7 @@
   --hi: color-mix(in srgb, var(--accent) 28%, transparent);
   --acc: color-mix(in srgb, var(--accent) 50%, #ffffff);
   --danger: #ef6f5e;
+  --on-danger: #1a0d0b;
   --warn: #f29a6b;
   --logo-ring: var(--acc);
   --logo-square: #6d9ea1;

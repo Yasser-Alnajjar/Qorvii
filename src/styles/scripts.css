@@ -141,8 +141,7 @@
   font-weight: 600;
 }
 
-.btn.stop,
-.btn.danger {
+.btn.stop {
   color: var(--danger);
   border-color: color-mix(in srgb, var(--danger) 40%, var(--rule));
 }

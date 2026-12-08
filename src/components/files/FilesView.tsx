@@ -1,13 +1,6 @@
 import { useCallback, useState, type ReactNode } from "react";
 import type { Category, FileFilter, FileRow, FileSort } from "../../lib/api";
-import {
-  CATEGORY_LABELS,
-  useAssignFiles,
-  useDismissSuggestion,
-  useFacets,
-  useSuggestions,
-} from "../../lib/files";
-import { toast } from "../../lib/toast";
+import { CATEGORY_LABELS, useFacets } from "../../lib/files";
 import { XIcon } from "../icons";
 import { FileTable } from "./FileTable";
 
@@ -31,15 +24,12 @@ function sortLabel({ key, desc }: FileSort) {
 export function FilesView({
   scope,
   showWorkspace,
-  suggestFor,
   openMenu,
   empty,
 }: {
   /** The base filter: workspace_id, root_id or pinned. */
   scope: FileFilter;
   showWorkspace: boolean;
-  /** Shows files suggested for this workspace above the list. */
-  suggestFor?: { id: number; name: string };
   openMenu: (f: FileRow, x: number, y: number) => void;
   empty: ReactNode;
 }) {
@@ -50,12 +40,8 @@ export function FilesView({
   const base: FileFilter = { ...scope, ...(tag ? { tag } : {}) };
   const filter: FileFilter = { ...base, ...(category ? { category } : {}) };
   const facets = useFacets(base);
-  const suggestions = useSuggestions(suggestFor?.id ?? 0, category, !!suggestFor && !tag);
-  const accept = useAssignFiles();
-  const reject = useDismissSuggestion();
 
   const onTag = useCallback((t: string) => setTag(t), []);
-  const fail = (e: Error) => toast(e.message, { error: true });
 
   // A category that empties out (after reassigning files) falls back to All.
   const counts = facets.data?.categories ?? [];
@@ -103,21 +89,6 @@ export function FilesView({
         onTag={onTag}
         openMenu={openMenu}
         empty={tag || active ? "No files match these filters." : empty}
-        suggestions={
-          suggestFor && suggestions.data
-            ? {
-                rows: suggestions.data,
-                busy: accept.isPending || reject.isPending,
-                onAccept: (f) =>
-                  accept.mutate(
-                    { ids: [f.id], workspaceId: suggestFor.id },
-                    { onSuccess: () => toast(`${f.name} is now in ${suggestFor.name}`), onError: fail },
-                  ),
-                onReject: (f) =>
-                  reject.mutate({ fileId: f.id, workspaceId: suggestFor.id }, { onError: fail }),
-              }
-            : undefined
-        }
       />
     </div>
   );

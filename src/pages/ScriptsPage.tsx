@@ -18,7 +18,7 @@ import { CommandDialog } from "../components/scripts/CommandDialog";
 import { Modal } from "../components/Modal";
 import { FolderPlusIcon, PlusIcon, RefreshIcon, XIcon } from "../components/icons";
 
-/** Every script from the script folders, and saved commands. */
+/** Every script file in the added folders, and saved commands. */
 export function ScriptsPage() {
   const scripts = useScripts();
   const folders = useScriptFolders();
@@ -45,7 +45,7 @@ export function ScriptsPage() {
     addFolder.mutate(path, {
       onSuccess: (f) => {
         markQueued(f.root_id);
-        toast(`Scripts in ${f.display_path} will show here`);
+        toast(`${f.display_path} is a script folder: Organize leaves its files where they are`);
       },
       onError: (e) => toast(e.message, { error: true }),
     });
@@ -62,7 +62,7 @@ export function ScriptsPage() {
             <h1>Script library</h1>
             <p>
               {scripts.data
-                ? `${plural(list.length, "script")} from ${plural(folderList.length, "script folder")}`
+                ? `${plural(list.length, "script")} from your folders`
                 : "…"}
             </p>
           </div>
@@ -84,7 +84,12 @@ export function ScriptsPage() {
             <PlusIcon size={14} />
             New command
           </button>
-          <button className="btn primary" onClick={add} disabled={addFolder.isPending}>
+          <button
+            className="btn primary"
+            onClick={add}
+            disabled={addFolder.isPending}
+            title="Keep a folder's scripts in place: Organize won't move files in it"
+          >
             <FolderPlusIcon />
             Add script folder
           </button>
@@ -96,8 +101,8 @@ export function ScriptsPage() {
                 {f.display_path}
                 <span className="count">{f.script_count}</span>
                 <button
-                  aria-label={`Stop using ${f.display_path} for scripts`}
-                  title="Stop using this folder for scripts. Nothing on disk changes."
+                  aria-label={`Stop keeping ${f.display_path} as a script folder`}
+                  title="Organize may move its files again. Its scripts stay, and nothing on disk changes."
                   onClick={() => removeFolder.mutate(f.id)}
                 >
                   <XIcon size={12} />
@@ -113,15 +118,9 @@ export function ScriptsPage() {
           <div className="empty-state inset">{scripts.error.message}</div>
         ) : scripts.isPending ? null : list.length === 0 ? (
           <div className="empty-state inset">
-            {folderList.length === 0 ? (
-              <>
-                Add a script folder: each <code>.py</code>, <code>.js</code>, <code>.sh</code> and{" "}
-                <code>.ps1</code> file in it becomes a script you can run here. A header like{" "}
-                <code># @param: HOST</code> adds a field for it.
-              </>
-            ) : (
-              "No scripts in your script folders yet. Files appear here as soon as they're saved."
-            )}
+            Each <code>.py</code>, <code>.js</code>, <code>.sh</code> and <code>.ps1</code> file in your
+            folders becomes a script you can run here, as soon as it&rsquo;s indexed. A header like{" "}
+            <code># @param: HOST</code> adds a field for it.
           </div>
         ) : (
           <ScriptsView

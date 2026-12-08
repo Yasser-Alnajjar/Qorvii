@@ -31,7 +31,6 @@ const k = {
   facets: (f: FileFilter) => [...queryKeys.files, "facets", f] as const,
   pins: [...queryKeys.files, "pins"] as const,
   tags: [...queryKeys.files, "tags"] as const,
-  suggest: (ws: number, c: Category | null) => [...queryKeys.files, "suggest", ws, c] as const,
   linked: (ws: number) => [...queryKeys.files, "linked", ws] as const,
 };
 
@@ -97,14 +96,6 @@ export function useTags() {
   return useQuery({ queryKey: k.tags, queryFn: api.tagList });
 }
 
-export function useSuggestions(workspaceId: number, category: Category | null, enabled = true) {
-  return useQuery({
-    queryKey: k.suggest(workspaceId, category),
-    queryFn: () => api.suggestionList(workspaceId, category),
-    enabled,
-  });
-}
-
 export function useLinkedFolders(workspaceId: number) {
   return useQuery({ queryKey: k.linked(workspaceId), queryFn: () => api.workspaceFolders(workspaceId) });
 }
@@ -161,11 +152,6 @@ export function useIgnorePath() {
     onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.files }),
   });
 }
-
-export const useDismissSuggestion = () =>
-  useFilesMutation(({ fileId, workspaceId }: { fileId: number; workspaceId: number }) =>
-    api.suggestionDismiss(fileId, workspaceId),
-  );
 
 /** The folder a file is in, relative to its root: "" for the root itself. */
 export function dirOf(relPath: string) {

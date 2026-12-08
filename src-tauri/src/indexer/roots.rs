@@ -48,6 +48,8 @@ pub struct Root {
     pub file_count: i64,
     pub missing_count: i64,
     pub total_size: i64,
+    /// The workspace the whole folder is linked to, if any.
+    pub workspace_id: Option<i64>,
 }
 
 impl Root {
@@ -61,7 +63,9 @@ const SELECT: &str = "
            (SELECT count(*) FROM files f WHERE f.root_id = r.id AND f.missing_since IS NULL),
            (SELECT count(*) FROM files f WHERE f.root_id = r.id AND f.missing_since IS NOT NULL),
            (SELECT coalesce(sum(size), 0) FROM files f
-             WHERE f.root_id = r.id AND f.missing_since IS NULL)
+             WHERE f.root_id = r.id AND f.missing_since IS NULL),
+           (SELECT wf.workspace_id FROM workspace_folders wf
+             WHERE wf.root_id = r.id AND wf.rel_dir = '')
     FROM roots r";
 
 fn from_row(r: &Row) -> rusqlite::Result<Root> {
@@ -82,6 +86,7 @@ fn from_row(r: &Row) -> rusqlite::Result<Root> {
         file_count: r.get(6)?,
         missing_count: r.get(7)?,
         total_size: r.get(8)?,
+        workspace_id: r.get(9)?,
     })
 }
 

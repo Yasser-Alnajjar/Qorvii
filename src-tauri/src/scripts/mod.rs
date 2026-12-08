@@ -1,8 +1,9 @@
-//! Scripts: files in script folders, registered from the index, plus
+//! Scripts: files in added folders, registered from the index, plus
 //! one-line commands saved in the app.
 //!
-//! - Every `.py`, `.js`, `.sh` and `.ps1` file under a script folder is a
-//!   script. Files with the same name in one folder (`deploy.sh` and
+//! - Every indexed `.py`, `.js`, `.sh` and `.ps1` file is a script (ignored
+//!   paths such as `node_modules` are never indexed). Script folders only
+//!   keep Organize from moving the files in them. Files with the same name in one folder (`deploy.sh` and
 //!   `deploy.ps1`) are one script with two files; the runner picks the one
 //!   for this computer.
 //! - The header (see [`header`]) gives the name, workspace, params, secrets,
@@ -466,24 +467,13 @@ pub fn add_folder(conn: &mut Connection, path: &str) -> AppResult<(ScriptFolder,
     Ok((folder, added))
 }
 
-/// Stops using a folder for scripts. Its files stay indexed; its scripts go.
+/// Stops protecting a folder as a script folder. Its scripts stay.
 pub fn remove_folder(conn: &mut Connection, id: i64) -> AppResult<()> {
     if conn.execute("DELETE FROM script_folders WHERE id = ?1", [id])? == 0 {
         return Err(AppError::NotFound(format!("Script folder {id} not found")));
     }
     sync(conn)?;
     Ok(())
-}
-
-pub fn root_has_script_folders(conn: &Connection, root_id: i64) -> AppResult<bool> {
-    Ok(conn
-        .query_row(
-            "SELECT 1 FROM script_folders WHERE root_id = ?1 LIMIT 1",
-            [root_id],
-            |_| Ok(()),
-        )
-        .optional()?
-        .is_some())
 }
 
 // ---------------------------------------------------------------- registry
@@ -546,13 +536,13 @@ fn resolve_workspace(workspaces: &[(i64, String)], value: &str) -> Option<i64> {
         .map(|(id, _)| *id)
 }
 
-/// Brings the scripts table in line with the files in script folders.
+/// Brings the scripts table in line with the script files in added folders.
 /// Reads a header from disk only for files that are new or changed.
 pub fn sync(conn: &mut Connection) -> AppResult<SyncStats> {
     let mut stats = SyncStats::default();
     let tx = conn.transaction()?;
 
-    // 1. Files in script folders, once each.
+    // 1. Script files in every added folder.
     let mut candidates: Vec<Candidate> = Vec::new();
     {
         let marks = SCRIPT_EXTS
@@ -561,10 +551,8 @@ pub fn sync(conn: &mut Connection) -> AppResult<SyncStats> {
             .collect::<Vec<_>>()
             .join(",");
         let mut stmt = tx.prepare(&format!(
-            "SELECT DISTINCT f.id, f.root_id, r.path, f.rel_path, f.mtime, f.ext, f.workspace_id
-               FROM script_folders sf
-               JOIN files f ON f.root_id = sf.root_id
-                AND (sf.rel_dir = '' OR substr(f.rel_path, 1, length(sf.rel_dir) + 1) = sf.rel_dir || '/')
+            "SELECT f.id, f.root_id, r.path, f.rel_path, f.mtime, f.ext, f.workspace_id
+               FROM files f
                JOIN roots r ON r.id = f.root_id
               WHERE f.missing_since IS NULL AND lower(f.ext) IN ({marks})
               ORDER BY f.id"

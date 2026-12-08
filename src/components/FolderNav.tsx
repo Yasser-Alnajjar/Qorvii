@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { NavLink, useNavigate } from "react-router";
 import type { Root } from "../lib/api";
-import { useAddRoot, useRoots } from "../lib/queries";
+import { useAddRoot, useRoots, useWorkspaces } from "../lib/queries";
 import { isBusy, markQueued, useIndexStatus } from "../lib/indexer";
 import { pickFolder } from "../lib/pickFolder";
 import { FolderPlusIcon } from "./icons";
+import { AddFolderDialog } from "./AddFolderDialog";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   isActive ? "nav-item folder-item active" : "nav-item folder-item";
@@ -13,11 +15,18 @@ export function FolderNav() {
   const { data, isError, error } = useRoots();
   const add = useAddRoot();
   const navigate = useNavigate();
+  const workspaces = useWorkspaces();
+  const [picked, setPicked] = useState<string | null>(null);
 
   async function addFolder() {
     add.reset();
     const path = await pickFolder();
     if (!path) return;
+    // With workspaces around, offer to link the new folder to one.
+    if (workspaces.data?.some((w) => !w.archived)) {
+      setPicked(path);
+      return;
+    }
     add.mutate(path, {
       onSuccess: (root) => {
         markQueued(root.id);
@@ -58,6 +67,8 @@ export function FolderNav() {
           {add.error.message}
         </p>
       )}
+
+      {picked && <AddFolderDialog path={picked} onClose={() => setPicked(null)} />}
     </section>
   );
 }
@@ -66,8 +77,8 @@ function FolderLink({ root }: { root: Root }) {
   const status = useIndexStatus(root.id);
   return (
     <NavLink to={`/folders/${root.id}`} className={navClass} title={root.path}>
-      <span className={root.online ? "nav-label mono" : "nav-label mono offline"}>
-        {root.display_path}
+      <span className={root.online ? "nav-label" : "nav-label offline"}>
+        {root.name}
       </span>
       {isBusy(status) ? (
         <span className="mode-badge busy" aria-label="Indexing">

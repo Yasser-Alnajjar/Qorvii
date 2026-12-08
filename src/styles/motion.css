@@ -1,0 +1,156 @@
+/* Motion: short, light transitions and entrance animations.
+ * Loaded last so it can layer onto the component styles. Everything here is
+ * turned off under prefers-reduced-motion. */
+
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 120ms;
+  --dur: 180ms;
+  --dur-slow: 260ms;
+}
+
+/* Hover / press feedback */
+.btn,
+.icon-button,
+.nav-item,
+.nav-empty-action,
+.search-button,
+.theme-switch button,
+.tab,
+.task-cell,
+.script-row,
+.secret-cell,
+.mode-option,
+.swatch,
+.input {
+  transition:
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    box-shadow var(--dur) ease,
+    opacity var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.btn:active:not(:disabled),
+.search-button:active {
+  transform: scale(0.97);
+}
+
+.icon-button:active:not(:disabled),
+.theme-switch button:active {
+  transform: scale(0.9);
+}
+
+.swatch:hover {
+  transform: scale(1.08);
+}
+
+.swatch:active {
+  transform: scale(0.95);
+}
+
+/* Elements revealed on row hover fade in instead of popping. */
+.task-delete,
+.task-placeholder {
+  transition: opacity var(--dur) ease;
+}
+
+/* Page entrance: each routed page fades up slightly when it mounts. */
+.content > * {
+  animation: page-in var(--dur-slow) var(--ease-out) backwards;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Dialogs and the ⌘K palette */
+.dialog[open],
+.palette[open] {
+  animation: dialog-in var(--dur) var(--ease-out);
+}
+
+.dialog[open]::backdrop,
+.palette[open]::backdrop {
+  animation: fade-in var(--dur) ease-out;
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Lists and cards: a small staggered fade as they appear. */
+.card,
+.task-row,
+.script-row,
+.organize-row,
+.welcome-card,
+.empty-state,
+.banner {
+  animation: item-in var(--dur-slow) var(--ease-out) backwards;
+}
+
+.task-row:nth-child(2),
+.script-row:nth-child(2),
+.organize-row:nth-child(2),
+.card:nth-child(2) {
+  animation-delay: 30ms;
+}
+.task-row:nth-child(3),
+.script-row:nth-child(3),
+.organize-row:nth-child(3),
+.card:nth-child(3) {
+  animation-delay: 60ms;
+}
+.task-row:nth-child(4),
+.script-row:nth-child(4),
+.organize-row:nth-child(4),
+.card:nth-child(4) {
+  animation-delay: 90ms;
+}
+.task-row:nth-child(5),
+.script-row:nth-child(5),
+.organize-row:nth-child(5),
+.card:nth-child(5) {
+  animation-delay: 120ms;
+}
+.task-row:nth-child(n + 6),
+.script-row:nth-child(n + 6),
+.organize-row:nth-child(n + 6),
+.card:nth-child(n + 6) {
+  animation-delay: 150ms;
+}
+
+@keyframes item-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  .dialog[open]::backdrop,
+  .palette[open]::backdrop {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

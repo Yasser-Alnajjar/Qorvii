@@ -10,7 +10,7 @@ use crate::db::{self, Db};
 use crate::error::{AppError, AppResult};
 use crate::files::assign::{self, LinkedFolder};
 use crate::files::tags::{self, TagCount};
-use crate::files::{self, Category, Facets, FileRow, Filter, Page, Sort, pins, suggest};
+use crate::files::{self, Facets, FileRow, Filter, Page, Sort, pins};
 use crate::indexer::roots::{self, Mode, Root};
 use crate::indexer::{Indexer, Status, ignore};
 use crate::organizer::{self, ApplyReport, Batch, Plan, PlanItem, Rule, RuleInput, UndoReport};
@@ -298,26 +298,6 @@ pub async fn pin_remove(db: State<'_, Db>, file_id: i64) -> AppResult<()> {
 #[tauri::command]
 pub async fn pin_list(db: State<'_, Db>) -> AppResult<Vec<FileRow>> {
     db.call(|c| pins::list(c)).await
-}
-
-#[tauri::command]
-pub async fn suggestion_list(
-    db: State<'_, Db>,
-    workspace_id: i64,
-    category: Option<Category>,
-) -> AppResult<Vec<FileRow>> {
-    db.call(move |c| suggest::list(c, workspace_id, category))
-        .await
-}
-
-#[tauri::command]
-pub async fn suggestion_dismiss(
-    db: State<'_, Db>,
-    file_id: i64,
-    workspace_id: i64,
-) -> AppResult<()> {
-    db.call(move |c| suggest::dismiss(c, file_id, workspace_id))
-        .await
 }
 
 // Search

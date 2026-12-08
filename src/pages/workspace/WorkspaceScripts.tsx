@@ -19,7 +19,7 @@ export function WorkspaceScripts({ ws }: { ws: Workspace }) {
       {scripts.data.length === 0 ? (
         <div className="empty-state inset">
           No scripts in {ws.name} yet. A script joins it with a <code># @workspace: {ws.name}</code> header,
-          or by sitting in a folder linked to it. Add script folders in the{" "}
+          or by sitting in a folder linked to it. See every script in the{" "}
           <Link to="/scripts">Script library</Link>, or{" "}
           <button className="link-button" onClick={() => setEditing("new")}>
             save a command
