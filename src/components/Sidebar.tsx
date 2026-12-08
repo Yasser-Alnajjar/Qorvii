@@ -5,6 +5,7 @@ import { FolderNav } from "./FolderNav";
 import { useAppInfo } from "../lib/queries";
 import { usePins } from "../lib/files";
 import { useThemePref, type ThemePref } from "../app/theme";
+import { isMac, openSearch } from "../lib/search";
 import {
   CodeIcon,
   MonitorIcon,
@@ -14,8 +15,6 @@ import {
   SunIcon,
   TasksIcon,
 } from "./icons";
-
-const isMac = navigator.userAgent.includes("Mac");
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   isActive ? "nav-item active" : "nav-item";
@@ -29,12 +28,11 @@ export function Sidebar() {
         <span className="brand-name">Qorvii</span>
       </div>
 
-      {/* The ⌘K palette arrives in M4; for now the button opens the Search page. */}
-      <NavLink to="/search" className="search-button" style={{ textDecoration: "none" }}>
+      <button className="search-button" onClick={openSearch}>
         <SearchIcon />
         Search everything
         <kbd>{isMac ? "⌘K" : "Ctrl K"}</kbd>
-      </NavLink>
+      </button>
 
       <NavLink to="/tasks" className={navClass} style={{ marginTop: -8, fontWeight: 500 }}>
         <TasksIcon />

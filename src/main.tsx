@@ -16,6 +16,7 @@ import "./styles/controls.css";
 import "./styles/workspace.css";
 import "./styles/folders.css";
 import "./styles/files.css";
+import "./styles/search.css";
 
 import { initTheme } from "./app/theme";
 import { queryClient } from "./app/queryClient";

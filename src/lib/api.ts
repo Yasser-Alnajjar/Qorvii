@@ -155,6 +155,43 @@ export type LinkedFolder = {
 
 export type TagCount = { name: string; count: number };
 
+export type SearchKind = "files" | "scripts" | "tasks";
+
+/** Every field that is set narrows the search. */
+export type SearchScope = {
+  kind?: SearchKind;
+  workspace_id?: number;
+  include_archived?: boolean;
+};
+
+export type ScriptHit = {
+  id: number;
+  name: string;
+  runtime: string;
+  workspace_id: number | null;
+  /** The script's file, home shown as `~`. Null for a saved command. */
+  location: string | null;
+};
+
+export type TaskStatus = "todo" | "in_progress" | "done";
+
+export type TaskHit = {
+  id: number;
+  title: string;
+  status: TaskStatus;
+  /** `YYYY-MM-DD` */
+  due: string | null;
+  workspace_id: number | null;
+};
+
+export type SearchResults = {
+  files: FileRow[];
+  scripts: ScriptHit[];
+  tasks: TaskHit[];
+  /** Matches left out because their workspace is archived. */
+  archived_matches: number;
+};
+
 export const api = {
   appInfo: () => call<AppInfo>("app_info"),
 
@@ -208,4 +245,6 @@ export const api = {
     call<FileRow[]>("suggestion_list", { workspaceId, category }),
   suggestionDismiss: (fileId: number, workspaceId: number) =>
     call<void>("suggestion_dismiss", { fileId, workspaceId }),
+
+  search: (q: string, scope: SearchScope) => call<SearchResults>("search", { q, scope }),
 };

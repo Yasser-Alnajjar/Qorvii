@@ -13,6 +13,7 @@ use crate::files::tags::{self, TagCount};
 use crate::files::{self, Category, Facets, FileRow, Filter, Page, Sort, pins, suggest};
 use crate::indexer::roots::{self, Mode, Root};
 use crate::indexer::{Indexer, Status, ignore};
+use crate::search::{self, Results};
 use crate::workspaces::{self, NewWorkspace, Workspace, WorkspacePatch};
 
 #[derive(Serialize)]
@@ -292,4 +293,11 @@ pub async fn suggestion_dismiss(
 ) -> AppResult<()> {
     db.call(move |c| suggest::dismiss(c, file_id, workspace_id))
         .await
+}
+
+// Search
+
+#[tauri::command]
+pub async fn search(db: State<'_, Db>, q: String, scope: search::Scope) -> AppResult<Results> {
+    db.call(move |c| search::search(c, &q, &scope)).await
 }

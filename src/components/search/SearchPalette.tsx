@@ -1,0 +1,338 @@
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { matchPath, useLocation, useNavigate } from "react-router";
+import type { FileRow, ScriptHit, SearchKind, SearchScope, TaskHit, Workspace } from "../../lib/api";
+import { useWorkspaces } from "../../lib/queries";
+import { closeSearch, isMac, modKey, MOD, useSearch, useSearchOpen } from "../../lib/search";
+import { copyPath, openFile, revealFile } from "../../lib/fileActions";
+import { extBadge } from "../../lib/files";
+import { formatDue } from "../../lib/dates";
+import { plural } from "../../lib/format";
+import { toast } from "../../lib/toast";
+import { CodeIcon, SearchIcon } from "../icons";
+import { StatusIcon } from "../tasks/StatusIcon";
+import { STATUS_LABELS } from "../../lib/tasks";
+
+type Item =
+  | { type: "file"; key: string; file: FileRow }
+  | { type: "script"; key: string; script: ScriptHit }
+  | { type: "task"; key: string; task: TaskHit };
+
+const KINDS: { kind: SearchKind | undefined; label: string }[] = [
+  { kind: undefined, label: "Everything" },
+  { kind: "files", label: "Files" },
+  { kind: "scripts", label: "Scripts" },
+  { kind: "tasks", label: "Tasks" },
+];
+
+/** The ⌘K palette. Rendered once in the shell; open state lives in lib/search. */
+export function SearchPalette() {
+  const open = useSearchOpen();
+  return open ? <Palette /> : null;
+}
+
+// Kept between openings, like the last query in Spotlight.
+let lastQuery = "";
+
+function Palette() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const workspaces = useWorkspaces();
+
+  const here = matchPath("/workspaces/:id/*", location.pathname);
+  const hereWs = workspaces.data?.find((w) => w.id === Number(here?.params.id));
+
+  const [q, setQ] = useState(lastQuery);
+  const [kind, setKind] = useState<SearchKind | undefined>(undefined);
+  const [wsOnly, setWsOnly] = useState(false);
+  const [archived, setArchived] = useState(false);
+  const [active, setActive] = useState(0);
+
+  const scope: SearchScope = {
+    kind,
+    workspace_id: wsOnly && hereWs ? hereWs.id : undefined,
+    // Searching inside an archived workspace means wanting its things.
+    include_archived: archived || (wsOnly && !!hereWs?.archived),
+  };
+  const deferred = useDeferredValue(q);
+  const results = useSearch(deferred, scope);
+  const data = deferred.trim() ? results.data : undefined;
+
+  const items = useMemo<Item[]>(() => {
+    if (!data) return [];
+    return [
+      ...data.files.map((file) => ({ type: "file" as const, key: `f${file.id}`, file })),
+      ...data.scripts.map((script) => ({ type: "script" as const, key: `s${script.id}`, script })),
+      ...data.tasks.map((task) => ({ type: "task" as const, key: `t${task.id}`, task })),
+    ];
+  }, [data]);
+
+  const wsById = useMemo(
+    () => new Map((workspaces.data ?? []).map((w) => [w.id, w])),
+    [workspaces.data],
+  );
+
+  useEffect(() => {
+    const d = dialog.current;
+    if (d && !d.open) d.showModal();
+    input.current?.select();
+  }, []);
+
+  useEffect(() => {
+    lastQuery = q;
+  }, [q]);
+
+  // A new result list starts at the top.
+  const [shown, setShown] = useState(data);
+  if (shown !== data) {
+    setShown(data);
+    setActive(0);
+  }
+
+  useLayoutEffect(() => {
+    list.current
+      ?.querySelector<HTMLElement>(`[data-index="${active}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [active]);
+
+  function run(item: Item | undefined, how: "open" | "reveal" | "copy") {
+    if (!item) return;
+    if (item.type === "file") {
+      if (how === "copy") return void copyPath(item.file);
+      closeSearch();
+      void (how === "reveal" ? revealFile(item.file) : openFile(item.file));
+      return;
+    }
+    if (how === "copy") {
+      const text = item.type === "script" ? item.script.location : null;
+      if (text) void navigator.clipboard.writeText(text).then(() => toast("Path copied"));
+      return;
+    }
+    closeSearch();
+    if (item.type === "script") {
+      navigate("/scripts", { state: { scriptId: item.script.id } });
+    } else {
+      navigate("/tasks", { state: { focusTask: item.task.id } });
+    }
+  }
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    const n = items.length;
+    if (e.key === "ArrowDown" || (e.key === "n" && e.ctrlKey)) {
+      e.preventDefault();
+      if (n) setActive((a) => (a + 1) % n);
+    } else if (e.key === "ArrowUp" || (e.key === "p" && e.ctrlKey)) {
+      e.preventDefault();
+      if (n) setActive((a) => (a - 1 + n) % n);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      run(items[active], modKey(e) ? "reveal" : "open");
+    } else if (e.key.toLowerCase() === "c" && modKey(e)) {
+      // Copy the text when some is selected; otherwise the path.
+      const el = input.current;
+      if (el && el.selectionStart !== el.selectionEnd) return;
+      e.preventDefault();
+      run(items[active], "copy");
+    }
+  }
+
+  const hasQuery = deferred.trim().length > 0;
+  let index = 0;
+  const row = (item: Item, children: React.ReactNode, faded = false) => {
+    const i = index++;
+    return (
+      <div
+        key={item.key}
+        role="option"
+        id={`search-${item.key}`}
+        aria-selected={i === active}
+        data-index={i}
+        className={`search-row${i === active ? " active" : ""}${faded ? " faded" : ""}`}
+        onMouseMove={() => i !== active && setActive(i)}
+        onClick={(e) => run(item, modKey(e) ? "reveal" : "open")}
+      >
+        {children}
+      </div>
+    );
+  };
+
+  return (
+    <dialog
+      ref={dialog}
+      className="palette"
+      aria-label="Search"
+      onClose={closeSearch}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) closeSearch();
+      }}
+    >
+      <label className="palette-input">
+        <SearchIcon size={18} />
+        <input
+          ref={input}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={onKeyDown}
+          placeholder="Search files, scripts and tasks"
+          aria-label="Search"
+          role="combobox"
+          aria-expanded={items.length > 0}
+          aria-controls="search-results"
+          aria-activedescendant={items[active] ? `search-${items[active].key}` : undefined}
+          spellCheck={false}
+          autoComplete="off"
+        />
+        <kbd>esc</kbd>
+      </label>
+
+      <div className="palette-filters" role="group" aria-label="Filters">
+        {KINDS.map((k) => (
+          <button
+            key={k.label}
+            className={kind === k.kind ? "chip active" : "chip"}
+            aria-pressed={kind === k.kind}
+            onClick={() => {
+              setKind(k.kind);
+              input.current?.focus();
+            }}
+          >
+            {k.label}
+          </button>
+        ))}
+        {hereWs && (
+          <button
+            className={wsOnly ? "chip active" : "chip"}
+            aria-pressed={wsOnly}
+            title={`Only ${hereWs.name}`}
+            onClick={() => {
+              setWsOnly((v) => !v);
+              input.current?.focus();
+            }}
+          >
+            <span className="ws-dot" style={{ background: hereWs.color ?? "var(--muted)" }} />
+            {hereWs.name}
+          </button>
+        )}
+        <button
+          className={archived ? "chip active" : "chip dashed"}
+          aria-pressed={archived}
+          onClick={() => {
+            setArchived((v) => !v);
+            input.current?.focus();
+          }}
+        >
+          {archived ? "Archived included" : "+ Archived"}
+        </button>
+      </div>
+
+      <div className="palette-results" id="search-results" role="listbox" ref={list}>
+        {!hasQuery && (
+          <p className="palette-note">Type to search file names, paths, tags, scripts and tasks.</p>
+        )}
+        {results.isError && hasQuery && (
+          <p className="palette-note err">{results.error.message}</p>
+        )}
+        {data && data.files.length > 0 && (
+          <Group title="Files">
+            {data.files.map((f) =>
+              row(
+                { type: "file", key: `f${f.id}`, file: f },
+                <>
+                  <span className="ext-badge mono">{extBadge(f)}</span>
+                  <span className="search-name">{f.name}</span>
+                  <span className="search-path mono">{f.location}</span>
+                  <WsLabel ws={f.workspace_id ? wsById.get(f.workspace_id) : undefined} />
+                </>,
+                !f.online || !!f.missing_since,
+              ),
+            )}
+          </Group>
+        )}
+        {data && data.scripts.length > 0 && (
+          <Group title="Scripts">
+            {data.scripts.map((s) =>
+              row(
+                { type: "script", key: `s${s.id}`, script: s },
+                <>
+                  <CodeIcon size={16} className="search-icon" />
+                  <span className="search-name">{s.name}</span>
+                  <span className="search-path mono">{s.location ?? "Saved command"}</span>
+                  <WsLabel ws={s.workspace_id ? wsById.get(s.workspace_id) : undefined} />
+                </>,
+              ),
+            )}
+          </Group>
+        )}
+        {data && data.tasks.length > 0 && (
+          <Group title="Tasks">
+            {data.tasks.map((t) =>
+              row(
+                { type: "task", key: `t${t.id}`, task: t },
+                <>
+                  <span className={t.status === "todo" ? "search-icon" : "search-icon acc"}>
+                    <StatusIcon status={t.status} size={18} />
+                  </span>
+                  <span className={t.status === "done" ? "search-name done" : "search-name"}>
+                    {t.title}
+                  </span>
+                  <span className="search-meta">
+                    {STATUS_LABELS[t.status]}
+                    {t.due && ` · ${formatDue(t.due)}`}
+                  </span>
+                </>,
+              ),
+            )}
+          </Group>
+        )}
+        {data && items.length === 0 && (
+          <p className="palette-note">Nothing matches “{deferred.trim()}”.</p>
+        )}
+        {data && data.archived_matches > 0 && (
+          <p className="palette-note">
+            {plural(data.archived_matches, "more match", "more matches")} in archived workspaces.{" "}
+            <button className="link-button" onClick={() => setArchived(true)}>
+              Turn on Archived
+            </button>{" "}
+            to see them.
+          </p>
+        )}
+      </div>
+
+      <footer className="palette-footer">
+        <span>
+          <kbd>↑ ↓</kbd> move
+        </span>
+        <span>
+          <kbd>↵</kbd> open
+        </span>
+        <span>
+          <kbd>{isMac ? "⌘↵" : "Ctrl+↵"}</kbd> {isMac ? "show in Finder" : "show in Explorer"}
+        </span>
+        <span>
+          <kbd>{MOD}C</kbd> copy path
+        </span>
+      </footer>
+    </dialog>
+  );
+}
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-label={title}>
+      <div className="search-group">{title}</div>
+      {children}
+    </div>
+  );
+}
+
+function WsLabel({ ws }: { ws: Workspace | undefined }) {
+  if (!ws) return null;
+  return (
+    <span className="search-ws">
+      <span className="ws-dot" style={{ background: ws.color ?? "var(--muted)" }} />
+      {ws.name}
+    </span>
+  );
+}
