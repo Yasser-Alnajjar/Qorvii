@@ -24,17 +24,9 @@
   padding: 2px 8px;
 }
 
-.brand-mark {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius);
-  background: var(--accent);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  font-size: 15px;
+.logo {
+  flex: none;
+  display: block;
 }
 
 .brand-name {

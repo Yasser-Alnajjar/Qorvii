@@ -1,4 +1,5 @@
 import { NavLink } from "react-router";
+import { Logo } from "./Logo";
 import { WorkspaceNav } from "./WorkspaceNav";
 import { useAppInfo } from "../lib/queries";
 import { useThemePref, type ThemePref } from "../app/theme";
@@ -22,7 +23,7 @@ export function Sidebar() {
   return (
     <aside className="sidebar">
       <div className="brand">
-        <div className="brand-mark">Q</div>
+        <Logo />
         <span className="brand-name">Qorvii</span>
       </div>
 
