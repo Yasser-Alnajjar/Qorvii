@@ -16,6 +16,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0001_initial.sql"),
     include_str!("migrations/0002_tasks_independent.sql"),
     include_str!("migrations/0003_indexer.sql"),
+    include_str!("migrations/0004_files_ui.sql"),
 ];
 
 pub const FILE_NAME: &str = "qorvii.db";
@@ -89,6 +90,7 @@ impl Db {
 
 fn configure(conn: &Connection) -> rusqlite::Result<()> {
     conn.pragma_update(None, "foreign_keys", "ON")?;
+    crate::files::category::register(conn)?;
     conn.busy_timeout(std::time::Duration::from_secs(5))
 }
 

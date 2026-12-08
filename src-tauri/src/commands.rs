@@ -7,7 +7,10 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::db::{self, Db};
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
+use crate::files::assign::{self, LinkedFolder};
+use crate::files::tags::{self, TagCount};
+use crate::files::{self, Category, Facets, FileRow, Filter, Page, Sort, pins, suggest};
 use crate::indexer::roots::{self, Mode, Root};
 use crate::indexer::{Indexer, Status, ignore};
 use crate::workspaces::{self, NewWorkspace, Workspace, WorkspacePatch};
@@ -119,7 +122,174 @@ pub async fn ignore_set(
     Ok(saved)
 }
 
+/// Adds an ignore line for one file or folder by its full path, then rescans
+/// the folder it's in, which forgets its rows. Nothing on disk changes.
+#[tauri::command]
+pub async fn ignore_add_path(
+    db: State<'_, Db>,
+    ix: State<'_, Indexer>,
+    path: String,
+) -> AppResult<Vec<String>> {
+    let (saved, root_id) = db
+        .call(move |c| {
+            let target = std::path::PathBuf::from(path.trim());
+            let containing = roots::list(c)?
+                .into_iter()
+                .find(|r| target.starts_with(r.path_buf()) || r.path_buf().starts_with(&target));
+            let root = containing.ok_or_else(|| {
+                AppError::Invalid(
+                    "Only files and folders inside an added folder can be ignored".into(),
+                )
+            })?;
+            if root.path_buf().starts_with(&target) {
+                return Err(AppError::Invalid(format!(
+                    "{} is a folder you added. Remove it instead.",
+                    root.display_path
+                )));
+            }
+            let list = ignore::add_path(c, &target, target.is_dir())?;
+            Ok((list.patterns().to_vec(), root.id))
+        })
+        .await?;
+    ix.scan(root_id);
+    Ok(saved)
+}
+
 #[tauri::command]
 pub async fn ignore_defaults() -> AppResult<Vec<String>> {
     Ok(ignore::DEFAULTS.iter().map(|s| s.to_string()).collect())
+}
+
+// Files. Labels only: nothing here changes a file on disk.
+
+#[tauri::command]
+pub async fn files_query(
+    db: State<'_, Db>,
+    filter: Filter,
+    sort: Sort,
+    offset: i64,
+    limit: i64,
+) -> AppResult<Page> {
+    db.call(move |c| files::query(c, &filter, sort, offset, limit))
+        .await
+}
+
+#[tauri::command]
+pub async fn files_facets(db: State<'_, Db>, filter: Filter) -> AppResult<Facets> {
+    db.call(move |c| files::facets(c, &filter)).await
+}
+
+/// Opens the file with its default app. Only indexed files can be opened.
+#[tauri::command]
+pub async fn file_open(db: State<'_, Db>, id: i64) -> AppResult<()> {
+    let path = db.call(move |c| files::existing_path(c, id)).await?;
+    tauri_plugin_opener::open_path(&path, None::<&str>)
+        .map_err(|e| AppError::Internal(format!("Couldn't open the file: {e}")))
+}
+
+/// Shows the file selected in Finder or Explorer.
+#[tauri::command]
+pub async fn file_reveal(db: State<'_, Db>, id: i64) -> AppResult<()> {
+    let path = db.call(move |c| files::existing_path(c, id)).await?;
+    tauri_plugin_opener::reveal_item_in_dir(&path)
+        .map_err(|e| AppError::Internal(format!("Couldn't show the file: {e}")))
+}
+
+#[tauri::command]
+pub async fn file_assign_workspace(
+    db: State<'_, Db>,
+    ids: Vec<i64>,
+    workspace_id: Option<i64>,
+) -> AppResult<usize> {
+    db.call(move |c| assign::assign_files(c, &ids, workspace_id))
+        .await
+}
+
+/// Links a folder inside a root to a workspace (or unlinks it with `null`)
+/// and labels the files in it.
+#[tauri::command]
+pub async fn folder_assign_workspace(
+    db: State<'_, Db>,
+    root_id: i64,
+    rel_dir: String,
+    workspace_id: Option<i64>,
+) -> AppResult<usize> {
+    db.call(move |c| assign::assign_folder(c, root_id, &rel_dir, workspace_id))
+        .await
+}
+
+#[tauri::command]
+pub async fn workspace_folders(db: State<'_, Db>, id: i64) -> AppResult<Vec<LinkedFolder>> {
+    db.call(move |c| assign::linked_folders(c, id)).await
+}
+
+/// Links a folder picked on disk, adding it as a new folder first if it isn't
+/// inside one already.
+#[tauri::command]
+pub async fn workspace_link_folder(
+    db: State<'_, Db>,
+    ix: State<'_, Indexer>,
+    id: i64,
+    path: String,
+) -> AppResult<LinkedFolder> {
+    let (link, added) = db.call(move |c| assign::link_path(c, id, &path)).await?;
+    if let Some(root_id) = added {
+        ix.scan(root_id);
+    }
+    Ok(link)
+}
+
+#[tauri::command]
+pub async fn workspace_unlink_folder(db: State<'_, Db>, link_id: i64) -> AppResult<usize> {
+    db.call(move |c| assign::unlink_folder(c, link_id)).await
+}
+
+#[tauri::command]
+pub async fn tag_add(db: State<'_, Db>, ids: Vec<i64>, name: String) -> AppResult<String> {
+    db.call(move |c| tags::add(c, &ids, &name)).await
+}
+
+#[tauri::command]
+pub async fn tag_remove(db: State<'_, Db>, ids: Vec<i64>, name: String) -> AppResult<()> {
+    db.call(move |c| tags::remove(c, &ids, &name)).await
+}
+
+#[tauri::command]
+pub async fn tag_list(db: State<'_, Db>) -> AppResult<Vec<TagCount>> {
+    db.call(|c| tags::list(c)).await
+}
+
+#[tauri::command]
+pub async fn pin_add(db: State<'_, Db>, file_id: i64) -> AppResult<()> {
+    db.call(move |c| pins::add(c, file_id)).await
+}
+
+#[tauri::command]
+pub async fn pin_remove(db: State<'_, Db>, file_id: i64) -> AppResult<()> {
+    db.call(move |c| pins::remove(c, file_id)).await
+}
+
+#[tauri::command]
+pub async fn pin_list(db: State<'_, Db>) -> AppResult<Vec<FileRow>> {
+    db.call(|c| pins::list(c)).await
+}
+
+#[tauri::command]
+pub async fn suggestion_list(
+    db: State<'_, Db>,
+    workspace_id: i64,
+    category: Option<Category>,
+) -> AppResult<Vec<FileRow>> {
+    db.call(move |c| suggest::list(c, workspace_id, category))
+        .await
+}
+
+#[tauri::command]
+pub async fn suggestion_dismiss(
+    db: State<'_, Db>,
+    file_id: i64,
+    workspace_id: i64,
+) -> AppResult<()> {
+    db.call(move |c| suggest::dismiss(c, file_id, workspace_id))
+        .await
 }

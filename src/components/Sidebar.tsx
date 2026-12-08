@@ -3,6 +3,7 @@ import { Logo } from "./Logo";
 import { WorkspaceNav } from "./WorkspaceNav";
 import { FolderNav } from "./FolderNav";
 import { useAppInfo } from "../lib/queries";
+import { usePins } from "../lib/files";
 import { useThemePref, type ThemePref } from "../app/theme";
 import {
   CodeIcon,
@@ -20,6 +21,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
   isActive ? "nav-item active" : "nav-item";
 
 export function Sidebar() {
+  const pins = usePins();
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -48,6 +50,7 @@ export function Sidebar() {
         <NavLink to="/pinned" className={navClass}>
           <PinIcon />
           Pinned
+          {!!pins.data?.length && <span className="count">{pins.data.length}</span>}
         </NavLink>
         <NavLink to="/scripts" className={navClass}>
           <CodeIcon />

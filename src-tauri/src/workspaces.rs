@@ -34,6 +34,8 @@ pub struct Workspace {
     pub env: Vec<EnvVar>,
     pub file_count: i64,
     pub script_count: i64,
+    /// Folders linked to the workspace.
+    pub folder_count: i64,
     pub created_at: String,
 }
 
@@ -61,7 +63,8 @@ const SELECT: &str = "
     SELECT w.id, w.name, w.color, w.status, w.env_json, w.created_at,
            (SELECT count(*) FROM files f
              WHERE f.workspace_id = w.id AND f.missing_since IS NULL),
-           (SELECT count(*) FROM scripts s WHERE s.workspace_id = w.id)
+           (SELECT count(*) FROM scripts s WHERE s.workspace_id = w.id),
+           (SELECT count(*) FROM workspace_folders wf WHERE wf.workspace_id = w.id)
     FROM workspaces w";
 
 fn from_row(r: &Row) -> rusqlite::Result<(Workspace, String)> {
@@ -76,6 +79,7 @@ fn from_row(r: &Row) -> rusqlite::Result<(Workspace, String)> {
             created_at: r.get(5)?,
             file_count: r.get(6)?,
             script_count: r.get(7)?,
+            folder_count: r.get(8)?,
         },
         r.get(4)?,
     ))

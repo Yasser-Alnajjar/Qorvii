@@ -1,0 +1,625 @@
+/* Files: the table, category chips, pinned cards, the row menu, toasts. */
+
+/* A page body that fills the window so the table scrolls inside it. */
+.page-body.fill {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.files-tab,
+.files-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.page-body.fill > .files-view {
+  margin-top: 0;
+}
+
+.page-body.fill > .pin-grid,
+.page-body.fill > .busy-line,
+.page-body.fill > .banner {
+  margin-bottom: 18px;
+}
+
+.page-error {
+  margin: 12px 32px 0;
+}
+
+.ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.num {
+  text-align: right;
+}
+
+.break {
+  overflow-wrap: anywhere;
+}
+
+/* Category chips */
+.chip-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chip {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 99px;
+  border: 1px solid var(--rule);
+  background: none;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.chip:hover:not(.active) {
+  border-color: color-mix(in srgb, var(--ink) 25%, var(--rule));
+}
+
+.chip.active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 500;
+}
+
+.chip.tag-filter {
+  border-color: var(--acc);
+  color: var(--acc);
+  padding-right: 6px;
+}
+
+.chip-bar-note {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Table */
+.ftable {
+  --cols: minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 1.3fr) 110px 80px 28px;
+  flex: 1;
+  min-height: 180px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.ftable.with-ws {
+  --cols: minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(0, 1.1fr) 110px 80px 28px;
+}
+
+.ftable:not(.with-ws) .fcell-ws {
+  display: none;
+}
+
+.ftable-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.ftable-head,
+.frow {
+  display: grid;
+  grid-template-columns: var(--cols);
+  gap: 16px;
+  align-items: center;
+  padding: 0 10px 0 16px;
+}
+
+.ftable-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 36px;
+  background: var(--side);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.th-sort {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ftable-head .num .th-sort {
+  margin-left: auto;
+}
+
+.ftable-head .num {
+  display: flex;
+}
+
+.th-sort:hover,
+.th-sort.active {
+  color: var(--ink);
+}
+
+.th-sort .flip {
+  transform: rotate(180deg);
+}
+
+.ftable-list {
+  position: relative;
+}
+
+.ftable-list .frow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+.frow {
+  height: 46px;
+  border-top: 1px solid var(--rule);
+  font-size: 13.5px;
+}
+
+.ftable-head + .frow,
+.ftable-head + .ftable-list .frow:first-child {
+  border-top-color: transparent;
+}
+
+.frow:hover {
+  background: color-mix(in srgb, var(--hi) 45%, transparent);
+}
+
+.frow.missing {
+  opacity: 0.55;
+}
+
+.frow.suggested {
+  background: color-mix(in srgb, var(--hi) 35%, transparent);
+}
+
+.frow.skeleton span {
+  grid-column: 1 / -1;
+  height: 10px;
+  width: 40%;
+  border-radius: 5px;
+  background: var(--chip);
+}
+
+.fcell-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.ext-badge {
+  flex: none;
+  width: 36px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--chip);
+  border-radius: var(--radius-sm);
+  text-align: center;
+  padding: 3px 0;
+}
+
+.pinned-mark {
+  flex: none;
+  color: var(--acc);
+}
+
+.fcell-loc {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fcell-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.fcell-ws {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.tag-chip {
+  flex: none;
+  font-size: 12px;
+  padding: 1px 8px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--chip);
+  color: var(--ink);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+button.tag-chip:hover {
+  background: var(--hi);
+  color: var(--acc);
+}
+
+.tag-chip-x {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  padding: 2px;
+  display: inline-flex;
+  border-radius: 99px;
+}
+
+.tag-chip-x:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.suggest-chip {
+  flex: none;
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 99px;
+  border: 1px dashed var(--acc);
+  background: none;
+  color: var(--acc);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.suggest-chip:hover:not(:disabled) {
+  background: var(--hi);
+  border-style: solid;
+}
+
+.fcell-menu {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.row-menu {
+  opacity: 0;
+  border-radius: var(--radius-sm);
+  padding: 4px;
+}
+
+.frow:hover .row-menu,
+.row-menu:focus-visible,
+.row-menu[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.ftable-msg {
+  margin: 0;
+  padding: 32px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.link-button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--acc);
+  font: inherit;
+  text-decoration: underline;
+}
+
+/* Pinned cards */
+.pin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.pin-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  text-align: left;
+  min-width: 0;
+}
+
+.pin-card:hover {
+  border-color: color-mix(in srgb, var(--ink) 25%, var(--rule));
+}
+
+.pin-card.missing {
+  opacity: 0.55;
+}
+
+.pin-ext {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  background: var(--hi);
+  color: var(--acc);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.pin-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pin-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pin-hint {
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Linked folders strip */
+.linked-folders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.linked-folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 360px;
+  height: 28px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.linked-folder .mono {
+  color: var(--ink);
+}
+
+/* Folder page progress over the table */
+.busy-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Row menu */
+.menu {
+  position: fixed;
+  z-index: 50;
+  min-width: 180px;
+  padding: 5px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-item {
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  font-size: 13.5px;
+}
+
+.menu-item:hover:not(:disabled),
+.menu-item:focus-visible {
+  background: var(--hi);
+  color: var(--acc);
+  outline: none;
+}
+
+.menu-item:disabled {
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 5px 4px;
+  background: var(--rule);
+}
+
+/* Dialog parts */
+.choice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 14px;
+  max-height: 280px;
+  overflow: auto;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: 7px;
+}
+
+.choice:hover {
+  background: color-mix(in srgb, var(--hi) 60%, transparent);
+}
+
+.choice:has(input:checked) {
+  background: var(--hi);
+}
+
+.choice input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.choice-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  font-size: 13.5px;
+}
+
+.check-row input {
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+}
+
+.check-row .mono {
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.check-hint {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+  margin-top: 2px;
+}
+
+.tag-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+  min-height: 24px;
+  align-items: center;
+}
+
+.tag-editor .tag-chip {
+  padding-right: 3px;
+}
+
+.tag-add {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* Toast */
+.toast-host {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 100;
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+  max-width: min(560px, calc(100vw - 48px));
+  padding: 9px 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 13px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+  animation: toast-in 0.15s ease-out;
+}
+
+.toast.error {
+  background: var(--danger);
+  color: #fff;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* The file name: a click shows the file in Finder or Explorer. */
+.fname {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 500;
+  color: inherit;
+  text-align: left;
+}
+
+.fname:hover:not(:disabled) {
+  color: var(--acc);
+  text-decoration: underline;
+}
+
+.fname:disabled {
+  cursor: default;
+}

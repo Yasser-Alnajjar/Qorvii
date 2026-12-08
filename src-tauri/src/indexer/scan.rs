@@ -130,25 +130,21 @@ pub fn walk(
     on_found: &mut dyn FnMut(usize),
 ) -> Vec<Entry> {
     let mut out = Vec::new();
+    let ignore = ignore.matcher(root);
     let walker = WalkDir::new(start)
         .follow_links(false)
         .into_iter()
         .filter_entry(|e| {
             e.depth() == 0
-                || !e
-                    .file_name()
-                    .to_str()
-                    .is_none_or(|n| ignore.matches_name(n))
+                || !(e.file_name().to_str().is_none()
+                    || ignore.is_ignored_abs(e.path(), e.file_type().is_dir()))
         });
     for e in walker.flatten() {
         if !e.file_type().is_file() {
             continue;
         }
-        if let Ok(rel) = e.path().strip_prefix(root)
-            && rel
-                .to_str()
-                .is_some_and(|r| ignore.matches_rel_path(&r.replace('\\', "/")))
-        {
+        // The start itself, when it's a single file the watcher reported.
+        if e.depth() == 0 && ignore.is_ignored_abs(e.path(), false) {
             continue;
         }
         let Ok(meta) = std::fs::symlink_metadata(e.path()) else {
@@ -247,6 +243,7 @@ pub fn reconcile(
     progress: &mut dyn FnMut(Phase),
 ) -> AppResult<Outcome> {
     let root_path = root.path_buf();
+    let matcher = ignore.matcher(&root_path);
     let mut stats = Stats {
         seen: entries.len(),
         ..Stats::default()
@@ -268,7 +265,7 @@ pub fn reconcile(
                 if seen.contains(rel.as_str()) {
                     continue;
                 }
-                if ignore.matches_rel_path(rel) {
+                if matcher.is_ignored(rel, false) {
                     del.execute([row.id])?;
                     stats.ignored_removed += 1;
                 } else if !row.missing {
@@ -527,7 +524,11 @@ pub fn apply_changes(
     let mut total = Stats::default();
     for rel in present.into_iter().chain(gone) {
         let abs = abs_path(&root_path, rel);
-        let entries = if ignore.matches_rel_path(rel) || !exists_exact(&abs) {
+        let entries = if ignore
+            .matcher(&root_path)
+            .is_ignored_abs(&abs, abs.is_dir())
+            || !exists_exact(&abs)
+        {
             Vec::new()
         } else {
             walk(&root_path, &abs, ignore, &mut |_| {})

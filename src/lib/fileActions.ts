@@ -1,0 +1,16 @@
+// The per-file actions that need no dialog. Failures show as a toast.
+
+import { api, type FileRow } from "./api";
+import { toast } from "./toast";
+
+const isMac = navigator.userAgent.includes("Mac");
+export const REVEAL_LABEL = isMac ? "Reveal in Finder" : "Show in Explorer";
+
+export function fail(e: unknown) {
+  toast(e instanceof Error ? e.message : String(e), { error: true });
+}
+
+export const openFile = (f: FileRow) => api.fileOpen(f.id).catch(fail);
+export const revealFile = (f: FileRow) => api.fileReveal(f.id).catch(fail);
+export const copyPath = (f: FileRow) =>
+  navigator.clipboard.writeText(f.path).then(() => toast("Path copied"), fail);

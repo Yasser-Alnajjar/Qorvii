@@ -1,6 +1,7 @@
 mod commands;
 mod db;
 mod error;
+mod files;
 mod indexer;
 mod organizer;
 mod scripts;
@@ -38,6 +39,24 @@ pub fn run() {
             commands::ignore_get,
             commands::ignore_set,
             commands::ignore_defaults,
+            commands::ignore_add_path,
+            commands::files_query,
+            commands::files_facets,
+            commands::file_open,
+            commands::file_reveal,
+            commands::file_assign_workspace,
+            commands::folder_assign_workspace,
+            commands::workspace_folders,
+            commands::workspace_link_folder,
+            commands::workspace_unlink_folder,
+            commands::tag_add,
+            commands::tag_remove,
+            commands::tag_list,
+            commands::pin_add,
+            commands::pin_remove,
+            commands::pin_list,
+            commands::suggestion_list,
+            commands::suggestion_dismiss,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Qorvii");

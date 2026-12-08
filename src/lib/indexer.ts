@@ -48,6 +48,7 @@ export async function startIndexEvents(qc: QueryClient) {
       pending = undefined;
       void qc.invalidateQueries({ queryKey: queryKeys.roots });
       void qc.invalidateQueries({ queryKey: queryKeys.workspaces });
+      void qc.invalidateQueries({ queryKey: queryKeys.files });
     }, 400);
   };
 

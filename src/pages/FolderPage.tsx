@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, NavLink, Navigate, useNavigate, useParams } from "react-router";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import type { IndexStatus, Root, RootMode } from "../lib/api";
 import {
@@ -14,11 +14,23 @@ import { isBusy, markQueued, useIndexStatus } from "../lib/indexer";
 import { api } from "../lib/api";
 import { formatBytes, plural, timeAgo } from "../lib/format";
 import { FolderIcon, RefreshIcon, RevealIcon, UnplugIcon, XIcon } from "../components/icons";
+import { FilesView } from "../components/files/FilesView";
+import { useFileMenu } from "../components/files/useFileMenu";
+
+const TABS = ["files", "index"] as const;
+type Tab = (typeof TABS)[number];
+
+const tabClass = ({ isActive }: { isActive: boolean }) => (isActive ? "tab active" : "tab");
 
 export function FolderPage() {
-  const id = Number(useParams().id);
+  const params = useParams();
+  const id = Number(params.id);
+  const tab = params.tab as Tab | undefined;
   const { data: root, isPending, isError, error } = useRoot(id);
 
+  if (tab !== undefined && !TABS.includes(tab)) {
+    return <Navigate to={`/folders/${id}`} replace />;
+  }
   if (isPending) return null;
   if (isError) return <Message title="Couldn't load this folder">{error.message}</Message>;
   if (!root) {
@@ -28,18 +40,20 @@ export function FolderPage() {
       </Message>
     );
   }
-  return <FolderView key={root.id} root={root} />;
+  return <FolderView key={root.id} root={root} tab={tab ?? "files"} />;
 }
 
-function FolderView({ root }: { root: Root }) {
+function FolderView({ root, tab }: { root: Root; tab: Tab }) {
   const status = useIndexStatus(root.id);
+  const menu = useFileMenu();
+  const base = `/folders/${root.id}`;
   const rescan = useRescan();
   const [removing, setRemoving] = useState(false);
   const busy = isBusy(status);
 
   return (
     <>
-      <header className="page-header">
+      <header className="page-header tabbed">
         <div className="page-header-row">
           <div className="page-header-text">
             <h1>
@@ -75,21 +89,69 @@ function FolderView({ root }: { root: Root }) {
             Remove
           </button>
         </div>
+        <nav className="tabs" aria-label="Folder sections">
+          <NavLink to={base} end className={tabClass}>
+            Files<span className="tab-count">{root.file_count.toLocaleString()}</span>
+          </NavLink>
+          <NavLink to={`${base}/index`} className={tabClass}>
+            Index and mode
+          </NavLink>
+        </nav>
       </header>
 
-      <div className="page-body folder-body">
-        {rescan.error && (
-          <p className="form-error" role="alert">
-            {rescan.error.message}
-          </p>
-        )}
-        <StatusCard root={root} status={status} />
-        <ModePicker root={root} />
-        <IgnoreEditor />
-      </div>
+      {rescan.error && (
+        <p className="form-error page-error" role="alert">
+          {rescan.error.message}
+        </p>
+      )}
+      {tab === "files" ? (
+        <div className="page-body fill">
+          <BusyLine root={root} status={status} />
+          <FilesView
+            scope={{ root_id: root.id }}
+            showWorkspace
+            openMenu={menu.open}
+            empty={
+              isBusy(status)
+                ? "Files show up here as the scan finds them."
+                : "No files here. Check the ignore list under Index and mode."
+            }
+          />
+          {menu.node}
+        </div>
+      ) : (
+        <div className="page-body folder-body">
+          <StatusCard root={root} status={status} />
+          <ModePicker root={root} />
+          <IgnoreEditor />
+        </div>
+      )}
 
       {removing && <RemoveDialog root={root} onClose={() => setRemoving(false)} />}
     </>
+  );
+}
+
+/** A slim progress line over the files while a scan runs. */
+function BusyLine({ root, status }: { root: Root; status: IndexStatus | undefined }) {
+  if (!root.online || status?.state === "offline") {
+    return (
+      <p className="busy-line">
+        <UnplugIcon size={14} />
+        Can't reach this folder right now. What Qorvii knows about it is kept.
+      </p>
+    );
+  }
+  if (!isBusy(status)) return null;
+  return (
+    <p className="busy-line" role="status">
+      <span className="spinner" />
+      {status!.state === "indexing"
+        ? `Indexing ${status!.done.toLocaleString()} of ${plural(status!.total, "file")}…`
+        : status!.state === "walking"
+          ? `Looking through the folder… ${plural(status!.found, "file")} found`
+          : "Waiting to scan…"}
+    </p>
   );
 }
 
@@ -227,11 +289,14 @@ function IgnoreEditor() {
 
   return (
     <section className="card" aria-labelledby={`${id}-h`}>
-      <h2 id={`${id}-h`}>Ignored names</h2>
+      <h2 id={`${id}-h`}>Ignore list</h2>
       <p className="card-intro">
-        Applies to every folder. One name per line; <code>*</code> matches any characters and{" "}
-        <code>?</code> one. A matching folder is skipped with everything in it. Saving rescans all
-        folders.
+        Written like a <code>.gitignore</code> and applied to every folder, as if the file sat at
+        its top. <code>node_modules</code> or <code>*.tmp</code> match anywhere; <code>/build</code>{" "}
+        only at the top; <code>logs/</code> folders only; <code>**</code> any depth;{" "}
+        <code>!keep.tmp</code> brings a file back; <code>#</code> starts a comment. A full path like{" "}
+        <code>~/Downloads/old/</code> ignores just that file or folder. Case doesn't matter. Saving
+        rescans all folders.
       </p>
       <textarea
         id={id}

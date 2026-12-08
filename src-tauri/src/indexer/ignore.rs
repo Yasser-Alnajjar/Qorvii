@@ -1,11 +1,29 @@
-//! The ignore list: names that never enter the index.
+//! The ignore list, written like a `.gitignore` file and applied to every
+//! added folder as if that file sat at the folder's top.
 //!
-//! A pattern matches one path component (a file or folder name), compared
-//! without regard to case. `*` matches any run of characters and `?` exactly
-//! one. A matching folder is skipped with everything inside it.
+//! - `node_modules` or `*.tmp`: anything with that name, at any depth.
+//! - `/build`: only `build` right at the top of each folder.
+//! - `docs/*.pdf`, `**/cache/**`: a slash anchors the pattern to the top.
+//! - `logs/`: a trailing slash matches folders only.
+//! - `!keep.tmp`: a later `!` line brings back what an earlier line ignored.
+//! - `#` starts a comment; `\#` and `\!` match those characters.
+//!
+//! Matching ignores case, as Finder and Explorer do. An ignored folder is
+//! skipped with everything in it.
+//!
+//! One addition to git's rules: a line that is a full path (`~/Work/old/` or
+//! `/Users/me/Work/old.pdf`) means that one file or folder. Inside the added
+//! folder that holds it, it becomes the matching `/…` line; other folders
+//! skip it. A `/…` line that isn't inside an added folder or on disk stays a
+//! git pattern, so `/build` keeps its git meaning.
 
+use std::path::{Path, PathBuf};
+
+use ::ignore::gitignore::{Gitignore, GitignoreBuilder};
 use rusqlite::{Connection, OptionalExtension};
 
+use super::roots::{display_path, home_dir};
+use super::scan::abs_path;
 use crate::error::{AppError, AppResult};
 
 const SETTINGS_KEY: &str = "ignore";
@@ -30,16 +48,98 @@ pub const DEFAULTS: &[&str] = &[
 #[derive(Debug, Clone)]
 pub struct IgnoreList {
     patterns: Vec<String>,
-    lowered: Vec<Vec<char>>,
+}
+
+/// The list compiled for one folder.
+pub struct Matcher {
+    root: PathBuf,
+    gi: Gitignore,
+}
+
+impl Matcher {
+    /// Whether the file or folder at `rel_path` (`/`-separated, under the
+    /// root) is ignored, itself or through a folder it's in.
+    pub fn is_ignored(&self, rel_path: &str, is_dir: bool) -> bool {
+        if rel_path.is_empty() {
+            return false;
+        }
+        self.gi
+            .matched_path_or_any_parents(abs_path(&self.root, rel_path), is_dir)
+            .is_ignore()
+    }
+
+    /// The same for an absolute path; paths outside the root aren't ignored.
+    pub fn is_ignored_abs(&self, abs: &Path, is_dir: bool) -> bool {
+        match super::scan::rel_path_of(&self.root, abs) {
+            Some(rel) => self.is_ignored(&rel, is_dir),
+            None => false,
+        }
+    }
+}
+
+/// `~/x` with the home folder filled in.
+fn expand_home(line: &str) -> Option<String> {
+    match line.strip_prefix('~') {
+        Some(rest) if rest.starts_with('/') || rest.starts_with('\\') => {
+            Some(format!("{}{rest}", home_dir()?.display()))
+        }
+        _ => None,
+    }
+}
+
+/// The path a line names when read as a full path: `~/…`, a Windows drive
+/// path, or a path from the disk's top. `explicit` is true for the first two,
+/// which can't be git patterns.
+fn as_path(line: &str) -> Option<(PathBuf, bool)> {
+    let body = line.strip_prefix('!').unwrap_or(line);
+    if let Some(p) = expand_home(body) {
+        return Some((PathBuf::from(p), true));
+    }
+    let trimmed = body.trim_end_matches(['/', '\\']);
+    let drive = body.as_bytes().get(1) == Some(&b':');
+    let p = Path::new(trimmed);
+    (drive || p.has_root()).then(|| (p.to_path_buf(), drive))
+}
+
+/// How one line reads inside `root`: a full path inside it becomes the
+/// matching `/…` git line; a full path elsewhere is dropped; anything else,
+/// `/build` included, is a git pattern as written.
+fn line_for(line: &str, root: &Path) -> Option<String> {
+    let Some((path, explicit)) = as_path(line) else {
+        return Some(line.to_string());
+    };
+    if let Some(rel) = super::scan::rel_path_of(root, &path).filter(|r| !r.is_empty()) {
+        let negate = line.starts_with('!');
+        let dir_only = line.ends_with('/') || line.ends_with('\\');
+        return Some(format!(
+            "{}/{}{}",
+            if negate { "!" } else { "" },
+            escape(&rel),
+            if dir_only { "/" } else { "" }
+        ));
+    }
+    if explicit || path.exists() {
+        None
+    } else {
+        Some(line.to_string())
+    }
+}
+
+/// Escapes characters git patterns treat specially, so a path means itself.
+fn escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if matches!(c, '*' | '?' | '[' | ']' | '\\') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
 }
 
 impl IgnoreList {
     pub fn new(patterns: Vec<String>) -> Self {
-        let lowered = patterns
-            .iter()
-            .map(|p| p.to_lowercase().chars().collect())
-            .collect();
-        Self { patterns, lowered }
+        Self { patterns }
     }
 
     pub fn defaults() -> Self {
@@ -50,20 +150,27 @@ impl IgnoreList {
         &self.patterns
     }
 
-    /// Whether a single file or folder name is ignored.
-    pub fn matches_name(&self, name: &str) -> bool {
-        let name: Vec<char> = name.to_lowercase().chars().collect();
-        self.lowered.iter().any(|p| glob(p, &name))
-    }
-
-    /// Whether any component of a `/`-separated relative path is ignored.
-    pub fn matches_rel_path(&self, rel_path: &str) -> bool {
-        rel_path.split('/').any(|c| self.matches_name(c))
+    /// The list compiled for one folder. Lines that don't compile are skipped;
+    /// `clean` keeps them out of a saved list.
+    pub fn matcher(&self, root: &Path) -> Matcher {
+        let mut b = GitignoreBuilder::new(root);
+        b.case_insensitive(true).expect("case-insensitive globs");
+        for line in &self.patterns {
+            if let Some(line) = line_for(line, root) {
+                let _ = b.add_line(None, &line);
+            }
+        }
+        let gi = b.build().unwrap_or_else(|_| Gitignore::empty());
+        Matcher {
+            root: root.to_path_buf(),
+            gi,
+        }
     }
 }
 
-/// `*` and `?` wildcards over chars, iterative with backtracking to the last star.
-fn glob(p: &[char], s: &[char]) -> bool {
+/// `*` and `?` wildcards over chars, iterative with backtracking to the last
+/// star. Used by workspace rules, which are simpler than git patterns.
+pub(crate) fn glob(p: &[char], s: &[char]) -> bool {
     let (mut pi, mut si) = (0, 0);
     let mut star: Option<(usize, usize)> = None;
     while si < s.len() {
@@ -100,7 +207,8 @@ pub fn load(conn: &Connection) -> AppResult<IgnoreList> {
     }
 }
 
-/// Trims, drops blanks and duplicates (keeping the first), and validates.
+/// Trims each line (keeping a trailing slash), drops blank lines and exact
+/// duplicates, and rejects lines git can't read.
 pub fn clean(patterns: Vec<String>) -> AppResult<Vec<String>> {
     let mut out: Vec<String> = Vec::new();
     for p in patterns {
@@ -110,29 +218,49 @@ pub fn clean(patterns: Vec<String>) -> AppResult<Vec<String>> {
         }
         if p.chars().count() > PATTERN_MAX {
             return Err(AppError::Invalid(format!(
-                "Ignore patterns can be at most {PATTERN_MAX} characters"
+                "Ignore lines can be at most {PATTERN_MAX} characters"
             )));
         }
-        if p.contains('/') || p.contains('\\') {
+        let body = p.trim_start_matches('!').trim_start_matches('/');
+        if !body.is_empty() && body.chars().all(|c| c == '*' || c == '/') {
             return Err(AppError::Invalid(format!(
-                "\"{p}\" has a slash. A pattern matches one file or folder name."
+                "\"{p}\" would ignore everything"
             )));
         }
-        if p.chars().all(|c| c == '*') {
-            return Err(AppError::Invalid(
-                "\"*\" would ignore everything".to_string(),
-            ));
+        if !matches!(as_path(&p), Some((_, true))) && !p.starts_with('#') {
+            let mut b = GitignoreBuilder::new("/");
+            b.add_line(None, &p)
+                .map_err(|e| AppError::Invalid(format!("\"{p}\" isn't a valid pattern: {e}")))?;
         }
-        if !out.iter().any(|q| q.eq_ignore_ascii_case(&p)) {
+        if !out.contains(&p) {
             out.push(p);
         }
     }
     if out.len() > PATTERNS_MAX {
         return Err(AppError::Invalid(format!(
-            "The ignore list can have at most {PATTERNS_MAX} patterns"
+            "The ignore list can have at most {PATTERNS_MAX} lines"
         )));
     }
     Ok(out)
+}
+
+/// Adds a line for one file or folder by its full path, shown with `~` for
+/// the home folder and a trailing `/` for a folder. A line already there is
+/// left alone.
+pub fn add_path(conn: &Connection, path: &Path, is_dir: bool) -> AppResult<IgnoreList> {
+    if !path.is_absolute() {
+        return Err(AppError::Invalid(format!(
+            "{} isn't a full path",
+            path.display()
+        )));
+    }
+    let shown = display_path(&path.to_string_lossy());
+    let line = if is_dir { format!("{shown}/") } else { shown };
+    let mut patterns = load(conn)?.patterns;
+    if !patterns.contains(&line) {
+        patterns.push(line);
+    }
+    save(conn, patterns)
 }
 
 pub fn save(conn: &Connection, patterns: Vec<String>) -> AppResult<IgnoreList> {
@@ -152,9 +280,13 @@ mod tests {
     use super::*;
     use crate::db::Db;
 
+    fn list(lines: &[&str]) -> IgnoreList {
+        IgnoreList::new(clean(lines.iter().map(|s| s.to_string()).collect()).unwrap())
+    }
+
     #[test]
     fn defaults_cover_the_usual_suspects() {
-        let l = IgnoreList::defaults();
+        let m = IgnoreList::defaults().matcher(Path::new("/w"));
         for name in [
             ".git",
             "node_modules",
@@ -166,52 +298,103 @@ mod tests {
             ".~lock.file.odt#",
             "x.crdownload",
         ] {
-            assert!(l.matches_name(name), "{name} should be ignored");
+            assert!(m.is_ignored(name, false), "{name} should be ignored");
         }
         for name in ["git", "report.docx", "tmp", "notes.txt", "a.tmpl"] {
-            assert!(!l.matches_name(name), "{name} should not be ignored");
+            assert!(!m.is_ignored(name, false), "{name} should not be ignored");
+        }
+        assert!(m.is_ignored("app/node_modules/react/index.js", false));
+        assert!(m.is_ignored("repo/.git/HEAD", false));
+        assert!(!m.is_ignored("docs/git-notes/readme.md", false));
+    }
+
+    #[test]
+    fn git_rules() {
+        let m = list(&[
+            "# build output",
+            "/build",
+            "logs/",
+            "docs/*.pdf",
+            "**/cache/**",
+            "*.log",
+            "!keep.log",
+        ])
+        .matcher(Path::new("/w"));
+        // Anchored to the top.
+        assert!(m.is_ignored("build/out.bin", false));
+        assert!(!m.is_ignored("src/build/out.bin", false));
+        // Folders only.
+        assert!(m.is_ignored("logs", true));
+        assert!(m.is_ignored("a/logs/x.txt", false));
+        assert!(!m.is_ignored("logs", false));
+        // A slash in the middle anchors too.
+        assert!(m.is_ignored("docs/a.pdf", false));
+        assert!(!m.is_ignored("x/docs/a.pdf", false));
+        assert!(m.is_ignored("a/b/cache/c/d.bin", false));
+        // Negation and case.
+        assert!(m.is_ignored("x/error.LOG", false));
+        assert!(!m.is_ignored("x/keep.log", false));
+        assert!(!m.is_ignored("# build output", false));
+    }
+
+    #[test]
+    fn full_paths_ignore_one_place_in_one_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(dir.path()).unwrap();
+        std::fs::create_dir_all(root.join("Bulk/d0")).unwrap();
+        let lines = vec![
+            format!("{}/", root.join("Bulk").display()),
+            root.join("notes.txt").display().to_string(),
+        ];
+        let m = IgnoreList::new(clean(lines).unwrap()).matcher(&root);
+        assert!(m.is_ignored("Bulk", true));
+        assert!(m.is_ignored("Bulk/d0/a.pdf", false));
+        assert!(m.is_ignored("notes.txt", false));
+        assert!(!m.is_ignored("Other/Bulk/a.pdf", false));
+        assert!(!m.is_ignored("Bulk2/a.pdf", false));
+        // Another folder doesn't see them at all.
+        let other = tempfile::tempdir().unwrap();
+        let m = IgnoreList::new(vec![root.join("notes.txt").display().to_string()])
+            .matcher(other.path());
+        assert!(!m.is_ignored("notes.txt", false));
+    }
+
+    #[test]
+    fn tilde_lines_follow_home() {
+        let Some(home) = home_dir() else { return };
+        let m = list(&["~/Work/old/"]).matcher(&home.join("Work"));
+        assert!(m.is_ignored("old/a.pdf", false));
+        assert!(!m.is_ignored("new/old/a.pdf", false));
+    }
+
+    #[test]
+    fn clean_trims_dedupes_and_rejects_bad_lines() {
+        let out = clean(vec![" a ".into(), "".into(), "a".into(), "logs/".into()]).unwrap();
+        assert_eq!(out, vec!["a", "logs/"]);
+        for bad in ["*", "**", "/**", "!*", &"x".repeat(PATTERN_MAX + 1)] {
+            assert!(clean(vec![bad.into()]).is_err(), "{bad} should be rejected");
         }
     }
 
     #[test]
-    fn rel_path_checks_every_component() {
-        let l = IgnoreList::defaults();
-        assert!(l.matches_rel_path("app/node_modules/react/index.js"));
-        assert!(l.matches_rel_path("repo/.git/HEAD"));
-        assert!(!l.matches_rel_path("docs/git-notes/readme.md"));
-    }
-
-    #[test]
-    fn glob_wildcards() {
-        let m = |p: &str, s: &str| {
-            glob(
-                &p.chars().collect::<Vec<_>>(),
-                &s.chars().collect::<Vec<_>>(),
-            )
-        };
-        assert!(m("*", ""));
-        assert!(m("a*b*c", "aXXbYYc"));
-        assert!(m("a?c", "abc"));
-        assert!(!m("a?c", "ac"));
-        assert!(m("*.log", "x.y.log"));
-        assert!(!m("*.log", "x.log.gz"));
-        assert!(m("*a*a", "aaa"));
-    }
-
-    #[test]
-    fn clean_trims_dedupes_and_rejects_bad_patterns() {
-        let out = clean(vec![" a ".into(), "".into(), "A".into(), "b*".into()]).unwrap();
-        assert_eq!(out, vec!["a", "b*"]);
-        assert!(clean(vec!["a/b".into()]).is_err());
-        assert!(clean(vec!["**".into()]).is_err());
-    }
-
-    #[test]
-    fn save_and_load_round_trip() {
+    fn save_add_path_and_load() {
         let conn = Db::open_in_memory().unwrap().into_connection();
         assert_eq!(load(&conn).unwrap().patterns().len(), DEFAULTS.len());
         save(&conn, vec!["build".into(), "*.log".into()]).unwrap();
         assert_eq!(load(&conn).unwrap().patterns(), ["build", "*.log"]);
+
+        let dir = tempfile::tempdir().unwrap();
+        add_path(&conn, &dir.path().join("Bulk"), true).unwrap();
+        add_path(&conn, &dir.path().join("Bulk"), true).unwrap();
+        let last = load(&conn).unwrap().patterns().last().unwrap().clone();
+        assert!(last.ends_with("Bulk/"), "{last}");
+        assert_eq!(load(&conn).unwrap().patterns().len(), 3);
+        assert_eq!(
+            add_path(&conn, Path::new("relative"), false)
+                .unwrap_err()
+                .kind(),
+            "invalid"
+        );
         save(&conn, vec![]).unwrap();
         assert!(load(&conn).unwrap().patterns().is_empty());
     }

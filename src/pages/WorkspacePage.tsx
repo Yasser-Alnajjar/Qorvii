@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { Link, NavLink, Navigate, useParams } from "react-router";
 import type { Workspace } from "../lib/api";
-import { useSetArchived, useWorkspace } from "../lib/queries";
+import { useRoots, useSetArchived, useWorkspace } from "../lib/queries";
+import { useLinkFolder } from "../lib/files";
+import { markQueued } from "../lib/indexer";
+import { pickFolder } from "../lib/pickFolder";
+import { plural } from "../lib/format";
+import { toast } from "../lib/toast";
+import { WorkspaceFiles } from "./workspace/WorkspaceFiles";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
 import { ArchiveIcon, FolderPlusIcon, PencilIcon, SparkleIcon } from "../components/icons";
 import { EnvEditor } from "./workspace/EnvEditor";
@@ -39,7 +45,26 @@ export function WorkspacePage() {
 function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
   const [editing, setEditing] = useState(false);
   const setArchived = useSetArchived();
+  const link = useLinkFolder();
+  const roots = useRoots();
   const base = `/workspaces/${ws.id}`;
+
+  async function addFolder() {
+    link.reset();
+    const path = await pickFolder();
+    if (!path) return;
+    const known = new Set(roots.data?.map((r) => r.id));
+    link.mutate(
+      { workspaceId: ws.id, path },
+      {
+        onSuccess: (l) => {
+          if (!known.has(l.root_id)) markQueued(l.root_id);
+          toast(`${l.display_path} is linked to ${ws.name}`);
+        },
+        onError: (e) => toast(e.message, { error: true }),
+      },
+    );
+  }
 
   return (
     <>
@@ -51,7 +76,8 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
               {ws.name}
             </h1>
             <p>
-              {plural(ws.file_count, "file")} · {plural(ws.script_count, "script")}
+              {plural(ws.folder_count, "folder")} · {plural(ws.file_count, "file")} ·{" "}
+              {plural(ws.script_count, "script")}
             </p>
           </div>
           <button className="btn" onClick={() => setEditing(true)}>
@@ -69,7 +95,12 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
               Archive
             </button>
           )}
-          <button className="btn" disabled title="Assigning folders to a workspace arrives in M3">
+          <button
+            className="btn"
+            onClick={addFolder}
+            disabled={link.isPending}
+            title="Link a folder: its files join this workspace, now and later"
+          >
             <FolderPlusIcon />
             Add folder
           </button>
@@ -95,7 +126,7 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
         </nav>
       </header>
 
-      <div className="page-body">
+      <div className={tab === "files" ? "page-body fill" : "page-body"}>
         {ws.archived && (
           <div className="banner" role="status">
             <ArchiveIcon size={15} />
@@ -115,9 +146,7 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
           </p>
         )}
 
-        {tab === "files" && (
-          <div className="empty-state">Files you assign to this workspace show up here. Assigning arrives in M3.</div>
-        )}
+        {tab === "files" && <WorkspaceFiles ws={ws} onAddFolder={addFolder} />}
         {tab === "scripts" && (
           <div className="empty-state">Scripts for this workspace arrive in M6.</div>
         )}
@@ -141,8 +170,4 @@ function Message({ title, children }: { title: string; children: React.ReactNode
       </div>
     </>
   );
-}
-
-function plural(n: number, word: string) {
-  return `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 }

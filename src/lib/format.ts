@@ -29,3 +29,24 @@ export function timeAgo(s: string, now = Date.now()) {
   if (hours < 24) return `${hours} h ago`;
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
+
+/** "Today", "Yesterday", "Dec 2", or "Feb 3, 2025" for other years. */
+export function formatModified(ms: number | null, now = new Date()) {
+  if (ms === null) return "—";
+  const d = new Date(ms);
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86_400_000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  return d.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  });
+}
+
+/** "Missing since today" or "Missing for 3 days". */
+export function missingFor(since: string, now = Date.now()) {
+  const days = Math.floor((now - parseSqlTime(since).getTime()) / 86_400_000);
+  return days < 1 ? "Missing since today" : `Missing for ${plural(days, "day")}`;
+}

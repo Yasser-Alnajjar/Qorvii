@@ -49,6 +49,8 @@ export type Workspace = {
   env: EnvVar[];
   file_count: number;
   script_count: number;
+  /** Folders linked to the workspace. */
+  folder_count: number;
   created_at: string;
 };
 
@@ -86,6 +88,73 @@ export type IndexStatus = {
   message: string | null;
 };
 
+export type Category =
+  | "contracts"
+  | "finance"
+  | "documents"
+  | "images"
+  | "code"
+  | "archives"
+  | "media"
+  | "other";
+
+/** One indexed file, as the files table shows it. */
+export type FileRow = {
+  id: number;
+  root_id: number;
+  /** `/`-separated, relative to the root. */
+  rel_path: string;
+  name: string;
+  ext: string | null;
+  category: Category;
+  size: number;
+  /** Milliseconds since the epoch. */
+  mtime: number | null;
+  /** Absolute path on disk. */
+  path: string;
+  /** The folder it's in, home shown as `~`. */
+  location: string;
+  workspace_id: number | null;
+  tags: string[];
+  pinned: boolean;
+  missing_since: string | null;
+  /** Whether its folder can be reached right now. */
+  online: boolean;
+};
+
+/** Every field that is set narrows the list. */
+export type FileFilter = {
+  workspace_id?: number;
+  root_id?: number;
+  category?: Category;
+  tag?: string;
+  pinned?: boolean;
+  hide_missing?: boolean;
+};
+
+export type SortKey = "name" | "modified" | "size" | "location";
+export type FileSort = { key: SortKey; desc: boolean };
+
+export type FilePage = { total: number; rows: FileRow[] };
+
+export type Facets = {
+  total: number;
+  categories: { category: Category; count: number }[];
+};
+
+export type LinkedFolder = {
+  id: number;
+  workspace_id: number;
+  root_id: number;
+  /** Empty for the whole root. */
+  rel_dir: string;
+  path: string;
+  display_path: string;
+  file_count: number;
+};
+
+export type TagCount = { name: string; count: number };
+
 export const api = {
   appInfo: () => call<AppInfo>("app_info"),
 
@@ -107,4 +176,36 @@ export const api = {
   ignoreGet: () => call<string[]>("ignore_get"),
   ignoreSet: (patterns: string[]) => call<string[]>("ignore_set", { patterns }),
   ignoreDefaults: () => call<string[]>("ignore_defaults"),
+  /** Ignores one file or folder by full path and rescans its folder. */
+  ignoreAddPath: (path: string) => call<string[]>("ignore_add_path", { path }),
+
+  filesQuery: (filter: FileFilter, sort: FileSort, offset: number, limit: number) =>
+    call<FilePage>("files_query", { filter, sort, offset, limit }),
+  filesFacets: (filter: FileFilter) => call<Facets>("files_facets", { filter }),
+  /** Opens with the default app. Fails for missing files and offline folders. */
+  fileOpen: (id: number) => call<void>("file_open", { id }),
+  fileReveal: (id: number) => call<void>("file_reveal", { id }),
+  fileAssignWorkspace: (ids: number[], workspaceId: number | null) =>
+    call<number>("file_assign_workspace", { ids, workspaceId }),
+  /** Links the folder (or unlinks it with null) and labels the files in it. */
+  folderAssignWorkspace: (rootId: number, relDir: string, workspaceId: number | null) =>
+    call<number>("folder_assign_workspace", { rootId, relDir, workspaceId }),
+  workspaceFolders: (id: number) => call<LinkedFolder[]>("workspace_folders", { id }),
+  /** Adds the folder as a new root first when it isn't inside one. */
+  workspaceLinkFolder: (id: number, path: string) =>
+    call<LinkedFolder>("workspace_link_folder", { id, path }),
+  workspaceUnlinkFolder: (linkId: number) => call<number>("workspace_unlink_folder", { linkId }),
+
+  tagAdd: (ids: number[], name: string) => call<string>("tag_add", { ids, name }),
+  tagRemove: (ids: number[], name: string) => call<void>("tag_remove", { ids, name }),
+  tagList: () => call<TagCount[]>("tag_list"),
+
+  pinAdd: (fileId: number) => call<void>("pin_add", { fileId }),
+  pinRemove: (fileId: number) => call<void>("pin_remove", { fileId }),
+  pinList: () => call<FileRow[]>("pin_list"),
+
+  suggestionList: (workspaceId: number, category: Category | null) =>
+    call<FileRow[]>("suggestion_list", { workspaceId, category }),
+  suggestionDismiss: (fileId: number, workspaceId: number) =>
+    call<void>("suggestion_dismiss", { fileId, workspaceId }),
 };

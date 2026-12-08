@@ -469,6 +469,35 @@ fn rel_paths_use_forward_slashes() {
 }
 
 /// The M2 target: about 50,000 files in under a minute.
+#[test]
+fn ignoring_a_path_removes_that_file_or_folder_only() {
+    let f = Fixture::new();
+    f.write("Bulk/a.pdf", "a");
+    f.write("Bulk/deep/b.pdf", "b");
+    f.write("Other/Bulk/c.pdf", "c");
+    f.write("keep.txt", "k");
+    f.write("drop.txt", "d");
+    f.scan();
+    let root = f.root.path_buf();
+    let list = IgnoreList::new(
+        ignore::clean(vec![
+            root.join("Bulk").to_string_lossy().into_owned(),
+            root.join("drop.txt").to_string_lossy().into_owned(),
+        ])
+        .unwrap(),
+    );
+    let s = f.scan_with(&list);
+    assert_eq!((s.ignored_removed, s.missing), (3, 0));
+    let left: Vec<String> = f.rows().into_iter().map(|r| r.1).collect();
+    assert_eq!(left, ["Other/Bulk/c.pdf", "keep.txt"]);
+
+    // A new file in the ignored folder stays out, through the watcher too.
+    f.write("Bulk/new.pdf", "n");
+    let paths = vec![f.path("Bulk/new.pdf")];
+    apply_changes(&f.db, f.root.id, &paths, &list).unwrap();
+    assert_eq!(f.rows().len(), 2);
+}
+
 /// Run with `cargo test --release -- --ignored scan_50k --nocapture`.
 #[test]
 #[ignore]

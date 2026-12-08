@@ -1,0 +1,185 @@
+// Queries and mutations for files. Every key starts with `queryKeys.files`, so
+// one invalidation after a change (or an index event) refreshes them all;
+// react-query refetches only what is on screen.
+
+import {
+  keepPreviousData,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { api, type Category, type FileFilter, type FileRow, type FileSort } from "./api";
+import { queryKeys } from "./queries";
+
+export const CATEGORY_LABELS: Record<Category, string> = {
+  contracts: "Contracts",
+  finance: "Finance",
+  documents: "Documents",
+  images: "Images",
+  code: "Code",
+  archives: "Archives",
+  media: "Media",
+  other: "Other",
+};
+
+/** Rows per request. The table asks only for the pages it shows. */
+export const PAGE_SIZE = 200;
+
+const k = {
+  page: (f: FileFilter, s: FileSort, p: number) => [...queryKeys.files, "page", f, s, p] as const,
+  facets: (f: FileFilter) => [...queryKeys.files, "facets", f] as const,
+  pins: [...queryKeys.files, "pins"] as const,
+  tags: [...queryKeys.files, "tags"] as const,
+  suggest: (ws: number, c: Category | null) => [...queryKeys.files, "suggest", ws, c] as const,
+  linked: (ws: number) => [...queryKeys.files, "linked", ws] as const,
+};
+
+function useFirstPage(filter: FileFilter, sort: FileSort) {
+  return useQuery({
+    queryKey: k.page(filter, sort, 0),
+    queryFn: () => api.filesQuery(filter, sort, 0, PAGE_SIZE),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * How many files match. Keeps the previous filter's count while a new one
+ * loads, so the list doesn't collapse.
+ */
+export function useFileTotal(filter: FileFilter, sort: FileSort) {
+  const q = useFirstPage(filter, sort);
+  return { total: q.data?.total, loading: q.isPending || q.isPlaceholderData, error: q.error };
+}
+
+/**
+ * Rows `start..end` of the list, fetched a page at a time. `row(i)` is
+ * undefined until its page arrives.
+ */
+export function useFileRows(filter: FileFilter, sort: FileSort, start: number, end: number) {
+  const first = useFirstPage(filter, sort);
+  const from = Math.max(1, Math.floor(start / PAGE_SIZE));
+  const to = Math.floor(Math.max(start, end - 1) / PAGE_SIZE);
+  const pages: number[] = [];
+  for (let p = from; p <= to; p++) pages.push(p);
+  const rest = useQueries({
+    queries: pages.map((p) => ({
+      queryKey: k.page(filter, sort, p),
+      queryFn: () => api.filesQuery(filter, sort, p * PAGE_SIZE, PAGE_SIZE),
+    })),
+  });
+
+  const byPage = new Map<number, FileRow[]>();
+  if (first.data && !first.isPlaceholderData) byPage.set(0, first.data.rows);
+  pages.forEach((p, i) => {
+    const d = rest[i].data;
+    if (d) byPage.set(p, d.rows);
+  });
+  return {
+    error: rest.find((r) => r.error)?.error ?? null,
+    row: (i: number): FileRow | undefined => byPage.get(Math.floor(i / PAGE_SIZE))?.[i % PAGE_SIZE],
+  };
+}
+
+export function useFacets(filter: FileFilter) {
+  return useQuery({
+    queryKey: k.facets(filter),
+    queryFn: () => api.filesFacets(filter),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function usePins() {
+  return useQuery({ queryKey: k.pins, queryFn: api.pinList });
+}
+
+export function useTags() {
+  return useQuery({ queryKey: k.tags, queryFn: api.tagList });
+}
+
+export function useSuggestions(workspaceId: number, category: Category | null, enabled = true) {
+  return useQuery({
+    queryKey: k.suggest(workspaceId, category),
+    queryFn: () => api.suggestionList(workspaceId, category),
+    enabled,
+  });
+}
+
+export function useLinkedFolders(workspaceId: number) {
+  return useQuery({ queryKey: k.linked(workspaceId), queryFn: () => api.workspaceFolders(workspaceId) });
+}
+
+/** A file change can move counts anywhere: refresh files, workspaces and folders. */
+function useFilesMutation<A, R>(fn: (args: A) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.files }),
+        qc.invalidateQueries({ queryKey: queryKeys.workspaces }),
+        qc.invalidateQueries({ queryKey: queryKeys.roots }),
+      ]),
+  });
+}
+
+export const useAssignFiles = () =>
+  useFilesMutation(({ ids, workspaceId }: { ids: number[]; workspaceId: number | null }) =>
+    api.fileAssignWorkspace(ids, workspaceId),
+  );
+
+export const useAssignFolder = () =>
+  useFilesMutation(
+    ({ rootId, relDir, workspaceId }: { rootId: number; relDir: string; workspaceId: number | null }) =>
+      api.folderAssignWorkspace(rootId, relDir, workspaceId),
+  );
+
+export const useLinkFolder = () =>
+  useFilesMutation(({ workspaceId, path }: { workspaceId: number; path: string }) =>
+    api.workspaceLinkFolder(workspaceId, path),
+  );
+
+export const useUnlinkFolder = () => useFilesMutation((linkId: number) => api.workspaceUnlinkFolder(linkId));
+
+export const useTagAdd = () =>
+  useFilesMutation(({ ids, name }: { ids: number[]; name: string }) => api.tagAdd(ids, name));
+
+export const useTagRemove = () =>
+  useFilesMutation(({ ids, name }: { ids: number[]; name: string }) => api.tagRemove(ids, name));
+
+export const useSetPinned = () =>
+  useFilesMutation(({ id, pinned }: { id: number; pinned: boolean }) =>
+    pinned ? api.pinAdd(id) : api.pinRemove(id),
+  );
+
+/** Ignores a file or folder by path; the rescan drops its rows. */
+export function useIgnorePath() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.ignoreAddPath,
+    onSuccess: (list) => qc.setQueryData(queryKeys.ignore, list),
+    onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.files }),
+  });
+}
+
+export const useDismissSuggestion = () =>
+  useFilesMutation(({ fileId, workspaceId }: { fileId: number; workspaceId: number }) =>
+    api.suggestionDismiss(fileId, workspaceId),
+  );
+
+/** The folder a file is in, relative to its root: "" for the root itself. */
+export function dirOf(relPath: string) {
+  const i = relPath.lastIndexOf("/");
+  return i < 0 ? "" : relPath.slice(0, i);
+}
+
+/** The absolute path of the folder a file is in. */
+export function parentPath(path: string) {
+  const i = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  return i <= 0 ? path : path.slice(0, i);
+}
+
+/** Short badge text: the extension, or a dash. */
+export function extBadge(f: Pick<FileRow, "ext">) {
+  return f.ext ? f.ext.slice(0, 4).toUpperCase() : "—";
+}
