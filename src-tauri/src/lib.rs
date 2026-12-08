@@ -21,6 +21,14 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             let db = db::Db::open(&dir)?;
+            db.blocking(|c| scripts::runner::mark_interrupted(c))?;
+            let runner = scripts::runner::Runner::new(
+                db.clone(),
+                std::sync::Arc::new(scripts::secrets::OsKeyring),
+                dir.join("logs"),
+            );
+            runner.warm_up();
+            app.manage(runner);
             app.manage(indexer::Indexer::start(db.clone(), app.handle().clone()));
             app.manage(db);
             Ok(())
@@ -68,7 +76,29 @@ pub fn run() {
             commands::task_delete,
             commands::task_clear_done,
             commands::task_reorder,
+            commands::script_list,
+            commands::script_runs,
+            commands::script_run_log,
+            commands::script_run,
+            commands::script_stop,
+            commands::script_active,
+            commands::script_folder_list,
+            commands::script_folder_add,
+            commands::script_folder_remove,
+            commands::script_refresh,
+            commands::command_create,
+            commands::command_update,
+            commands::command_delete,
+            commands::secret_status,
+            commands::secret_set,
+            commands::secret_delete,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Qorvii");
+        .build(tauri::generate_context!())
+        .expect("error while building Qorvii")
+        .run(|app, event| {
+            // Scripts still running end with the app.
+            if let tauri::RunEvent::Exit = event {
+                app.state::<scripts::runner::Runner>().stop_all();
+            }
+        });
 }

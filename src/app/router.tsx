@@ -1,10 +1,10 @@
 import { createMemoryRouter, Navigate } from "react-router";
 import { Shell } from "../components/Shell";
-import { Placeholder } from "../pages/Placeholder";
 import { WorkspacePage } from "../pages/WorkspacePage";
 import { FolderPage } from "../pages/FolderPage";
 import { PinnedPage } from "../pages/PinnedPage";
 import { TasksPage } from "../pages/TasksPage";
+import { ScriptsPage } from "../pages/ScriptsPage";
 
 // A desktop app has no address bar, so routes live in memory.
 export const router = createMemoryRouter(
@@ -18,10 +18,7 @@ export const router = createMemoryRouter(
         { path: "workspaces/:id/:tab?", element: <WorkspacePage /> },
         { path: "folders/:id/:tab?", element: <FolderPage /> },
         { path: "pinned", element: <PinnedPage /> },
-        {
-          path: "scripts",
-          element: <Placeholder title="Script library" milestone="M6" description="Every script from your script folders." />,
-        },
+        { path: "scripts", element: <ScriptsPage /> },
         { path: "*", element: <Navigate to="/tasks" replace /> },
       ],
     },

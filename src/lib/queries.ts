@@ -16,6 +16,7 @@ export const queryKeys = {
   /** Everything about files: pages, facets, pins, tags, suggestions, links. */
   files: ["files"] as const,
   tasks: ["tasks"] as const,
+  scripts: ["scripts"] as const,
 };
 
 export function useAppInfo() {

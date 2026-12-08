@@ -5,6 +5,7 @@ import { FolderNav } from "./FolderNav";
 import { useAppInfo } from "../lib/queries";
 import { usePins } from "../lib/files";
 import { useOpenTaskCount } from "../lib/tasks";
+import { useScripts } from "../lib/scripts";
 import { useThemePref, type ThemePref } from "../app/theme";
 import { isMac, openSearch } from "../lib/search";
 import {
@@ -23,6 +24,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 export function Sidebar() {
   const pins = usePins();
   const openTasks = useOpenTaskCount();
+  const scripts = useScripts();
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -56,6 +58,7 @@ export function Sidebar() {
         <NavLink to="/scripts" className={navClass}>
           <CodeIcon />
           Script library
+          {!!scripts.data?.length && <span className="count">{scripts.data.length}</span>}
         </NavLink>
       </section>
 

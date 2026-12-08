@@ -287,7 +287,10 @@ impl Worker {
 
     fn finish(&mut self, root_id: i64, result: AppResult<Outcome>) {
         match result {
-            Ok(Outcome::Done(_)) => self.set(Status::new(root_id, State::Idle)),
+            Ok(Outcome::Done(_)) => {
+                self.set(Status::new(root_id, State::Idle));
+                self.sync_scripts(root_id);
+            }
             Ok(Outcome::Offline) => {
                 self.watchers.remove(&root_id);
                 self.set(Status::new(root_id, State::Offline));
@@ -307,6 +310,19 @@ impl Worker {
             }
         }
         self.sink.changed(root_id);
+    }
+
+    /// Script files in this root may have come, gone or changed.
+    fn sync_scripts(&self, root_id: i64) {
+        let result = self.db.blocking(|c| {
+            if crate::scripts::root_has_script_folders(c, root_id)? {
+                crate::scripts::sync(c)?;
+            }
+            Ok(())
+        });
+        if let Err(e) = result {
+            eprintln!("indexer: registering scripts failed: {e}");
+        }
     }
 
     fn ensure_watcher(&mut self, root_id: i64) {

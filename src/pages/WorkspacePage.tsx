@@ -11,6 +11,7 @@ import { WorkspaceFiles } from "./workspace/WorkspaceFiles";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
 import { ArchiveIcon, FolderPlusIcon, PencilIcon, SparkleIcon } from "../components/icons";
 import { EnvEditor } from "./workspace/EnvEditor";
+import { WorkspaceScripts } from "./workspace/WorkspaceScripts";
 
 const TABS = ["files", "scripts", "notes", "env"] as const;
 type Tab = (typeof TABS)[number];
@@ -126,7 +127,7 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
         </nav>
       </header>
 
-      <div className={tab === "files" ? "page-body fill" : "page-body"}>
+      <div className={tab === "files" ? "page-body fill" : tab === "scripts" ? "page-body fill flush" : "page-body"}>
         {ws.archived && (
           <div className="banner" role="status">
             <ArchiveIcon size={15} />
@@ -147,9 +148,7 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
         )}
 
         {tab === "files" && <WorkspaceFiles ws={ws} onAddFolder={addFolder} />}
-        {tab === "scripts" && (
-          <div className="empty-state">Scripts for this workspace arrive in M6.</div>
-        )}
+        {tab === "scripts" && <WorkspaceScripts ws={ws} />}
         {tab === "notes" && <div className="empty-state">Notes arrive in a later milestone.</div>}
         {tab === "env" && <EnvEditor ws={ws} />}
       </div>

@@ -1,0 +1,196 @@
+import { useState, type FormEvent } from "react";
+import type { Param, Platform, Script } from "../../lib/api";
+import { useWorkspaces } from "../../lib/queries";
+import { PLATFORM_LABELS, useCreateCommand, useUpdateCommand } from "../../lib/scripts";
+import { Modal } from "../Modal";
+
+/** “NAME = default” per line, or just NAME. */
+function paramsToText(params: Param[]) {
+  return params.map((p) => (p.default !== null ? `${p.name} = ${p.default}` : p.name)).join("\n");
+}
+
+function textToParams(text: string): Param[] {
+  return text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const i = l.indexOf("=");
+      return i < 0
+        ? { name: l, default: null }
+        : { name: l.slice(0, i).trim(), default: l.slice(i + 1).trim() };
+    });
+}
+
+const PLATFORMS: Platform[] = ["mac", "windows"];
+
+/** Saves a one-line command as a script: run by the login shell on Mac, cmd on Windows. */
+export function CommandDialog({
+  command,
+  defaultWorkspace,
+  onClose,
+  onSaved,
+}: {
+  command?: Script;
+  defaultWorkspace?: number | null;
+  onClose: () => void;
+  onSaved?: (s: Script) => void;
+}) {
+  const workspaces = (useWorkspaces().data ?? []).filter((w) => !w.archived || w.id === command?.workspace_id);
+  const [name, setName] = useState(command?.name ?? "");
+  const [text, setText] = useState(command?.command ?? "");
+  const [workspace, setWorkspace] = useState<number | null>(command?.workspace_id ?? defaultWorkspace ?? null);
+  const [params, setParams] = useState(paramsToText(command?.params ?? []));
+  const [secrets, setSecrets] = useState((command?.secrets ?? []).join(", "));
+  const [confirm, setConfirm] = useState(command?.confirm ?? false);
+  const [platforms, setPlatforms] = useState<Platform[]>(command?.platforms ?? PLATFORMS);
+  const create = useCreateCommand();
+  const update = useUpdateCommand();
+  const pending = create.isPending || update.isPending;
+  const error = create.error ?? update.error;
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!name.trim() || !text.trim() || pending) return;
+    const input = {
+      name: name.trim(),
+      command: text.trim(),
+      workspace_id: workspace,
+      params: textToParams(params),
+      secrets: secrets
+        .split(/[,\s]+/)
+        .map((x) => x.trim())
+        .filter(Boolean),
+      confirm,
+      platforms,
+    };
+    const done = {
+      onSuccess: (s: Script) => {
+        onSaved?.(s);
+        onClose();
+      },
+    };
+    if (command) update.mutate({ id: command.id, input }, done);
+    else create.mutate(input, done);
+  }
+
+  return (
+    <Modal title={command ? "Edit command" : "New command"} onClose={onClose} className="command-dialog">
+      <form onSubmit={submit}>
+        <label className="field" htmlFor="cmd-name">
+          Name
+        </label>
+        <input
+          id="cmd-name"
+          className="input"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="e.g. Tail API logs"
+          maxLength={80}
+          data-autofocus
+          autoComplete="off"
+        />
+
+        <label className="field" htmlFor="cmd-text">
+          Command
+        </label>
+        <textarea
+          id="cmd-text"
+          className="input mono"
+          rows={3}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={'ssh "$HOST" tail -f /var/log/api.log'}
+          spellCheck={false}
+        />
+        <p className="field-hint">Runs in your login shell on Mac and in cmd on Windows, in your home folder.</p>
+
+        <div className="field-row">
+          <div>
+            <label className="field" htmlFor="cmd-ws">
+              Workspace
+            </label>
+            <select
+              id="cmd-ws"
+              className="input"
+              value={workspace ?? ""}
+              onChange={(e) => setWorkspace(e.target.value ? Number(e.target.value) : null)}
+            >
+              <option value="">None</option>
+              {workspaces.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <span className="field">Runs on</span>
+            <div className="check-row">
+              {PLATFORMS.map((p) => (
+                <label key={p} className="check">
+                  <input
+                    type="checkbox"
+                    checked={platforms.includes(p)}
+                    onChange={(e) =>
+                      setPlatforms((cur) =>
+                        e.target.checked ? PLATFORMS.filter((x) => x === p || cur.includes(x)) : cur.filter((x) => x !== p),
+                      )
+                    }
+                  />
+                  {PLATFORM_LABELS[p]}
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <label className="field" htmlFor="cmd-params">
+          Parameters
+        </label>
+        <textarea
+          id="cmd-params"
+          className="input mono"
+          rows={2}
+          value={params}
+          onChange={(e) => setParams(e.target.value)}
+          placeholder={"HOST = staging.example.com\nBRANCH"}
+          spellCheck={false}
+        />
+        <p className="field-hint">One per line, with an optional default. Passed as environment variables.</p>
+
+        <label className="field" htmlFor="cmd-secrets">
+          Secrets
+        </label>
+        <input
+          id="cmd-secrets"
+          className="input mono"
+          value={secrets}
+          onChange={(e) => setSecrets(e.target.value)}
+          placeholder="DEPLOY_TOKEN"
+          spellCheck={false}
+          autoComplete="off"
+        />
+
+        <label className="check" style={{ marginTop: 14 }}>
+          <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
+          Ask to confirm before running
+        </label>
+
+        {error && (
+          <p className="form-error" role="alert">
+            {error.message}
+          </p>
+        )}
+        <div className="dialog-actions">
+          <button type="button" className="btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="btn primary" disabled={!name.trim() || !text.trim() || pending}>
+            {command ? "Save" : "Create"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

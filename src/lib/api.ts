@@ -1,7 +1,7 @@
 // Typed wrappers for the Rust commands. Every command goes through `call`,
 // which turns the Rust `AppError` into an `ApiError` the UI can show.
 
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 
 export type ApiErrorKind = "db" | "io" | "not_found" | "invalid" | "conflict" | "internal";
 
@@ -232,6 +232,90 @@ export type SearchResults = {
   archived_matches: number;
 };
 
+// Scripts
+
+export type Runtime = "python" | "node" | "shell" | "powershell" | "command";
+export type Platform = "mac" | "windows";
+export type Param = { name: string; default: string | null };
+
+/** One file of a script; a script can have one per platform. */
+export type Variant = {
+  file_id: number;
+  runtime: Runtime;
+  path: string;
+  location: string;
+  platforms: Platform[];
+  missing: boolean;
+};
+
+export type RunStatus = "running" | "ok" | "failed" | "stopped" | "timeout" | "error" | "interrupted";
+
+export type RunSummary = {
+  id: number;
+  started_at: string;
+  ended_at: string | null;
+  exit_code: number | null;
+  status: RunStatus;
+  duration_ms: number | null;
+  runtime: string | null;
+  message: string | null;
+};
+
+export type Script = {
+  id: number;
+  name: string;
+  runtime: Runtime;
+  workspace_id: number | null;
+  /** What the header said for @workspace when no workspace matched it. */
+  workspace_hint: string | null;
+  confirm: boolean;
+  platforms: Platform[];
+  params: Param[];
+  secrets: string[];
+  /** Files, best for this computer first. Empty for a saved command. */
+  variants: Variant[];
+  command: string | null;
+  available: boolean;
+  unavailable_reason: string | null;
+  problems: string[];
+  last_run: RunSummary | null;
+};
+
+export type ScriptFolder = {
+  id: number;
+  root_id: number;
+  rel_dir: string;
+  path: string;
+  display_path: string;
+  script_count: number;
+};
+
+export type CommandInput = {
+  name: string;
+  command: string;
+  workspace_id?: number | null;
+  params?: Param[];
+  secrets?: string[];
+  confirm?: boolean;
+  platforms?: Platform[] | null;
+};
+
+export type RunEvent =
+  | { kind: "started"; run_id: number; script_id: number; runtime: Runtime; command_line: string }
+  | { kind: "stdout"; text: string }
+  | { kind: "stderr"; text: string }
+  | {
+      kind: "exit";
+      run_id: number;
+      status: RunStatus;
+      exit_code: number | null;
+      duration_ms: number;
+      message: string | null;
+    };
+
+export type SecretStatus = { name: string; set: boolean };
+export type SyncStats = { scripts: number; added: number; removed: number; headers_read: number };
+
 export const api = {
   appInfo: () => call<AppInfo>("app_info"),
 
@@ -298,4 +382,27 @@ export const api = {
   /** Deletes every Done task; returns how many. */
   taskClearDone: () => call<number>("task_clear_done"),
   taskReorder: (status: TaskStatus, ids: number[]) => call<void>("task_reorder", { status, ids }),
+  scriptList: (workspaceId: number | null = null) => call<Script[]>("script_list", { workspaceId }),
+  scriptRuns: (id: number) => call<RunSummary[]>("script_runs", { id }),
+  /** A run's saved output. Lines starting `[stderr] ` came on stderr. */
+  scriptRunLog: (runId: number) => call<string>("script_run_log", { runId }),
+  /** Starts a run; returns its id. Output arrives on `onEvent`. */
+  scriptRun: (id: number, values: Record<string, string>, onEvent: (e: RunEvent) => void) => {
+    const channel = new Channel<RunEvent>();
+    channel.onmessage = onEvent;
+    return call<number>("script_run", { id, values, onEvent: channel });
+  },
+  scriptStop: (runId: number) => call<void>("script_stop", { runId }),
+  scriptActive: () => call<{ run_id: number; script_id: number }[]>("script_active"),
+  scriptFolderList: () => call<ScriptFolder[]>("script_folder_list"),
+  scriptFolderAdd: (path: string) => call<ScriptFolder>("script_folder_add", { path }),
+  scriptFolderRemove: (id: number) => call<void>("script_folder_remove", { id }),
+  scriptRefresh: () => call<SyncStats>("script_refresh"),
+  commandCreate: (input: CommandInput) => call<Script>("command_create", { input }),
+  commandUpdate: (id: number, input: CommandInput) => call<Script>("command_update", { id, input }),
+  commandDelete: (id: number) => call<void>("command_delete", { id }),
+  secretStatus: (scriptId: number) => call<SecretStatus[]>("secret_status", { scriptId }),
+  secretSet: (scriptId: number, name: string, value: string) =>
+    call<void>("secret_set", { scriptId, name, value }),
+  secretDelete: (scriptId: number, name: string) => call<void>("secret_delete", { scriptId, name }),
 };

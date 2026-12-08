@@ -1,0 +1,412 @@
+/* Scripts: the list, the detail with its fields, and the dark console. */
+
+.page-body.flush {
+  padding: 0;
+}
+
+.empty-state.inset {
+  margin: 20px 32px;
+}
+
+.empty-state code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  background: var(--chip);
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+}
+
+.scripts-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.script-list {
+  width: 320px;
+  flex: none;
+  border-right: 1px solid var(--rule);
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.script-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.script-row:hover {
+  background: var(--chip);
+}
+
+.script-row.selected {
+  background: var(--hi);
+}
+
+.script-row-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.script-row-name {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runtime-chip {
+  margin-left: auto;
+  flex: none;
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: var(--radius-sm);
+  background: var(--chip);
+  color: var(--muted);
+}
+
+.script-row.selected .runtime-chip {
+  background: var(--bg);
+}
+
+.script-row-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+.warn-text {
+  color: var(--warn);
+}
+
+.script-detail {
+  flex: 1;
+  min-width: 0;
+  padding: 20px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.script-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.script-head-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.script-head h2 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+
+.script-head p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.script-head .btn {
+  height: 38px;
+}
+
+.run-btn {
+  padding: 0 18px;
+  font-weight: 600;
+}
+
+.btn.stop,
+.btn.danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--rule));
+}
+
+.script-problems {
+  font-size: 12.5px;
+  color: var(--warn);
+}
+
+.script-problems summary {
+  cursor: pointer;
+}
+
+.script-problems ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-family: var(--font-mono);
+}
+
+.param-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.param {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.param .input {
+  height: 38px;
+  font-weight: 400;
+}
+
+.secret-cell {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--side);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+
+.secret-cell:hover {
+  border-color: var(--muted);
+}
+
+.secret-cell.unset {
+  color: var(--warn);
+  background: var(--bg);
+  border-style: dashed;
+}
+
+.script-note {
+  margin: -4px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* The console stays dark in both themes, as designed. */
+.console {
+  flex: 1;
+  min-height: 260px;
+  border-radius: var(--radius-lg);
+  background: #0d1214;
+  color: #d6e2e2;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.console-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid #1f2b2d;
+  font-size: 12.5px;
+}
+
+.console-when {
+  margin-left: auto;
+  color: #8fa1a1;
+}
+
+.run-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  flex: none;
+  background: #56666a;
+}
+
+.run-dot.ok {
+  background: #3fbf7f;
+}
+
+.run-dot.bad {
+  background: #f08a7a;
+}
+
+.run-dot.running {
+  background: #e5b567;
+  animation: run-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes run-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run-dot.running {
+    animation: none;
+  }
+}
+
+.console-out {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  user-select: text;
+}
+
+.console-out .err {
+  color: #e5b567;
+}
+
+.console-cmd {
+  color: #8fa1a1;
+}
+
+.muted-dark {
+  color: #8fa1a1;
+}
+
+.console-runs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 10px 14px;
+  border-top: 1px solid #1f2b2d;
+  font-size: 12.5px;
+  color: #8fa1a1;
+}
+
+.console-runs button {
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 2px 6px;
+  margin: -2px -6px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: inherit;
+}
+
+.console-runs button:hover {
+  color: #d6e2e2;
+}
+
+.console-runs button.active {
+  background: #1f2b2d;
+  color: #d6e2e2;
+}
+
+.console-runs .bad {
+  color: #f08a7a;
+}
+
+/* Library header: script folders as chips. */
+.script-folders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.script-folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: 99px;
+  font-size: 12px;
+}
+
+.script-folder .count {
+  color: var(--muted);
+}
+
+.script-folder button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  width: 20px;
+  height: 20px;
+  border-radius: 99px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.script-folder button:hover {
+  background: var(--chip);
+  color: var(--ink);
+}
+
+/* Command dialog */
+.command-dialog {
+  width: 520px;
+}
+
+.command-dialog textarea.input {
+  height: auto;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
+.field-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.check-row {
+  display: flex;
+  gap: 16px;
+  height: 38px;
+  align-items: center;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+}

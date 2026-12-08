@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
-/** A modal `<dialog>`: Escape and a click on the backdrop close it. */
+/** A modal `<dialog>`: Escape and a click on the backdrop close it. Mark the
+ * control to focus first with `data-autofocus`. */
 export function Modal({
   title,
   onClose,
@@ -17,7 +18,11 @@ export function Modal({
 
   useEffect(() => {
     const d = ref.current;
-    if (d && !d.open) d.showModal();
+    if (d && !d.open) {
+      d.showModal();
+      // showModal focuses the first control; React's autoFocus runs too early.
+      d.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    }
   }, []);
 
   return (

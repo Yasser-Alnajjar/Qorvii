@@ -13,6 +13,8 @@ use crate::files::tags::{self, TagCount};
 use crate::files::{self, Category, Facets, FileRow, Filter, Page, Sort, pins, suggest};
 use crate::indexer::roots::{self, Mode, Root};
 use crate::indexer::{Indexer, Status, ignore};
+use crate::scripts::runner::{self, ActiveRun, RunEvent, Runner};
+use crate::scripts::{self, CommandInput, RunSummary, Script, ScriptFolder, SyncStats, secrets};
 use crate::search::{self, Results};
 use crate::tasks::{self, NewTask, Task, TaskPatch};
 use crate::workspaces::{self, NewWorkspace, Workspace, WorkspacePatch};
@@ -357,4 +359,164 @@ pub async fn task_reorder(
     ids: Vec<i64>,
 ) -> AppResult<()> {
     db.call(move |c| tasks::reorder(c, status, &ids)).await
+}
+
+// Scripts
+
+#[tauri::command]
+pub async fn script_list(db: State<'_, Db>, workspace_id: Option<i64>) -> AppResult<Vec<Script>> {
+    db.call(move |c| scripts::list(c, workspace_id)).await
+}
+
+#[tauri::command]
+pub async fn script_runs(db: State<'_, Db>, id: i64) -> AppResult<Vec<RunSummary>> {
+    db.call(move |c| scripts::runs(c, id, 10)).await
+}
+
+/// A finished run's saved output. Lines starting `[stderr] ` came on stderr.
+#[tauri::command]
+pub async fn script_run_log(db: State<'_, Db>, run_id: i64) -> AppResult<String> {
+    db.call(move |c| runner::read_log(c, run_id)).await
+}
+
+/// Starts a script. Output and the exit arrive on `on_event`.
+#[tauri::command]
+pub async fn script_run(
+    runner: State<'_, Runner>,
+    id: i64,
+    values: std::collections::HashMap<String, String>,
+    on_event: tauri::ipc::Channel<RunEvent>,
+) -> AppResult<i64> {
+    let runner = runner.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || runner.start(id, values, on_event)).await?
+}
+
+#[tauri::command]
+pub async fn script_stop(runner: State<'_, Runner>, run_id: i64) -> AppResult<()> {
+    runner.stop(run_id)
+}
+
+#[tauri::command]
+pub async fn script_active(runner: State<'_, Runner>) -> AppResult<Vec<ActiveRun>> {
+    Ok(runner.active())
+}
+
+#[tauri::command]
+pub async fn script_folder_list(db: State<'_, Db>) -> AppResult<Vec<ScriptFolder>> {
+    db.call(|c| scripts::folders(c)).await
+}
+
+/// Uses a folder picked on disk for scripts, adding it as a folder first if
+/// it isn't inside one.
+#[tauri::command]
+pub async fn script_folder_add(
+    db: State<'_, Db>,
+    ix: State<'_, Indexer>,
+    path: String,
+) -> AppResult<ScriptFolder> {
+    let (folder, added) = db.call(move |c| scripts::add_folder(c, &path)).await?;
+    if let Some(root_id) = added {
+        ix.scan(root_id);
+    }
+    Ok(folder)
+}
+
+#[tauri::command]
+pub async fn script_folder_remove(db: State<'_, Db>, id: i64) -> AppResult<()> {
+    db.call(move |c| scripts::remove_folder(c, id)).await
+}
+
+/// Reads script headers again.
+#[tauri::command]
+pub async fn script_refresh(db: State<'_, Db>) -> AppResult<SyncStats> {
+    db.call(scripts::sync).await
+}
+
+#[tauri::command]
+pub async fn command_create(db: State<'_, Db>, input: CommandInput) -> AppResult<Script> {
+    db.call(move |c| scripts::create_command(c, input)).await
+}
+
+#[tauri::command]
+pub async fn command_update(db: State<'_, Db>, id: i64, input: CommandInput) -> AppResult<Script> {
+    db.call(move |c| scripts::update_command(c, id, input))
+        .await
+}
+
+#[tauri::command]
+pub async fn command_delete(db: State<'_, Db>, id: i64) -> AppResult<()> {
+    db.call(move |c| scripts::delete_command(c, id)).await
+}
+
+#[derive(Serialize)]
+pub struct SecretStatus {
+    name: String,
+    set: bool,
+}
+
+/// Whether each of a script's secrets has a value. Never the values.
+#[tauri::command]
+pub async fn secret_status(
+    db: State<'_, Db>,
+    runner: State<'_, Runner>,
+    script_id: i64,
+) -> AppResult<Vec<SecretStatus>> {
+    let script = db.call(move |c| scripts::get(c, script_id)).await?;
+    let store = std::sync::Arc::clone(runner.secrets());
+    tauri::async_runtime::spawn_blocking(move || {
+        script
+            .secrets
+            .iter()
+            .map(|name| {
+                let set = store
+                    .get(&secrets::account(script.workspace_id, name))?
+                    .is_some();
+                Ok(SecretStatus {
+                    name: name.clone(),
+                    set,
+                })
+            })
+            .collect()
+    })
+    .await?
+}
+
+async fn secret_account(db: &Db, script_id: i64, name: &str) -> AppResult<String> {
+    let script = db.call(move |c| scripts::get(c, script_id)).await?;
+    let name = name.trim().to_ascii_uppercase();
+    if !script.secrets.contains(&name) {
+        return Err(AppError::Invalid(format!(
+            "{} doesn't use a secret called {name}",
+            script.name
+        )));
+    }
+    Ok(secrets::account(script.workspace_id, &name))
+}
+
+/// Saves a secret in the system keychain, for every script in the same
+/// workspace that uses this name.
+#[tauri::command]
+pub async fn secret_set(
+    db: State<'_, Db>,
+    runner: State<'_, Runner>,
+    script_id: i64,
+    name: String,
+    value: String,
+) -> AppResult<()> {
+    secrets::clean_value(&value)?;
+    let account = secret_account(&db, script_id, &name).await?;
+    let store = std::sync::Arc::clone(runner.secrets());
+    tauri::async_runtime::spawn_blocking(move || store.set(&account, &value)).await?
+}
+
+#[tauri::command]
+pub async fn secret_delete(
+    db: State<'_, Db>,
+    runner: State<'_, Runner>,
+    script_id: i64,
+    name: String,
+) -> AppResult<()> {
+    let account = secret_account(&db, script_id, &name).await?;
+    let store = std::sync::Arc::clone(runner.secrets());
+    tauri::async_runtime::spawn_blocking(move || store.delete(&account)).await?
 }
