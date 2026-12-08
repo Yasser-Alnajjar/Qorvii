@@ -37,3 +37,4 @@ src/
 - Cross-platform scripts: Python and Node.js.
 - Tasks: list view with Todo / In Progress / Done, priority, due date. Kanban later on the same `tasks` table. Reminders after MVP.
 # Qorvii
+# Qorvii
