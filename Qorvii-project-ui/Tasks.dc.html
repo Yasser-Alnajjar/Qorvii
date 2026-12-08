@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Qorvii tasks</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.q{--bg:#ffffff;--side:#f4f6f6;--ink:#14161a;--muted:#5b6670;--rule:#e2e7e8;--chip:#eef2f2;--warn:#b4410c;--hi:color-mix(in srgb,var(--accent) 11%,transparent);--acc:var(--accent);font-family:Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+.q.dark{--bg:#10171a;--side:#0b1113;--ink:#e6ecec;--muted:#93a2a3;--rule:#22302f;--chip:#18242a;--warn:#f29a6b;--hi:color-mix(in srgb,var(--accent) 28%,transparent);--acc:color-mix(in srgb,var(--accent) 50%,#ffffff)}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.q button,.q input,.q select{font:inherit;color:inherit}
+.q button{cursor:pointer}
+.q .del{opacity:.45}.q .row:hover .del,.q .del:focus-visible{opacity:1}
+a{color:var(--acc)}a:hover{color:var(--ink)}
+</style>
+</helmet>
+<div class="q {{mode}}" style="--accent: {{accent}}; width: 1280px; height: 820px; display: flex; overflow: hidden; font-size: 14px; line-height: 1.45">
+
+<aside style="width: 248px; flex: none; background: var(--side); border-right: 1px solid var(--rule); display: flex; flex-direction: column; gap: 18px; padding: 16px 12px; box-sizing: border-box">
+  <div style="display: flex; align-items: center; gap: 10px; padding: 2px 8px">
+    <div style="width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px">Q</div>
+    <span style="font-weight: 700; font-size: 17px; letter-spacing: -0.01em">Qorvii</span>
+  </div>
+  <button style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg); color: var(--muted); font-size: 13.5px">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+    Search everything<span class="mono" style="margin-left: auto; font-size: 11.5px">⌘K</span>
+  </button>
+  <button style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 8px; margin-top: -8px; border: 0; border-radius: 7px; background: var(--hi); color: var(--acc); font-weight: 600; text-align: left"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M11 6h9M11 12h9M11 18h9"></path></svg>Tasks<span style="margin-left: auto; font-weight: 500; font-size: 12px">{{openCount}}</span></button>
+  <div style="display: flex; flex-direction: column; gap: 2px">
+    <div style="padding: 0 8px 6px; font-size: 12px; font-weight: 600; color: var(--muted)">Workspaces</div>
+    <button style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 8px; border: 0; border-radius: 7px; background: none; text-align: left"><span style="width: 9px; height: 9px; border-radius: 3px; background: #0e8a7e"></span>Falcon Logistics<span style="margin-left: auto; color: var(--muted); font-size: 12px">412</span></button>
+    <button style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 8px; border: 0; border-radius: 7px; background: none; text-align: left"><span style="width: 9px; height: 9px; border-radius: 3px; background: #4c6ef5"></span>Orbit Payments<span style="margin-left: auto; color: var(--muted); font-size: 12px">168</span></button>
+    <button style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--muted); text-align: left"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>Archived<span style="margin-left: auto; font-size: 12px">1</span></button>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 2px">
+    <div style="padding: 0 8px 6px; font-size: 12px; font-weight: 600; color: var(--muted)">Global</div>
+    <button style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 8px; border: 0; border-radius: 7px; background: none; text-align: left">Pinned<span style="margin-left: auto; color: var(--muted); font-size: 12px">5</span></button>
+    <button style="display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 8px; border: 0; border-radius: 7px; background: none; text-align: left">Script library<span style="margin-left: auto; color: var(--muted); font-size: 12px">14</span></button>
+  </div>
+</aside>
+
+<main style="flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 24px 32px; gap: 16px; box-sizing: border-box">
+  <div>
+    <h1 style="margin: 0; font-size: 26px; line-height: 1.2; letter-spacing: -0.02em">Tasks</h1>
+    <p style="margin: 6px 0 0; color: var(--muted)">One list of your own. A task can carry a workspace label or stand alone.</p>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+    <div style="display: flex; padding: 3px; border-radius: 9px; background: var(--chip); gap: 2px">
+      <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+        <button onClick="{{t.pick}}" style="height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: {{t.bg}}; color: {{t.color}}; font-weight: {{t.weight}}; font-size: 13px">{{t.label}}</button>
+      </sc-for>
+    </div>
+    <div style="display: flex; gap: 6px; margin-left: auto">
+      <sc-for list="{{wsTabs}}" as="w" hint-placeholder-count="4">
+        <button onClick="{{w.pick}}" style="height: 30px; padding: 0 11px; border-radius: 99px; border: 1px solid {{w.border}}; background: {{w.bg}}; color: {{w.color}}; font-size: 12.5px">{{w.label}}</button>
+      </sc-for>
+    </div>
+  </div>
+
+  <form onSubmit="{{add}}" style="display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border: 1px solid var(--rule); border-radius: 10px">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="color: var(--muted); flex: none"><path d="M12 5v14M5 12h14"></path></svg>
+    <input id="new-task" value="{{draft}}" onChange="{{onDraft}}" placeholder="Add a task, press Enter" aria-label="New task" style="flex: 1; min-width: 0; height: 34px; border: 0; background: none; outline: none; font-size: 14px">
+    <select value="{{draftPri}}" onChange="{{onPri}}" aria-label="Priority" style="height: 34px; padding: 0 8px; border: 1px solid var(--rule); border-radius: 7px; background: var(--bg); font-size: 13px">
+      <option value="High">High</option><option value="Medium">Medium</option><option value="Low">Low</option>
+    </select>
+    <select value="{{draftWs}}" onChange="{{onWs}}" aria-label="Workspace" style="height: 34px; padding: 0 8px; border: 1px solid var(--rule); border-radius: 7px; background: var(--bg); font-size: 13px">
+      <option value="">No workspace</option><option value="Falcon">Falcon</option><option value="Orbit">Orbit</option>
+    </select>
+    <input type="date" value="{{draftDue}}" onChange="{{onDue}}" aria-label="Due date" style="height: 34px; padding: 0 8px; border: 1px solid var(--rule); border-radius: 7px; background: var(--bg); font-size: 13px">
+    <button type="submit" style="height: 34px; padding: 0 16px; border: 0; border-radius: 7px; background: var(--accent); color: #fff; font-weight: 600">Add</button>
+  </form>
+
+  <div style="flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--rule); border-radius: 10px">
+    <sc-for list="{{rows}}" as="t" hint-placeholder-count="9">
+      <div class="row" style="display: grid; grid-template-columns: 24px minmax(0, 1fr) 120px 96px 96px 32px; gap: 14px; align-items: center; height: 46px; padding: 0 10px 0 16px; border-top: {{t.border}}">
+        <button onClick="{{t.cycle}}" aria-label="{{t.statusLabel}}" title="{{t.statusLabel}}" style="width: 22px; height: 22px; padding: 0; border: 0; background: none; color: {{t.statusColor}}; display: flex">
+          <sc-if value="{{t.isTodo}}" hint-placeholder-val="{{true}}"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"></circle></svg></sc-if>
+          <sc-if value="{{t.isProg}}" hint-placeholder-val="{{false}}"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"></circle><path d="M12 3a9 9 0 010 18z" fill="currentColor"></path></svg></sc-if>
+          <sc-if value="{{t.isDone}}" hint-placeholder-val="{{false}}"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"></circle><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="var(--bg)" stroke-width="2.2"></path></svg></sc-if>
+        </button>
+        <span style="font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: {{t.strike}}; color: {{t.titleColor}}">{{t.title}}</span>
+        <span style="min-width: 0"><sc-if value="{{t.hasWs}}" hint-placeholder-val="{{true}}"><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--chip)"><span style="width: 7px; height: 7px; border-radius: 2px; background: {{t.dot}}"></span>{{t.ws}}</span></sc-if></span>
+        <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted)"><span style="display: flex; gap: 2px; align-items: flex-end"><span style="width: 3px; height: 6px; border-radius: 1px; background: var(--acc)"></span><span style="width: 3px; height: 9px; border-radius: 1px; background: {{t.b2}}"></span><span style="width: 3px; height: 12px; border-radius: 1px; background: {{t.b3}}"></span></span>{{t.pri}}</span>
+        <span style="font-size: 13px; text-align: right; white-space: nowrap; color: {{t.dueColor}}; font-weight: {{t.dueWeight}}">{{t.dueLabel}}</span>
+        <button class="del" onClick="{{t.remove}}" aria-label="Delete task" title="Delete" style="width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button>
+      </div>
+    </sc-for>
+    <sc-if value="{{empty}}" hint-placeholder-val="{{false}}">
+      <div style="padding: 40px 16px; text-align: center; color: var(--muted)">Nothing here. Add a task above.</div>
+    </sc-if>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted)">
+    <span>Click the circle to move a task: Todo, In progress, Done.</span>
+    <button onClick="{{clearDone}}" style="margin-left: auto; height: 32px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 7px; background: none; font-size: 13px">Clear done ({{doneCount}})</button>
+  </div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#0b5d63","options":["#0b5d63","#3b5bdb","#c2410c","#334155"]},"dark":{"editor":"boolean","default":false},"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  seed() {
+    return [
+      { id: 1, title: 'Rotate staging deploy token', status: 'in_progress', pri: 'High', ws: 'Falcon', due: 'Yesterday', late: true },
+      { id: 2, title: 'Finish Q4 fleet routes report', status: 'in_progress', pri: 'High', ws: 'Falcon', due: 'Dec 10' },
+      { id: 3, title: 'Reply to API spec review comments', status: 'in_progress', pri: 'Medium', ws: 'Falcon', due: 'Dec 11' },
+      { id: 4, title: 'Renew service agreement with legal', status: 'todo', pri: 'High', ws: 'Falcon', due: 'Dec 20' },
+      { id: 5, title: 'Send settlement report to Orbit finance', status: 'todo', pri: 'Medium', ws: 'Orbit', due: 'Dec 12' },
+      { id: 6, title: 'Schedule the nightly DB backup script', status: 'todo', pri: 'Medium', ws: 'Falcon', due: 'Dec 15' },
+      { id: 7, title: 'Renew laptop warranty', status: 'todo', pri: 'Low', ws: '', due: 'Jan 5' },
+      { id: 8, title: 'Accept or reject 3 suggested files', status: 'todo', pri: 'Low', ws: '', due: '' },
+      { id: 9, title: 'Archive 2024 onboarding material', status: 'todo', pri: 'Low', ws: 'Falcon', due: '' },
+      { id: 10, title: 'Set up Orbit VPN on Windows', status: 'done', pri: 'High', ws: 'Orbit', due: 'Dec 1' },
+      { id: 11, title: 'Move Delta Clinics to archived', status: 'done', pri: 'Medium', ws: '', due: 'Nov 30' },
+      { id: 12, title: 'Tag all Falcon contracts', status: 'done', pri: 'Low', ws: 'Falcon', due: 'Nov 28' },
+      { id: 13, title: 'Write deploy_staging.py header', status: 'done', pri: 'Low', ws: 'Falcon', due: 'Nov 27' },
+    ];
+  }
+  renderVals() {
+    const s = this.state || {};
+    const tasks = s.tasks || this.seed();
+    const filter = s.filter || 'open';
+    const wsFilter = s.wsFilter || 'all';
+    const save = (next) => this.setState({ tasks: next });
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const fmt = (v) => { if (!v) return ''; const p = v.split('-'); return months[+p[1] - 1] + ' ' + (+p[2]); };
+    const order = { in_progress: 0, todo: 1, done: 2 };
+    const rank = { High: 0, Medium: 1, Low: 2 };
+    const next = { todo: 'in_progress', in_progress: 'done', done: 'todo' };
+    const names = { todo: 'Todo', in_progress: 'In progress', done: 'Done' };
+    const dots = { Falcon: '#0e8a7e', Orbit: '#4c6ef5' };
+    const count = (f) => tasks.filter((t) => (f === 'open' ? t.status !== 'done' : f === 'all' ? true : t.status === f)).length;
+    const visible = tasks
+      .filter((t) => (filter === 'open' ? t.status !== 'done' : filter === 'all' ? true : t.status === filter))
+      .filter((t) => (wsFilter === 'all' ? true : wsFilter === 'none' ? !t.ws : t.ws === wsFilter))
+      .sort((a, b) => order[a.status] - order[b.status] || rank[a.pri] - rank[b.pri]);
+    const rows = visible.map((t, i) => {
+      const done = t.status === 'done';
+      return {
+        ...t,
+        isTodo: t.status === 'todo', isProg: t.status === 'in_progress', isDone: done,
+        statusLabel: names[t.status] + ', click for ' + names[next[t.status]],
+        statusColor: t.status === 'todo' ? 'var(--muted)' : 'var(--acc)',
+        strike: done ? 'line-through' : 'none',
+        titleColor: done ? 'var(--muted)' : 'var(--ink)',
+        hasWs: !!t.ws, dot: dots[t.ws] || 'var(--muted)',
+        b2: rank[t.pri] <= 1 ? 'var(--acc)' : 'var(--rule)',
+        b3: rank[t.pri] === 0 ? 'var(--acc)' : 'var(--rule)',
+        dueLabel: t.due || 'No date',
+        dueColor: t.late && !done ? 'var(--warn)' : 'var(--muted)',
+        dueWeight: t.late && !done ? 600 : 400,
+        border: i === 0 ? '0' : '1px solid var(--rule)',
+        cycle: () => save(tasks.map((x) => (x.id === t.id ? { ...x, status: next[x.status] } : x))),
+        remove: () => save(tasks.filter((x) => x.id !== t.id)),
+      };
+    });
+    const tabDefs = [['open', 'Open'], ['todo', 'Todo'], ['in_progress', 'In progress'], ['done', 'Done'], ['all', 'All']];
+    const wsDefs = [['all', 'Any workspace'], ['Falcon', 'Falcon'], ['Orbit', 'Orbit'], ['none', 'No workspace']];
+    return {
+      accent: this.props.accent ?? '#0b5d63',
+      mode: (this.props.dark ?? false) ? 'dark' : '',
+      openCount: count('open'),
+      doneCount: count('done'),
+      empty: rows.length === 0,
+      rows,
+      tabs: tabDefs.map(([id, label]) => ({
+        label: label + ' ' + count(id),
+        bg: filter === id ? 'var(--bg)' : 'transparent',
+        color: filter === id ? 'var(--ink)' : 'var(--muted)',
+        weight: filter === id ? 600 : 400,
+        pick: () => this.setState({ filter: id }),
+      })),
+      wsTabs: wsDefs.map(([id, label]) => ({
+        label,
+        bg: wsFilter === id ? 'var(--ink)' : 'transparent',
+        color: wsFilter === id ? 'var(--bg)' : 'var(--ink)',
+        border: wsFilter === id ? 'var(--ink)' : 'var(--rule)',
+        pick: () => this.setState({ wsFilter: id }),
+      })),
+      draft: s.draft || '',
+      draftPri: s.draftPri || 'Medium',
+      draftWs: s.draftWs ?? '',
+      draftDue: s.draftDue || '',
+      onDraft: (e) => this.setState({ draft: e.target.value }),
+      onPri: (e) => this.setState({ draftPri: e.target.value }),
+      onWs: (e) => this.setState({ draftWs: e.target.value }),
+      onDue: (e) => this.setState({ draftDue: e.target.value }),
+      add: (e) => {
+        e.preventDefault();
+        const title = (s.draft || '').trim();
+        if (!title) return;
+        const id = tasks.reduce((m, t) => Math.max(m, t.id), 0) + 1;
+        this.setState({
+          tasks: [...tasks, { id, title, status: 'todo', pri: s.draftPri || 'Medium', ws: s.draftWs ?? '', due: fmt(s.draftDue) }],
+          draft: '', draftDue: '',
+          filter: filter === 'done' ? 'open' : filter,
+        });
+      },
+      clearDone: () => save(tasks.filter((t) => t.status !== 'done')),
+    };
+  }
+}
+</script>
+</body>
+</html>
