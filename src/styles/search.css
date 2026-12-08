@@ -182,3 +182,28 @@
   font-size: 12px;
   color: var(--muted);
 }
+
+.search-folder-btn {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-right: -4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+}
+
+.search-row.active .search-folder-btn,
+.search-folder-btn:focus-visible {
+  opacity: 1;
+}
+
+.search-folder-btn:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}

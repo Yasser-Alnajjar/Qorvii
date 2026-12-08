@@ -1,25 +1,36 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { matchPath, useLocation, useNavigate } from "react-router";
-import type { FileRow, ScriptHit, SearchKind, SearchScope, TaskHit, Workspace } from "../../lib/api";
+import {
+  api,
+  type FileRow,
+  type FolderHit,
+  type ScriptHit,
+  type SearchKind,
+  type SearchScope,
+  type TaskHit,
+  type Workspace,
+} from "../../lib/api";
 import { useWorkspaces } from "../../lib/queries";
 import { closeSearch, isMac, modKey, MOD, useSearch, useSearchOpen } from "../../lib/search";
-import { copyPath, openFile, revealFile } from "../../lib/fileActions";
+import { copyPath, fail, openFile, openFileFolder, revealFile } from "../../lib/fileActions";
 import { extBadge } from "../../lib/files";
 import { formatDue } from "../../lib/dates";
 import { plural } from "../../lib/format";
 import { toast } from "../../lib/toast";
-import { CodeIcon, SearchIcon } from "../icons";
+import { CodeIcon, FolderIcon, SearchIcon } from "../icons";
 import { StatusIcon } from "../tasks/StatusIcon";
 import { STATUS_LABELS } from "../../lib/tasks";
 
 type Item =
   | { type: "file"; key: string; file: FileRow }
+  | { type: "folder"; key: string; folder: FolderHit }
   | { type: "script"; key: string; script: ScriptHit }
   | { type: "task"; key: string; task: TaskHit };
 
 const KINDS: { kind: SearchKind | undefined; label: string }[] = [
   { kind: undefined, label: "Everything" },
   { kind: "files", label: "Files" },
+  { kind: "folders", label: "Folders" },
   { kind: "scripts", label: "Scripts" },
   { kind: "tasks", label: "Tasks" },
 ];
@@ -64,6 +75,7 @@ function Palette() {
     if (!data) return [];
     return [
       ...data.files.map((file) => ({ type: "file" as const, key: `f${file.id}`, file })),
+      ...data.folders.map((folder) => ({ type: "folder" as const, key: folderKey(folder), folder })),
       ...data.scripts.map((script) => ({ type: "script" as const, key: `s${script.id}`, script })),
       ...data.tasks.map((task) => ({ type: "task" as const, key: `t${task.id}`, task })),
     ];
@@ -97,12 +109,24 @@ function Palette() {
       ?.scrollIntoView({ block: "nearest" });
   }, [active]);
 
-  function run(item: Item | undefined, how: "open" | "reveal" | "copy") {
+  function run(item: Item | undefined, how: "open" | "folder" | "reveal" | "copy") {
     if (!item) return;
     if (item.type === "file") {
       if (how === "copy") return void copyPath(item.file);
       closeSearch();
-      void (how === "reveal" ? revealFile(item.file) : openFile(item.file));
+      if (how === "folder") void openFileFolder(item.file);
+      else void (how === "reveal" ? revealFile(item.file) : openFile(item.file));
+      return;
+    }
+    if (item.type === "folder") {
+      const { root_id, rel_dir, path } = item.folder;
+      if (how === "copy") {
+        void navigator.clipboard.writeText(path).then(() => toast("Path copied"), fail);
+        return;
+      }
+      closeSearch();
+      const p = how === "reveal" ? api.folderReveal(root_id, rel_dir) : api.folderOpen(root_id, rel_dir);
+      void p.catch(fail);
       return;
     }
     if (how === "copy") {
@@ -128,7 +152,7 @@ function Palette() {
       if (n) setActive((a) => (a - 1 + n) % n);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      run(items[active], modKey(e) ? "reveal" : "open");
+      run(items[active], modKey(e) ? "reveal" : e.altKey ? "folder" : "open");
     } else if (e.key.toLowerCase() === "c" && modKey(e)) {
       // Copy the text when some is selected; otherwise the path.
       const el = input.current;
@@ -151,7 +175,7 @@ function Palette() {
         data-index={i}
         className={`search-row${i === active ? " active" : ""}${faded ? " faded" : ""}`}
         onMouseMove={() => i !== active && setActive(i)}
-        onClick={(e) => run(item, modKey(e) ? "reveal" : "open")}
+        onClick={(e) => run(item, modKey(e) ? "reveal" : e.altKey ? "folder" : "open")}
       >
         {children}
       </div>
@@ -244,8 +268,34 @@ function Palette() {
                   <span className="search-name">{f.name}</span>
                   <span className="search-path mono">{f.location}</span>
                   <WsLabel ws={f.workspace_id ? wsById.get(f.workspace_id) : undefined} />
+                  <button
+                    className="search-folder-btn"
+                    title={`Open the folder (${isMac ? "⌥↵" : "Alt+↵"})`}
+                    aria-label={`Open the folder ${f.name} is in`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      run({ type: "file", key: `f${f.id}`, file: f }, "folder");
+                    }}
+                  >
+                    <FolderIcon size={15} />
+                  </button>
                 </>,
                 !f.online || !!f.missing_since,
+              ),
+            )}
+          </Group>
+        )}
+        {data && data.folders.length > 0 && (
+          <Group title="Folders">
+            {data.folders.map((d) =>
+              row(
+                { type: "folder", key: folderKey(d), folder: d },
+                <>
+                  <FolderIcon size={16} className="search-icon" />
+                  <span className="search-name">{d.name}</span>
+                  <span className="search-path mono">{d.location}</span>
+                </>,
+                !d.online,
               ),
             )}
           </Group>
@@ -308,6 +358,9 @@ function Palette() {
           <kbd>↵</kbd> open
         </span>
         <span>
+          <kbd>{isMac ? "⌥↵" : "Alt+↵"}</kbd> open folder
+        </span>
+        <span>
           <kbd>{isMac ? "⌘↵" : "Ctrl+↵"}</kbd> {isMac ? "show in Finder" : "show in Explorer"}
         </span>
         <span>
@@ -316,6 +369,10 @@ function Palette() {
       </footer>
     </dialog>
   );
+}
+
+function folderKey(d: FolderHit) {
+  return `d${d.root_id}:${d.rel_dir}`;
 }
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {

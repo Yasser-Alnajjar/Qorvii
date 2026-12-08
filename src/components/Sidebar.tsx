@@ -4,6 +4,7 @@ import { WorkspaceNav } from "./WorkspaceNav";
 import { FolderNav } from "./FolderNav";
 import { useAppInfo } from "../lib/queries";
 import { usePins } from "../lib/files";
+import { useOpenTaskCount } from "../lib/tasks";
 import { useThemePref, type ThemePref } from "../app/theme";
 import { isMac, openSearch } from "../lib/search";
 import {
@@ -21,6 +22,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
 
 export function Sidebar() {
   const pins = usePins();
+  const openTasks = useOpenTaskCount();
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -37,6 +39,7 @@ export function Sidebar() {
       <NavLink to="/tasks" className={navClass} style={{ marginTop: -8, fontWeight: 500 }}>
         <TasksIcon />
         Tasks
+        {!!openTasks && <span className="count">{openTasks}</span>}
       </NavLink>
 
       <WorkspaceNav />

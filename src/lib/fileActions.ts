@@ -2,6 +2,7 @@
 
 import { api, type FileRow } from "./api";
 import { toast } from "./toast";
+import { dirOf } from "./files";
 
 const isMac = navigator.userAgent.includes("Mac");
 export const REVEAL_LABEL = isMac ? "Reveal in Finder" : "Show in Explorer";
@@ -14,3 +15,6 @@ export const openFile = (f: FileRow) => api.fileOpen(f.id).catch(fail);
 export const revealFile = (f: FileRow) => api.fileReveal(f.id).catch(fail);
 export const copyPath = (f: FileRow) =>
   navigator.clipboard.writeText(f.path).then(() => toast("Path copied"), fail);
+
+/** Opens the folder the file is in. */
+export const openFileFolder = (f: FileRow) => api.folderOpen(f.root_id, dirOf(f.rel_path)).catch(fail);

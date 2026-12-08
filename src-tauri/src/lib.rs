@@ -6,6 +6,7 @@ mod indexer;
 mod organizer;
 mod scripts;
 mod search;
+mod tasks;
 mod workspaces;
 
 use tauri::Manager;
@@ -45,6 +46,8 @@ pub fn run() {
             commands::files_facets,
             commands::file_open,
             commands::file_reveal,
+            commands::folder_open,
+            commands::folder_reveal,
             commands::file_assign_workspace,
             commands::folder_assign_workspace,
             commands::workspace_folders,
@@ -59,6 +62,12 @@ pub fn run() {
             commands::suggestion_list,
             commands::suggestion_dismiss,
             commands::search,
+            commands::task_list,
+            commands::task_create,
+            commands::task_update,
+            commands::task_delete,
+            commands::task_clear_done,
+            commands::task_reorder,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Qorvii");

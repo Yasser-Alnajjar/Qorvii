@@ -1,7 +1,89 @@
-import type { TaskStatus } from "./api";
+// Tasks: queries, mutations and the order the list shows them in.
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, type NewTask, type Priority, type Task, type TaskPatch, type TaskStatus } from "./api";
+import { queryKeys } from "./queries";
 
 export const STATUS_LABELS: Record<TaskStatus, string> = {
   todo: "Todo",
   in_progress: "In progress",
   done: "Done",
 };
+
+/** What clicking the circle does: Todo → In progress → Done → Todo. */
+export const NEXT_STATUS: Record<TaskStatus, TaskStatus> = {
+  todo: "in_progress",
+  in_progress: "done",
+  done: "todo",
+};
+
+export const PRIORITY_LABELS: Record<Priority, string> = { 3: "High", 2: "Medium", 1: "Low" };
+
+const STATUS_ORDER: Record<TaskStatus, number> = { in_progress: 0, todo: 1, done: 2 };
+
+/** In progress, then Todo, then Done; inside each, high priority and soonest due first. */
+export function compareTasks(a: Task, b: Task) {
+  return (
+    STATUS_ORDER[a.status] - STATUS_ORDER[b.status] ||
+    b.priority - a.priority ||
+    (a.due ?? "9999").localeCompare(b.due ?? "9999") ||
+    a.sort - b.sort ||
+    a.id - b.id
+  );
+}
+
+export function useTasks() {
+  return useQuery({ queryKey: queryKeys.tasks, queryFn: api.taskList });
+}
+
+/** Tasks not done yet, for the sidebar. */
+export function useOpenTaskCount() {
+  const q = useTasks();
+  return q.data?.filter((t) => t.status !== "done").length;
+}
+
+/**
+ * A task change refreshes the list and any open search. `optimistic` applies
+ * the change to the cached list right away, so the circle answers instantly.
+ */
+function useTaskMutation<A, R>(fn: (args: A) => Promise<R>, optimistic?: (list: Task[], args: A) => Task[]) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onMutate: async (args: A) => {
+      if (!optimistic) return undefined;
+      await qc.cancelQueries({ queryKey: queryKeys.tasks });
+      const prev = qc.getQueryData<Task[]>(queryKeys.tasks);
+      if (prev) qc.setQueryData(queryKeys.tasks, optimistic(prev, args));
+      return { prev };
+    },
+    onError: (_e, _args, ctx) => {
+      if (ctx?.prev) qc.setQueryData(queryKeys.tasks, ctx.prev);
+    },
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.tasks }),
+        qc.invalidateQueries({ queryKey: [...queryKeys.files, "search"] }),
+      ]),
+  });
+}
+
+export const useCreateTask = () => useTaskMutation((input: NewTask) => api.taskCreate(input));
+
+export const useUpdateTask = () =>
+  useTaskMutation(
+    ({ id, patch }: { id: number; patch: TaskPatch }) => api.taskUpdate(id, patch),
+    (list, { id, patch }) => list.map((t) => (t.id === id ? ({ ...t, ...patch } as Task) : t)),
+  );
+
+export const useDeleteTask = () =>
+  useTaskMutation(
+    (id: number) => api.taskDelete(id),
+    (list, id) => list.filter((t) => t.id !== id),
+  );
+
+export const useClearDone = () =>
+  useTaskMutation(
+    () => api.taskClearDone(),
+    (list) => list.filter((t) => t.status !== "done"),
+  );

@@ -301,6 +301,27 @@ pub fn existing_path(conn: &Connection, id: i64) -> AppResult<PathBuf> {
     Ok(path)
 }
 
+/// A folder inside a root (`rel_dir` empty for the root itself), if it's
+/// there now. For opening a folder from search.
+pub fn existing_dir(conn: &Connection, root_id: i64, rel_dir: &str) -> AppResult<PathBuf> {
+    let rel_dir = assign::clean_rel_dir(rel_dir)?;
+    let root = crate::indexer::roots::get(conn, root_id)?;
+    if !root.online {
+        return Err(AppError::NotFound(format!(
+            "{} can't be reached right now",
+            root.display_path
+        )));
+    }
+    let path = abs_path(&root.path_buf(), &rel_dir);
+    if !path.is_dir() {
+        return Err(AppError::NotFound(format!(
+            "{} isn't there anymore",
+            display_path(&path.to_string_lossy())
+        )));
+    }
+    Ok(path)
+}
+
 pub(crate) fn ensure_files_exist(conn: &Connection, ids: &[i64]) -> AppResult<()> {
     let mut stmt = conn.prepare_cached("SELECT 1 FROM files WHERE id = ?1")?;
     for &id in ids {

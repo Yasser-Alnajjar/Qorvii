@@ -4,6 +4,7 @@ import { Placeholder } from "../pages/Placeholder";
 import { WorkspacePage } from "../pages/WorkspacePage";
 import { FolderPage } from "../pages/FolderPage";
 import { PinnedPage } from "../pages/PinnedPage";
+import { TasksPage } from "../pages/TasksPage";
 
 // A desktop app has no address bar, so routes live in memory.
 export const router = createMemoryRouter(
@@ -13,10 +14,7 @@ export const router = createMemoryRouter(
       element: <Shell />,
       children: [
         { index: true, element: <Navigate to="/tasks" replace /> },
-        {
-          path: "tasks",
-          element: <Placeholder title="Tasks" milestone="M5" description="Todo, in progress and done, across workspaces." />,
-        },
+        { path: "tasks", element: <TasksPage /> },
         { path: "workspaces/:id/:tab?", element: <WorkspacePage /> },
         { path: "folders/:id/:tab?", element: <FolderPage /> },
         { path: "pinned", element: <PinnedPage /> },

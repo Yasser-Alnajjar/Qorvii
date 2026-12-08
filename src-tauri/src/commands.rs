@@ -14,6 +14,7 @@ use crate::files::{self, Category, Facets, FileRow, Filter, Page, Sort, pins, su
 use crate::indexer::roots::{self, Mode, Root};
 use crate::indexer::{Indexer, Status, ignore};
 use crate::search::{self, Results};
+use crate::tasks::{self, NewTask, Task, TaskPatch};
 use crate::workspaces::{self, NewWorkspace, Workspace, WorkspacePatch};
 
 #[derive(Serialize)]
@@ -196,6 +197,26 @@ pub async fn file_reveal(db: State<'_, Db>, id: i64) -> AppResult<()> {
         .map_err(|e| AppError::Internal(format!("Couldn't show the file: {e}")))
 }
 
+/// Opens a folder inside an added folder in Finder or Explorer.
+#[tauri::command]
+pub async fn folder_open(db: State<'_, Db>, root_id: i64, rel_dir: String) -> AppResult<()> {
+    let path = db
+        .call(move |c| files::existing_dir(c, root_id, &rel_dir))
+        .await?;
+    tauri_plugin_opener::open_path(&path, None::<&str>)
+        .map_err(|e| AppError::Internal(format!("Couldn't open the folder: {e}")))
+}
+
+/// Shows a folder selected in its parent in Finder or Explorer.
+#[tauri::command]
+pub async fn folder_reveal(db: State<'_, Db>, root_id: i64, rel_dir: String) -> AppResult<()> {
+    let path = db
+        .call(move |c| files::existing_dir(c, root_id, &rel_dir))
+        .await?;
+    tauri_plugin_opener::reveal_item_in_dir(&path)
+        .map_err(|e| AppError::Internal(format!("Couldn't show the folder: {e}")))
+}
+
 #[tauri::command]
 pub async fn file_assign_workspace(
     db: State<'_, Db>,
@@ -300,4 +321,40 @@ pub async fn suggestion_dismiss(
 #[tauri::command]
 pub async fn search(db: State<'_, Db>, q: String, scope: search::Scope) -> AppResult<Results> {
     db.call(move |c| search::search(c, &q, &scope)).await
+}
+
+// Tasks
+
+#[tauri::command]
+pub async fn task_list(db: State<'_, Db>) -> AppResult<Vec<Task>> {
+    db.call(|c| tasks::list(c)).await
+}
+
+#[tauri::command]
+pub async fn task_create(db: State<'_, Db>, input: NewTask) -> AppResult<Task> {
+    db.call(move |c| tasks::create(c, input)).await
+}
+
+#[tauri::command]
+pub async fn task_update(db: State<'_, Db>, id: i64, patch: TaskPatch) -> AppResult<Task> {
+    db.call(move |c| tasks::update(c, id, patch)).await
+}
+
+#[tauri::command]
+pub async fn task_delete(db: State<'_, Db>, id: i64) -> AppResult<()> {
+    db.call(move |c| tasks::delete(c, id)).await
+}
+
+#[tauri::command]
+pub async fn task_clear_done(db: State<'_, Db>) -> AppResult<usize> {
+    db.call(|c| tasks::clear_done(c)).await
+}
+
+#[tauri::command]
+pub async fn task_reorder(
+    db: State<'_, Db>,
+    status: tasks::Status,
+    ids: Vec<i64>,
+) -> AppResult<()> {
+    db.call(move |c| tasks::reorder(c, status, &ids)).await
 }

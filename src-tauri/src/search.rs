@@ -22,6 +22,7 @@ pub const QUERY_MAX: usize = 200;
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     Files,
+    Folders,
     Scripts,
     Tasks,
 }
@@ -56,9 +57,25 @@ pub struct TaskHit {
     pub workspace_id: Option<i64>,
 }
 
+/// A folder inside an added folder (or the added folder itself) whose name
+/// matches. Found through the paths of the files in it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FolderHit {
+    pub root_id: i64,
+    /// Relative to the root; empty for the root itself.
+    pub rel_dir: String,
+    pub name: String,
+    /// Absolute path on disk.
+    pub path: String,
+    /// The path with the home folder shown as `~`.
+    pub location: String,
+    pub online: bool,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Results {
     pub files: Vec<FileRow>,
+    pub folders: Vec<FolderHit>,
     pub scripts: Vec<ScriptHit>,
     pub tasks: Vec<TaskHit>,
     /// Matches left out because their workspace is archived.
@@ -132,13 +149,147 @@ fn ws_clause(alias: &str, scope: &Scope, archived: bool, params: &mut Vec<Value>
     s
 }
 
-fn limits(scope: &Scope) -> (usize, usize, usize) {
+/// How many files, folders, scripts and tasks to return.
+fn limits(scope: &Scope) -> (usize, usize, usize, usize) {
     match scope.kind {
-        None => (20, 6, 6),
-        Some(Kind::Files) => (60, 0, 0),
-        Some(Kind::Scripts) => (0, 60, 0),
-        Some(Kind::Tasks) => (0, 0, 60),
+        None => (20, 5, 6, 6),
+        Some(Kind::Files) => (60, 0, 0, 0),
+        Some(Kind::Folders) => (0, 60, 0, 0),
+        Some(Kind::Scripts) => (0, 0, 60, 0),
+        Some(Kind::Tasks) => (0, 0, 0, 60),
     }
+}
+
+/// Lower-case runs of letters and digits, the way FTS5 splits text.
+fn tokens(s: &str) -> Vec<String> {
+    s.split(|c: char| !c.is_alphanumeric())
+        .filter(|t| !t.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+/// How many files' paths are read to find folders. Enough for any folder
+/// with a matching name to show up, while broad words stay fast.
+const FOLDER_SCAN: i64 = 5000;
+
+/// Folders whose own name matches a word, and whose path holds every word.
+/// Ones whose name holds every word come first, then shallower ones.
+fn folders(
+    conn: &Connection,
+    words: &[String],
+    fts: &str,
+    scope: &Scope,
+    limit: usize,
+) -> AppResult<Vec<FolderHit>> {
+    use std::collections::HashMap;
+    let want: Vec<String> = words.iter().flat_map(|w| tokens(w)).collect();
+    if want.is_empty() {
+        return Ok(Vec::new());
+    }
+    let has = |toks: &[String], w: &String| toks.iter().any(|t| t.starts_with(w.as_str()));
+
+    let mut params: Vec<Value> = vec![format!("{{rel_path}} : ({fts})").into()];
+    let ws = ws_clause("f", scope, false, &mut params);
+    params.push(FOLDER_SCAN.into());
+    let mut stmt = conn.prepare(&format!(
+        "SELECT f.root_id, f.rel_path, r.path, r.online
+           FROM files_fts JOIN files f ON f.id = files_fts.rowid
+           JOIN roots r ON r.id = f.root_id
+          WHERE files_fts MATCH ? AND f.missing_since IS NULL{ws}
+          LIMIT ?"
+    ))?;
+    let rows = stmt.query_map(params_from_iter(params.iter()), |r| {
+        Ok((
+            r.get::<_, i64>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?,
+            r.get::<_, i64>(3)? != 0,
+        ))
+    })?;
+
+    // (root, rel_dir) -> (all words in its own name, depth, hit)
+    let mut found: HashMap<(i64, String), (bool, usize, FolderHit)> = HashMap::new();
+    let mut root_tokens: HashMap<i64, Vec<String>> = HashMap::new();
+    // Added folders by their own name, whatever their files are called.
+    if scope.workspace_id.is_none() {
+        for root in crate::indexer::roots::list(conn)? {
+            let own = tokens(&root.name);
+            if want.iter().all(|w| has(&own, w)) {
+                found.insert(
+                    (root.id, String::new()),
+                    (
+                        true,
+                        0,
+                        FolderHit {
+                            root_id: root.id,
+                            rel_dir: String::new(),
+                            name: root.name.clone(),
+                            path: root.path.clone(),
+                            location: root.display_path.clone(),
+                            online: root.online,
+                        },
+                    ),
+                );
+            }
+        }
+    }
+    for row in rows {
+        let (root_id, rel_path, root_path, online) = row?;
+        let root_name = std::path::Path::new(&root_path)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| root_path.clone());
+        let rtoks = root_tokens
+            .entry(root_id)
+            .or_insert_with(|| tokens(&root_name))
+            .clone();
+        let segs: Vec<&str> = rel_path.split('/').collect();
+        // Every folder the file is in, the root included (depth 0).
+        let mut path_toks = rtoks.clone();
+        for depth in 0..segs.len() {
+            let (name, own) = if depth == 0 {
+                (root_name.clone(), rtoks.clone())
+            } else {
+                let seg = segs[depth - 1];
+                let own = tokens(seg);
+                path_toks.extend(own.iter().cloned());
+                (seg.to_string(), own)
+            };
+            let rel_dir = segs[..depth].join("/");
+            let key = (root_id, rel_dir.clone());
+            if found.contains_key(&key) {
+                continue;
+            }
+            if !want.iter().any(|w| has(&own, w)) || !want.iter().all(|w| has(&path_toks, w)) {
+                continue;
+            }
+            let abs = crate::indexer::scan::abs_path(std::path::Path::new(&root_path), &rel_dir);
+            let abs = abs.to_string_lossy().into_owned();
+            let all_own = want.iter().all(|w| has(&own, w));
+            found.insert(
+                key,
+                (
+                    all_own,
+                    depth,
+                    FolderHit {
+                        root_id,
+                        location: crate::indexer::roots::display_path(&abs),
+                        path: abs,
+                        rel_dir,
+                        name,
+                        online,
+                    },
+                ),
+            );
+        }
+    }
+    let mut hits: Vec<_> = found.into_values().collect();
+    hits.sort_by(|a, b| {
+        b.0.cmp(&a.0)
+            .then(a.1.cmp(&b.1))
+            .then_with(|| a.2.path.to_lowercase().cmp(&b.2.path.to_lowercase()))
+    });
+    Ok(hits.into_iter().take(limit).map(|h| h.2).collect())
 }
 
 /// Files that match, best first, in two tiers: names that hold every word,
@@ -287,7 +438,7 @@ pub fn search(conn: &Connection, q: &str, scope: &Scope) -> AppResult<Results> {
     if words.is_empty() {
         return Ok(out);
     }
-    let (nf, ns, nt) = limits(scope);
+    let (nf, nd, ns, nt) = limits(scope);
     // Counting archived matches is only needed when they are hidden and
     // no archived workspace was picked.
     let count_archived = !scope.include_archived;
@@ -300,6 +451,11 @@ pub fn search(conn: &Connection, q: &str, scope: &Scope) -> AppResult<Results> {
         if count_archived {
             out.archived_matches += archived_files(conn, &fts, scope)?;
         }
+    }
+    if nd > 0
+        && let Some(fts) = fts_query(&words)
+    {
+        out.folders = folders(conn, &words, &fts, scope, nd)?;
     }
     if ns > 0 {
         out.scripts = scripts(conn, &words, scope, ns, false)?.0;

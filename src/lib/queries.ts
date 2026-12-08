@@ -15,6 +15,7 @@ export const queryKeys = {
   ignore: ["ignore"] as const,
   /** Everything about files: pages, facets, pins, tags, suggestions, links. */
   files: ["files"] as const,
+  tasks: ["tasks"] as const,
 };
 
 export function useAppInfo() {

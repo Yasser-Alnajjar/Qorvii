@@ -205,6 +205,41 @@ fn odd_input_never_fails() {
 }
 
 #[test]
+fn folders_are_found_by_their_own_name() {
+    let (c, _, _) = fixture();
+    let r = search(&c, "contracts", &Scope::default()).unwrap();
+    let dirs: Vec<&str> = r.folders.iter().map(|f| f.rel_dir.as_str()).collect();
+    // Falcon's Contracts folder; its 2026 subfolder only matches by path.
+    assert_eq!(dirs, vec!["Contracts"]);
+    assert_eq!(r.folders[0].name, "Contracts");
+    assert_eq!(r.folders[0].path, "/w/Contracts");
+
+    // Every word in the path, at least one in the folder's own name.
+    let r = search(&c, "contracts 2026", &Scope::default()).unwrap();
+    let dirs: Vec<&str> = r.folders.iter().map(|f| f.rel_dir.as_str()).collect();
+    assert_eq!(dirs, vec!["Contracts/2026"]);
+
+    // The added folder itself, by its name.
+    let r = search(&c, "w", &Scope::default()).unwrap();
+    assert!(r.folders.iter().any(|f| f.rel_dir.is_empty()));
+
+    // Archived workspaces' files don't bring their folders in.
+    let r = search(&c, "delta", &Scope::default()).unwrap();
+    assert!(r.folders.is_empty());
+    let r = search(
+        &c,
+        "legal",
+        &Scope {
+            kind: Some(Kind::Folders),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(r.folders.len(), 1);
+    assert!(r.files.is_empty());
+}
+
+#[test]
 fn tags_are_searched() {
     let (mut c, _, _) = fixture();
     let id = file(&c, "x/scan-0042.png", None);

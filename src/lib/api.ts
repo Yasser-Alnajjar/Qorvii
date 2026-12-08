@@ -155,7 +155,7 @@ export type LinkedFolder = {
 
 export type TagCount = { name: string; count: number };
 
-export type SearchKind = "files" | "scripts" | "tasks";
+export type SearchKind = "files" | "folders" | "scripts" | "tasks";
 
 /** Every field that is set narrows the search. */
 export type SearchScope = {
@@ -175,6 +175,35 @@ export type ScriptHit = {
 
 export type TaskStatus = "todo" | "in_progress" | "done";
 
+/** 1 = Low, 2 = Medium, 3 = High. */
+export type Priority = 1 | 2 | 3;
+
+export type Task = {
+  id: number;
+  title: string;
+  status: TaskStatus;
+  priority: Priority;
+  workspace_id: number | null;
+  /** `YYYY-MM-DD` */
+  due: string | null;
+  notes: string | null;
+  /** The place inside its status. */
+  sort: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type NewTask = {
+  title: string;
+  priority?: Priority;
+  workspace_id?: number | null;
+  due?: string | null;
+  notes?: string | null;
+};
+
+/** Only the fields present change; `null` clears a nullable one. */
+export type TaskPatch = Partial<Omit<NewTask, "title">> & { title?: string; status?: TaskStatus };
+
 export type TaskHit = {
   id: number;
   title: string;
@@ -184,8 +213,19 @@ export type TaskHit = {
   workspace_id: number | null;
 };
 
+/** A folder whose own name matches; `rel_dir` is empty for an added folder. */
+export type FolderHit = {
+  root_id: number;
+  rel_dir: string;
+  name: string;
+  path: string;
+  location: string;
+  online: boolean;
+};
+
 export type SearchResults = {
   files: FileRow[];
+  folders: FolderHit[];
   scripts: ScriptHit[];
   tasks: TaskHit[];
   /** Matches left out because their workspace is archived. */
@@ -222,6 +262,9 @@ export const api = {
   /** Opens with the default app. Fails for missing files and offline folders. */
   fileOpen: (id: number) => call<void>("file_open", { id }),
   fileReveal: (id: number) => call<void>("file_reveal", { id }),
+  /** Opens a folder inside an added folder in Finder or Explorer. */
+  folderOpen: (rootId: number, relDir: string) => call<void>("folder_open", { rootId, relDir }),
+  folderReveal: (rootId: number, relDir: string) => call<void>("folder_reveal", { rootId, relDir }),
   fileAssignWorkspace: (ids: number[], workspaceId: number | null) =>
     call<number>("file_assign_workspace", { ids, workspaceId }),
   /** Links the folder (or unlinks it with null) and labels the files in it. */
@@ -247,4 +290,12 @@ export const api = {
     call<void>("suggestion_dismiss", { fileId, workspaceId }),
 
   search: (q: string, scope: SearchScope) => call<SearchResults>("search", { q, scope }),
+
+  taskList: () => call<Task[]>("task_list"),
+  taskCreate: (input: NewTask) => call<Task>("task_create", { input }),
+  taskUpdate: (id: number, patch: TaskPatch) => call<Task>("task_update", { id, patch }),
+  taskDelete: (id: number) => call<void>("task_delete", { id }),
+  /** Deletes every Done task; returns how many. */
+  taskClearDone: () => call<number>("task_clear_done"),
+  taskReorder: (status: TaskStatus, ids: number[]) => call<void>("task_reorder", { status, ids }),
 };
