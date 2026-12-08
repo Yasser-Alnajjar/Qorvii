@@ -15,6 +15,7 @@ use crate::error::{AppError, AppResult};
 const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0001_initial.sql"),
     include_str!("migrations/0002_tasks_independent.sql"),
+    include_str!("migrations/0003_indexer.sql"),
 ];
 
 pub const FILE_NAME: &str = "qorvii.db";
@@ -61,6 +62,13 @@ impl Db {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// Runs `f` with the connection on the current thread. For code that is
+    /// already off the async runtime, such as the indexer's worker thread.
+    pub fn blocking<T>(&self, f: impl FnOnce(&mut Connection) -> AppResult<T>) -> AppResult<T> {
+        let mut conn = self.conn.lock()?;
+        f(&mut conn)
     }
 
     /// Runs `f` with the connection on a blocking thread.

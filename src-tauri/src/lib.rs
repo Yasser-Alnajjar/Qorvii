@@ -14,9 +14,12 @@ pub use error::{AppError, AppResult};
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
-            app.manage(db::Db::open(&dir)?);
+            let db = db::Db::open(&dir)?;
+            app.manage(indexer::Indexer::start(db.clone(), app.handle().clone()));
+            app.manage(db);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -26,6 +29,15 @@ pub fn run() {
             commands::workspace_update,
             commands::workspace_archive,
             commands::workspace_unarchive,
+            commands::root_list,
+            commands::root_add,
+            commands::root_remove,
+            commands::root_set_mode,
+            commands::root_rescan,
+            commands::index_status,
+            commands::ignore_get,
+            commands::ignore_set,
+            commands::ignore_defaults,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Qorvii");

@@ -1,0 +1,256 @@
+/* Folders: the sidebar list and the folder page. */
+
+.folder-item {
+  height: 30px;
+  gap: 8px;
+}
+
+.folder-item .nav-label {
+  font-size: 12.5px;
+}
+
+.folder-item .nav-label.offline {
+  color: var(--muted);
+}
+
+.mode-badge {
+  flex: none;
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.mode-badge.managed {
+  background: var(--hi);
+  color: var(--acc);
+  font-weight: 600;
+}
+
+.mode-badge.offline {
+  background: none;
+  border: 1px dashed var(--rule);
+  padding: 0 6px;
+}
+
+.mode-badge.busy {
+  background: none;
+  padding: 0 4px;
+  display: flex;
+}
+
+.spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid color-mix(in srgb, var(--acc) 25%, transparent);
+  border-top-color: var(--acc);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Folder page */
+.folder-title-icon {
+  color: var(--acc);
+  flex: none;
+}
+
+.folder-path {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.folder-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 760px;
+}
+
+.card {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  background: var(--bg);
+}
+
+.card h2 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+.card-intro {
+  margin: -4px 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.card-intro code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--chip);
+}
+
+.card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.folder-stats {
+  display: flex;
+  gap: 36px;
+  margin: 0 0 12px;
+}
+
+.folder-stats dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.folder-stats dd {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.folder-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.folder-status .err {
+  color: var(--danger);
+}
+
+.folder-offline {
+  display: inline-flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.folder-offline svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.progress {
+  position: relative;
+  height: 4px;
+  margin-top: 10px;
+  border-radius: 99px;
+  background: var(--chip);
+  overflow: hidden;
+}
+
+.progress > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.2s ease-out;
+}
+
+.progress.indeterminate > span {
+  width: 30%;
+  animation: slide 1.1s ease-in-out infinite;
+}
+
+@keyframes slide {
+  from {
+    left: -30%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+.mode-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.mode-option {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.mode-option:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--hi);
+}
+
+.mode-option input {
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+}
+
+.mode-option strong {
+  font-size: 13.5px;
+}
+
+.mode-body {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.default-tag {
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.ignore-input {
+  width: 100%;
+  height: auto;
+  padding: 8px 10px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.dialog-text {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.btn.danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #fff;
+  font-weight: 600;
+}
+
+.btn.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 88%, #000);
+}

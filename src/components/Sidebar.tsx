@@ -1,11 +1,11 @@
 import { NavLink } from "react-router";
 import { Logo } from "./Logo";
 import { WorkspaceNav } from "./WorkspaceNav";
+import { FolderNav } from "./FolderNav";
 import { useAppInfo } from "../lib/queries";
 import { useThemePref, type ThemePref } from "../app/theme";
 import {
   CodeIcon,
-  FolderPlusIcon,
   MonitorIcon,
   MoonIcon,
   PinIcon,
@@ -56,15 +56,7 @@ export function Sidebar() {
       </section>
 
       <div className="sidebar-footer">
-        <section className="nav-group" aria-labelledby="nav-folders">
-          <div className="nav-group-title" id="nav-folders">
-            Folders
-            <button className="icon-button" aria-label="Add folder" disabled title="Coming in M2">
-              <FolderPlusIcon />
-            </button>
-          </div>
-          <p className="nav-empty">No folders yet</p>
-        </section>
+        <FolderNav />
         <StatusLine />
       </div>
     </aside>

@@ -55,6 +55,37 @@ export type Workspace = {
 export type NewWorkspace = { name: string; color?: string | null; env?: EnvVar[] };
 export type WorkspacePatch = { name?: string; color?: string; env?: EnvVar[] };
 
+export type RootMode = "index_only" | "managed";
+
+/** A folder the user added. */
+export type Root = {
+  id: number;
+  path: string;
+  /** The path with the home folder shown as `~`. */
+  display_path: string;
+  name: string;
+  mode: RootMode;
+  /** False while the folder can't be reached, such as an unplugged disk. */
+  online: boolean;
+  added_at: string;
+  last_scan_at: string | null;
+  file_count: number;
+  missing_count: number;
+  total_size: number;
+};
+
+export type IndexState = "queued" | "walking" | "indexing" | "idle" | "offline" | "error";
+
+/** What the indexer is doing with one folder. Also sent as `index://progress`. */
+export type IndexStatus = {
+  root_id: number;
+  state: IndexState;
+  found: number;
+  done: number;
+  total: number;
+  message: string | null;
+};
+
 export const api = {
   appInfo: () => call<AppInfo>("app_info"),
 
@@ -64,4 +95,16 @@ export const api = {
     call<Workspace>("workspace_update", { id, patch }),
   workspaceArchive: (id: number) => call<Workspace>("workspace_archive", { id }),
   workspaceUnarchive: (id: number) => call<Workspace>("workspace_unarchive", { id }),
+
+  rootList: () => call<Root[]>("root_list"),
+  rootAdd: (path: string) => call<Root>("root_add", { path }),
+  /** Forgets the folder's metadata. Nothing on disk changes. */
+  rootRemove: (id: number) => call<void>("root_remove", { id }),
+  rootSetMode: (id: number, mode: RootMode) => call<Root>("root_set_mode", { id, mode }),
+  rootRescan: (id: number) => call<void>("root_rescan", { id }),
+  indexStatus: () => call<IndexStatus[]>("index_status"),
+
+  ignoreGet: () => call<string[]>("ignore_get"),
+  ignoreSet: (patterns: string[]) => call<string[]>("ignore_set", { patterns }),
+  ignoreDefaults: () => call<string[]>("ignore_defaults"),
 };

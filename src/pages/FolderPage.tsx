@@ -1,0 +1,345 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import type { IndexStatus, Root, RootMode } from "../lib/api";
+import {
+  useIgnoreList,
+  useRemoveRoot,
+  useRescan,
+  useRoot,
+  useSetIgnoreList,
+  useSetRootMode,
+} from "../lib/queries";
+import { isBusy, markQueued, useIndexStatus } from "../lib/indexer";
+import { api } from "../lib/api";
+import { formatBytes, plural, timeAgo } from "../lib/format";
+import { FolderIcon, RefreshIcon, RevealIcon, UnplugIcon, XIcon } from "../components/icons";
+
+export function FolderPage() {
+  const id = Number(useParams().id);
+  const { data: root, isPending, isError, error } = useRoot(id);
+
+  if (isPending) return null;
+  if (isError) return <Message title="Couldn't load this folder">{error.message}</Message>;
+  if (!root) {
+    return (
+      <Message title="Folder not found">
+        It may have been removed. <Link to="/tasks">Go to Tasks</Link>
+      </Message>
+    );
+  }
+  return <FolderView key={root.id} root={root} />;
+}
+
+function FolderView({ root }: { root: Root }) {
+  const status = useIndexStatus(root.id);
+  const rescan = useRescan();
+  const [removing, setRemoving] = useState(false);
+  const busy = isBusy(status);
+
+  return (
+    <>
+      <header className="page-header">
+        <div className="page-header-row">
+          <div className="page-header-text">
+            <h1>
+              <FolderIcon size={22} className="folder-title-icon" />
+              {root.name}
+            </h1>
+            <p className="mono folder-path" title={root.path}>
+              {root.display_path}
+            </p>
+          </div>
+          <button
+            className="btn"
+            onClick={() => revealItemInDir(root.path)}
+            disabled={!root.online}
+            title="Show this folder in your file manager"
+          >
+            <RevealIcon size={14} />
+            Reveal
+          </button>
+          <button
+            className="btn"
+            onClick={() =>
+              rescan.mutate(root.id, { onSuccess: () => markQueued(root.id) })
+            }
+            disabled={busy || rescan.isPending}
+            title="Read the folder again from the start"
+          >
+            <RefreshIcon size={14} />
+            Rescan
+          </button>
+          <button className="btn" onClick={() => setRemoving(true)}>
+            <XIcon size={14} />
+            Remove
+          </button>
+        </div>
+      </header>
+
+      <div className="page-body folder-body">
+        {rescan.error && (
+          <p className="form-error" role="alert">
+            {rescan.error.message}
+          </p>
+        )}
+        <StatusCard root={root} status={status} />
+        <ModePicker root={root} />
+        <IgnoreEditor />
+      </div>
+
+      {removing && <RemoveDialog root={root} onClose={() => setRemoving(false)} />}
+    </>
+  );
+}
+
+function StatusCard({ root, status }: { root: Root; status: IndexStatus | undefined }) {
+  const stats = (
+    <dl className="folder-stats">
+      <div>
+        <dt>Files</dt>
+        <dd>{root.file_count.toLocaleString()}</dd>
+      </div>
+      <div>
+        <dt>Size</dt>
+        <dd>{formatBytes(root.total_size)}</dd>
+      </div>
+      <div>
+        <dt title="Files that were indexed and can't be found now. They're kept for 30 days in case they come back.">
+          Missing
+        </dt>
+        <dd>{root.missing_count.toLocaleString()}</dd>
+      </div>
+    </dl>
+  );
+
+  let line: React.ReactNode;
+  if (status?.state === "walking") {
+    line = <>Looking through the folder… {plural(status.found, "file")} found</>;
+  } else if (status?.state === "indexing") {
+    line = (
+      <>
+        Indexing {status.done.toLocaleString()} of {plural(status.total, "file")}
+      </>
+    );
+  } else if (status?.state === "queued") {
+    line = "Waiting to scan…";
+  } else if (!root.online || status?.state === "offline") {
+    line = (
+      <span className="folder-offline">
+        <UnplugIcon size={14} />
+        Can't reach this folder. If it's on an external disk, connect it. Everything indexed
+        stays as it is, and Qorvii picks it up again when it's back.
+      </span>
+    );
+  } else if (status?.state === "error") {
+    line = <span className="err">The last scan failed: {status.message}</span>;
+  } else if (root.last_scan_at) {
+    line = <>Up to date · watching for changes · last full scan {timeAgo(root.last_scan_at)}</>;
+  } else {
+    line = "Not scanned yet";
+  }
+
+  const pct =
+    status?.state === "indexing" && status.total > 0
+      ? Math.round((status.done / status.total) * 100)
+      : undefined;
+
+  return (
+    <section className="card" aria-label="Index status">
+      {stats}
+      <p className="folder-status" role="status">
+        {line}
+      </p>
+      {isBusy(status) && (
+        <div
+          className={pct === undefined ? "progress indeterminate" : "progress"}
+          role="progressbar"
+          aria-valuenow={pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <span style={pct === undefined ? undefined : { width: `${pct}%` }} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+const MODES: { value: RootMode; title: string; body: string }[] = [
+  {
+    value: "index_only",
+    title: "Index only",
+    body: "Qorvii reads and watches this folder. Workspaces, tags and pins live in Qorvii only. Nothing on disk is ever changed.",
+  },
+  {
+    value: "managed",
+    title: "Managed",
+    body: "Everything in Index only, and Organize may move and rename files inside this folder, after you approve each plan. Every change is logged and can be undone.",
+  },
+];
+
+function ModePicker({ root }: { root: Root }) {
+  const setMode = useSetRootMode();
+  const name = useId();
+  return (
+    <section className="card" aria-labelledby={`${name}-h`}>
+      <h2 id={`${name}-h`}>Mode</h2>
+      <div className="mode-options" role="radiogroup" aria-labelledby={`${name}-h`}>
+        {MODES.map((m) => (
+          <label key={m.value} className="mode-option">
+            <input
+              type="radio"
+              name={name}
+              value={m.value}
+              checked={root.mode === m.value}
+              disabled={setMode.isPending}
+              onChange={() => setMode.mutate({ id: root.id, mode: m.value })}
+            />
+            <span>
+              <strong>{m.title}</strong>
+              {m.value === "index_only" && <span className="default-tag">Default</span>}
+              <span className="mode-body">{m.body}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      {setMode.error && (
+        <p className="form-error" role="alert">
+          {setMode.error.message}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function IgnoreEditor() {
+  const { data } = useIgnoreList();
+  const save = useSetIgnoreList();
+  const [draft, setDraft] = useState<string | null>(null);
+  const id = useId();
+
+  if (!data) return null;
+  const saved = data.join("\n");
+  const text = draft ?? saved;
+  const patterns = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const dirty = patterns.join("\n") !== saved;
+
+  return (
+    <section className="card" aria-labelledby={`${id}-h`}>
+      <h2 id={`${id}-h`}>Ignored names</h2>
+      <p className="card-intro">
+        Applies to every folder. One name per line; <code>*</code> matches any characters and{" "}
+        <code>?</code> one. A matching folder is skipped with everything in it. Saving rescans all
+        folders.
+      </p>
+      <textarea
+        id={id}
+        className="input mono ignore-input"
+        value={text}
+        rows={Math.min(14, Math.max(6, patterns.length + 1))}
+        spellCheck={false}
+        onChange={(e) => {
+          save.reset();
+          setDraft(e.target.value);
+        }}
+        aria-labelledby={`${id}-h`}
+      />
+      {save.error && (
+        <p className="form-error" role="alert">
+          {save.error.message}
+        </p>
+      )}
+      <div className="card-actions">
+        <button
+          className="btn"
+          onClick={async () => setDraft((await api.ignoreDefaults()).join("\n"))}
+        >
+          Use defaults
+        </button>
+        <span className="spacer" />
+        {dirty && (
+          <button className="btn" onClick={() => setDraft(null)}>
+            Discard
+          </button>
+        )}
+        <button
+          className="btn primary"
+          disabled={!dirty || save.isPending}
+          onClick={() => save.mutate(patterns, { onSuccess: () => setDraft(null) })}
+        >
+          Save
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function RemoveDialog({ root, onClose }: { root: Root; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const remove = useRemoveRoot();
+  const navigate = useNavigate();
+  const id = useId();
+
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+  }, []);
+
+  return (
+    <dialog
+      ref={ref}
+      className="dialog"
+      aria-labelledby={`${id}-title`}
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <h2 id={`${id}-title`}>Remove {root.display_path}?</h2>
+      <p className="dialog-text">
+        Qorvii forgets this folder and what it knows about its{" "}
+        {plural(root.file_count + root.missing_count, "file")}, such as workspace labels and tags.
+        Nothing on disk is touched. You can add the folder again later.
+      </p>
+      {remove.error && (
+        <p className="form-error" role="alert">
+          {remove.error.message}
+        </p>
+      )}
+      <div className="dialog-actions">
+        <button type="button" className="btn" onClick={onClose} autoFocus>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className="btn danger"
+          disabled={remove.isPending}
+          onClick={() =>
+            remove.mutate(root.id, {
+              onSuccess: () => {
+                onClose();
+                navigate("/tasks");
+              },
+            })
+          }
+        >
+          Remove folder
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+function Message({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <>
+      <header className="page-header">
+        <h1>{title}</h1>
+      </header>
+      <div className="page-body">
+        <div className="empty-state">{children}</div>
+      </div>
+    </>
+  );
+}

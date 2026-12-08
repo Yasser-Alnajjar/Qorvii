@@ -69,7 +69,7 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
               Archive
             </button>
           )}
-          <button className="btn" disabled title="Arrives in M2">
+          <button className="btn" disabled title="Assigning folders to a workspace arrives in M3">
             <FolderPlusIcon />
             Add folder
           </button>
@@ -116,7 +116,7 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
         )}
 
         {tab === "files" && (
-          <div className="empty-state">Files from your folders show up here once folders arrive in M2.</div>
+          <div className="empty-state">Files you assign to this workspace show up here. Assigning arrives in M3.</div>
         )}
         {tab === "scripts" && (
           <div className="empty-state">Scripts for this workspace arrive in M6.</div>

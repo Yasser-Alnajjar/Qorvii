@@ -14,12 +14,15 @@ import "./styles/base.css";
 import "./styles/shell.css";
 import "./styles/controls.css";
 import "./styles/workspace.css";
+import "./styles/folders.css";
 
 import { initTheme } from "./app/theme";
 import { queryClient } from "./app/queryClient";
 import { router } from "./app/router";
+import { startIndexEvents } from "./lib/indexer";
 
 initTheme();
+startIndexEvents(queryClient).catch((e) => console.error("Index events unavailable:", e));
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

@@ -1,9 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type NewWorkspace, type Workspace, type WorkspacePatch } from "./api";
+import {
+  api,
+  type NewWorkspace,
+  type Root,
+  type RootMode,
+  type Workspace,
+  type WorkspacePatch,
+} from "./api";
 
 export const queryKeys = {
   appInfo: ["app_info"] as const,
   workspaces: ["workspaces"] as const,
+  roots: ["roots"] as const,
+  ignore: ["ignore"] as const,
 };
 
 export function useAppInfo() {
@@ -50,3 +59,66 @@ export const useSetArchived = () =>
   useWorkspaceMutation(({ id, archived }: { id: number; archived: boolean }) =>
     archived ? api.workspaceArchive(id) : api.workspaceUnarchive(id),
   );
+
+// Folders
+
+export function useRoots() {
+  return useQuery({ queryKey: queryKeys.roots, queryFn: api.rootList });
+}
+
+export function useRoot(id: number) {
+  const q = useRoots();
+  return { ...q, data: q.data?.find((r) => r.id === id) };
+}
+
+function putRoot(qc: ReturnType<typeof useQueryClient>, root: Root) {
+  qc.setQueryData<Root[]>(queryKeys.roots, (list) => {
+    if (!list) return [root];
+    return list.some((r) => r.id === root.id)
+      ? list.map((r) => (r.id === root.id ? root : r))
+      : [...list, root].sort((a, b) => a.path.localeCompare(b.path, undefined, { sensitivity: "base" }));
+  });
+}
+
+export function useAddRoot() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.rootAdd,
+    onSuccess: (root) => putRoot(qc, root),
+  });
+}
+
+export function useRemoveRoot() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.rootRemove,
+    onSuccess: (_, id) => {
+      qc.setQueryData<Root[]>(queryKeys.roots, (list) => list?.filter((r) => r.id !== id));
+      return qc.invalidateQueries({ queryKey: queryKeys.workspaces });
+    },
+  });
+}
+
+export function useSetRootMode() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, mode }: { id: number; mode: RootMode }) => api.rootSetMode(id, mode),
+    onSuccess: (root) => putRoot(qc, root),
+  });
+}
+
+export function useRescan() {
+  return useMutation({ mutationFn: api.rootRescan });
+}
+
+export function useIgnoreList() {
+  return useQuery({ queryKey: queryKeys.ignore, queryFn: api.ignoreGet });
+}
+
+export function useSetIgnoreList() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.ignoreSet,
+    onSuccess: (list) => qc.setQueryData(queryKeys.ignore, list),
+  });
+}
