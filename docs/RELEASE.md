@@ -16,18 +16,25 @@ npm run check
 
 ## A release
 
-1. Bump `version` in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
-2. Commit, then tag and push:
+Push a new tag. The tag sets the app version, so there is nothing to bump by hand:
 
-   ```bash
-   git tag v0.1.0 && git push origin v0.1.0
-   ```
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
 
-3. `.github/workflows/release.yml` builds:
+Tags must look like `v1.2.3` (Windows installers accept only numbers). Each release needs a new, higher tag.
+
+`.github/workflows/release.yml` then:
+
+1. Creates a draft release named `Qorvii v0.2.0`, with notes listing the commits since the last release.
+2. Writes the version from the tag into `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` (with `scripts/set-version.mjs`), and builds:
    - a `.dmg` and an `.app` for Apple silicon and for Intel Macs
    - an NSIS `.exe` (per-user install) and an `.msi` for Windows
+3. Publishes the release as the latest, once every platform built. If any build fails, the release stays a draft and nobody sees it; fix the problem, delete the draft and the tag, then tag again.
 
-   It attaches them to a **draft** GitHub release. Check the draft, then publish it.
+People download the app from the repository's **Releases** page: `https://github.com/Yasser-Alnajjar/Qorvii/releases/latest`.
+
+The version in the repository's files stays as it is; only the released app carries the tag's version.
 
 You can also build installers locally:
 
