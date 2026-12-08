@@ -46,6 +46,3 @@ DB and disk work always runs through `Db::call`, which uses `spawn_blocking`.
 - Windows shell scripts: PowerShell only (PowerShell 7, fallback Windows PowerShell 5.1). No Git Bash / WSL.
 - Cross-platform scripts: Python and Node.js.
 - Tasks: list view with Todo / In Progress / Done, priority, due date. Kanban later on the same `tasks` table. Reminders after MVP.
-# Qorvii
-# Qorvii
-# Qorvii

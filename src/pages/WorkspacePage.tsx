@@ -12,6 +12,7 @@ import { WorkspaceDialog } from "../components/WorkspaceDialog";
 import { ArchiveIcon, FolderPlusIcon, PencilIcon, SparkleIcon } from "../components/icons";
 import { EnvEditor } from "./workspace/EnvEditor";
 import { WorkspaceScripts } from "./workspace/WorkspaceScripts";
+import { OrganizeDialog } from "../components/organize/OrganizeDialog";
 
 const TABS = ["files", "scripts", "notes", "env"] as const;
 type Tab = (typeof TABS)[number];
@@ -49,6 +50,8 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
   const link = useLinkFolder();
   const roots = useRoots();
   const base = `/workspaces/${ws.id}`;
+  const [organizing, setOrganizing] = useState(false);
+  const hasManaged = !!roots.data?.some((r) => r.mode === "managed" && r.online);
 
   async function addFolder() {
     link.reset();
@@ -105,7 +108,16 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
             <FolderPlusIcon />
             Add folder
           </button>
-          <button className="btn primary" disabled title="Arrives in M7">
+          <button
+            className="btn primary"
+            onClick={() => setOrganizing(true)}
+            disabled={!hasManaged}
+            title={
+              hasManaged
+                ? "Plan where this workspace's files go, then approve it"
+                : "Organize moves files, so it needs a folder in Managed mode"
+            }
+          >
             <SparkleIcon />
             Organize
           </button>
@@ -154,6 +166,13 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
       </div>
 
       {editing && <WorkspaceDialog workspace={ws} onClose={() => setEditing(false)} />}
+      {organizing && (
+        <OrganizeDialog
+          scope={{ workspace_id: ws.id }}
+          title={ws.name}
+          onClose={() => setOrganizing(false)}
+        />
+      )}
     </>
   );
 }

@@ -13,11 +13,13 @@ import {
 import { isBusy, markQueued, useIndexStatus } from "../lib/indexer";
 import { api } from "../lib/api";
 import { formatBytes, plural, timeAgo } from "../lib/format";
-import { FolderIcon, RefreshIcon, RevealIcon, UnplugIcon, XIcon } from "../components/icons";
+import { FolderIcon, RefreshIcon, RevealIcon, SparkleIcon, UnplugIcon, XIcon } from "../components/icons";
+import { OrganizeDialog } from "../components/organize/OrganizeDialog";
+import { OrganizeHistory } from "../components/organize/OrganizeHistory";
 import { FilesView } from "../components/files/FilesView";
 import { useFileMenu } from "../components/files/useFileMenu";
 
-const TABS = ["files", "index"] as const;
+const TABS = ["files", "history", "index"] as const;
 type Tab = (typeof TABS)[number];
 
 const tabClass = ({ isActive }: { isActive: boolean }) => (isActive ? "tab active" : "tab");
@@ -49,6 +51,7 @@ function FolderView({ root, tab }: { root: Root; tab: Tab }) {
   const base = `/folders/${root.id}`;
   const rescan = useRescan();
   const [removing, setRemoving] = useState(false);
+  const [organizing, setOrganizing] = useState(false);
   const busy = isBusy(status);
 
   return (
@@ -88,10 +91,28 @@ function FolderView({ root, tab }: { root: Root; tab: Tab }) {
             <XIcon size={14} />
             Remove
           </button>
+          <button
+            className="btn primary"
+            onClick={() => setOrganizing(true)}
+            disabled={root.mode !== "managed" || !root.online || busy}
+            title={
+              root.mode !== "managed"
+                ? "Organize moves files, so it works in Managed folders only. Switch under Index and mode."
+                : busy
+                  ? "Wait for the scan to finish"
+                  : "Plan where each file goes, then approve it"
+            }
+          >
+            <SparkleIcon />
+            Organize
+          </button>
         </div>
         <nav className="tabs" aria-label="Folder sections">
           <NavLink to={base} end className={tabClass}>
             Files<span className="tab-count">{root.file_count.toLocaleString()}</span>
+          </NavLink>
+          <NavLink to={`${base}/history`} className={tabClass}>
+            History
           </NavLink>
           <NavLink to={`${base}/index`} className={tabClass}>
             Index and mode
@@ -119,6 +140,10 @@ function FolderView({ root, tab }: { root: Root; tab: Tab }) {
           />
           {menu.node}
         </div>
+      ) : tab === "history" ? (
+        <div className="page-body folder-body">
+          <OrganizeHistory rootId={root.id} />
+        </div>
       ) : (
         <div className="page-body folder-body">
           <StatusCard root={root} status={status} />
@@ -128,6 +153,13 @@ function FolderView({ root, tab }: { root: Root; tab: Tab }) {
       )}
 
       {removing && <RemoveDialog root={root} onClose={() => setRemoving(false)} />}
+      {organizing && (
+        <OrganizeDialog
+          scope={{ root_id: root.id }}
+          title={root.display_path}
+          onClose={() => setOrganizing(false)}
+        />
+      )}
     </>
   );
 }

@@ -375,8 +375,8 @@
 }
 
 /* Command dialog */
-.command-dialog {
-  width: 520px;
+.dialog.command-dialog {
+  width: min(520px, calc(100vw - 48px));
 }
 
 .command-dialog textarea.input {

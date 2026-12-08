@@ -92,6 +92,15 @@ pub fn run() {
             commands::secret_status,
             commands::secret_set,
             commands::secret_delete,
+            commands::rule_list,
+            commands::rule_create,
+            commands::rule_update,
+            commands::rule_delete,
+            commands::organize_template,
+            commands::organize_plan,
+            commands::organize_apply,
+            commands::organize_batches,
+            commands::organize_undo,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Qorvii")

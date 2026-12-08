@@ -18,6 +18,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0003_indexer.sql"),
     include_str!("migrations/0004_files_ui.sql"),
     include_str!("migrations/0005_scripts.sql"),
+    include_str!("migrations/0006_organizer.sql"),
 ];
 
 pub const FILE_NAME: &str = "qorvii.db";

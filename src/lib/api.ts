@@ -316,6 +316,65 @@ export type RunEvent =
 export type SecretStatus = { name: string; set: boolean };
 export type SyncStats = { scripts: number; added: number; removed: number; headers_read: number };
 
+// Organizer
+
+export type Rule = {
+  id: number;
+  pattern: string;
+  workspace_id: number | null;
+  category: Category | null;
+  priority: number;
+};
+export type RuleInput = Omit<Rule, "id">;
+
+export type OrganizeScope = { root_id?: number | null; workspace_id?: number | null };
+export type Change = "move" | "rename" | "move_rename";
+
+export type PlanItem = {
+  file_id: number;
+  root_id: number;
+  /** Paths relative to the folder. */
+  from: string;
+  to: string;
+  change: Change;
+  /** The name was taken, so a number was added. */
+  numbered: boolean;
+  workspace_id: number;
+  /** A rule chose the workspace; Apply labels the file with it. */
+  by_rule: boolean;
+  mtime: number | null;
+  size: number;
+  quick_hash: string | null;
+};
+
+export type Plan = {
+  template: string;
+  items: PlanItem[];
+  moves: number;
+  renames: number;
+  conflicts: number;
+  /** Left where they are: nothing gives them a workspace. */
+  unassigned: number;
+  in_place: number;
+};
+
+export type Skipped = { path: string; reason: string };
+export type ApplyReport = { batches: number[]; done: number; skipped: Skipped[] };
+export type UndoReport = { restored: number; skipped: Skipped[]; complete: boolean };
+
+export type Batch = {
+  id: number;
+  root_id: number;
+  root_name: string;
+  created_at: string;
+  template: string | null;
+  /** "applied" while any of its moves can still be undone. */
+  status: "applied" | "undone";
+  undone_at: string | null;
+  moved: number;
+  undone: number;
+};
+
 export const api = {
   appInfo: () => call<AppInfo>("app_info"),
 
@@ -405,4 +464,16 @@ export const api = {
   secretSet: (scriptId: number, name: string, value: string) =>
     call<void>("secret_set", { scriptId, name, value }),
   secretDelete: (scriptId: number, name: string) => call<void>("secret_delete", { scriptId, name }),
+  ruleList: () => call<Rule[]>("rule_list"),
+  ruleCreate: (input: RuleInput) => call<Rule>("rule_create", { input }),
+  ruleUpdate: (id: number, input: RuleInput) => call<Rule>("rule_update", { id, input }),
+  ruleDelete: (id: number) => call<void>("rule_delete", { id }),
+  organizeTemplate: () => call<string>("organize_template"),
+  /** Where each file would go. Nothing on disk changes. */
+  organizePlan: (scope: OrganizeScope, template: string | null) =>
+    call<Plan>("organize_plan", { scope, template }),
+  organizeApply: (items: PlanItem[], template: string) =>
+    call<ApplyReport>("organize_apply", { items, template }),
+  organizeBatches: (rootId: number | null) => call<Batch[]>("organize_batches", { rootId }),
+  organizeUndo: (batchId: number) => call<UndoReport>("organize_undo", { batchId }),
 };

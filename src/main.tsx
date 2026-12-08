@@ -19,6 +19,7 @@ import "./styles/files.css";
 import "./styles/search.css";
 import "./styles/tasks.css";
 import "./styles/scripts.css";
+import "./styles/organize.css";
 
 import { initTheme } from "./app/theme";
 import { queryClient } from "./app/queryClient";

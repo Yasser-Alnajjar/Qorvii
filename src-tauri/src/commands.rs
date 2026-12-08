@@ -13,6 +13,7 @@ use crate::files::tags::{self, TagCount};
 use crate::files::{self, Category, Facets, FileRow, Filter, Page, Sort, pins, suggest};
 use crate::indexer::roots::{self, Mode, Root};
 use crate::indexer::{Indexer, Status, ignore};
+use crate::organizer::{self, ApplyReport, Batch, Plan, PlanItem, Rule, RuleInput, UndoReport};
 use crate::scripts::runner::{self, ActiveRun, RunEvent, Runner};
 use crate::scripts::{self, CommandInput, RunSummary, Script, ScriptFolder, SyncStats, secrets};
 use crate::search::{self, Results};
@@ -519,4 +520,66 @@ pub async fn secret_delete(
     let account = secret_account(&db, script_id, &name).await?;
     let store = std::sync::Arc::clone(runner.secrets());
     tauri::async_runtime::spawn_blocking(move || store.delete(&account)).await?
+}
+
+// Organizer
+
+#[tauri::command]
+pub async fn rule_list(db: State<'_, Db>) -> AppResult<Vec<Rule>> {
+    db.call(|c| organizer::rules::list(c)).await
+}
+
+#[tauri::command]
+pub async fn rule_create(db: State<'_, Db>, input: RuleInput) -> AppResult<Rule> {
+    db.call(move |c| organizer::rules::create(c, input)).await
+}
+
+#[tauri::command]
+pub async fn rule_update(db: State<'_, Db>, id: i64, input: RuleInput) -> AppResult<Rule> {
+    db.call(move |c| organizer::rules::update(c, id, input))
+        .await
+}
+
+#[tauri::command]
+pub async fn rule_delete(db: State<'_, Db>, id: i64) -> AppResult<()> {
+    db.call(move |c| organizer::rules::delete(c, id)).await
+}
+
+/// The saved template, or the default one.
+#[tauri::command]
+pub async fn organize_template(db: State<'_, Db>) -> AppResult<String> {
+    db.call(|c| organizer::saved_template(c)).await
+}
+
+/// Where each file would go. Nothing on disk changes.
+#[tauri::command]
+pub async fn organize_plan(
+    db: State<'_, Db>,
+    scope: organizer::Scope,
+    template: Option<String>,
+) -> AppResult<Plan> {
+    db.call(move |c| organizer::plan_for(c, scope, template.as_deref()))
+        .await
+}
+
+/// Moves the chosen files and saves the template for next time.
+#[tauri::command]
+pub async fn organize_apply(
+    db: State<'_, Db>,
+    items: Vec<PlanItem>,
+    template: String,
+) -> AppResult<ApplyReport> {
+    let template = organizer::Template::parse(&template)?;
+    db.call(move |c| organizer::apply(c, &items, &template))
+        .await
+}
+
+#[tauri::command]
+pub async fn organize_batches(db: State<'_, Db>, root_id: Option<i64>) -> AppResult<Vec<Batch>> {
+    db.call(move |c| organizer::batches(c, root_id)).await
+}
+
+#[tauri::command]
+pub async fn organize_undo(db: State<'_, Db>, batch_id: i64) -> AppResult<UndoReport> {
+    db.call(move |c| organizer::undo(c, batch_id)).await
 }

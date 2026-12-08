@@ -17,6 +17,7 @@ export const queryKeys = {
   files: ["files"] as const,
   tasks: ["tasks"] as const,
   scripts: ["scripts"] as const,
+  organize: ["organize"] as const,
 };
 
 export function useAppInfo() {
