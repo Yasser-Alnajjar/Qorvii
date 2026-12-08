@@ -1,0 +1,39 @@
+/* Design tokens. Same names as the canvas design (Qorvii-project-ui). */
+
+:root {
+  --accent: #0b5d63;
+
+  --bg: #ffffff;
+  --side: #f4f6f6;
+  --ink: #14161a;
+  --muted: #5b6670;
+  --rule: #e2e7e8;
+  --chip: #eef2f2;
+  --hi: color-mix(in srgb, var(--accent) 11%, transparent);
+  --acc: var(--accent);
+  --danger: #c0392b;
+
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --radius-sm: 5px;
+  --radius: 8px;
+  --radius-lg: 10px;
+  --sidebar-width: 248px;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #10171a;
+  --side: #0b1113;
+  --ink: #e6ecec;
+  --muted: #93a2a3;
+  --rule: #22302f;
+  --chip: #18242a;
+  --hi: color-mix(in srgb, var(--accent) 28%, transparent);
+  --acc: color-mix(in srgb, var(--accent) 50%, #ffffff);
+  --danger: #ef6f5e;
+
+  color-scheme: dark;
+}

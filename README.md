@@ -11,10 +11,14 @@ npm install
 npm run tauri dev
 ```
 
-Rust tests:
+Checks (all of them run with `npm run check`):
 
 ```bash
-cd src-tauri && cargo test
+npm run typecheck     # tsc
+npm run lint          # eslint
+npm run rust:fmt      # cargo fmt (rust:fmt:check to verify only)
+npm run rust:clippy   # cargo clippy, warnings are errors
+npm run rust:test     # cargo test
 ```
 
 ## Layout
@@ -25,11 +29,17 @@ src-tauri/src/
   indexer/     scan, watcher, file identity        (phase 1)
   organizer/   plan, preview, apply, undo          (phase 3)
   scripts/     header parser, runner mac/win       (phase 2)
-  commands.rs  Tauri commands for the UI
+  commands.rs  Tauri commands for the UI (async, Result<T, AppError>)
+  error.rs     AppError: serializes to { kind, message }
 src/
-  lib/api.ts   typed invoke wrappers
-  features/    workspaces, files, scripts, tasks
+  app/         router (memory), react-query client, theme
+  components/  shell, sidebar, icons
+  pages/       one per route
+  lib/api.ts   typed invoke wrappers (throw ApiError)
+  styles/      tokens.css (light/dark), base, shell
 ```
+
+DB and disk work always runs through `Db::call`, which uses `spawn_blocking`.
 
 ## Decisions (v1)
 

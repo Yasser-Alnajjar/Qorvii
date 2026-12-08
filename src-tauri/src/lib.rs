@@ -1,10 +1,13 @@
 mod commands;
 mod db;
+mod error;
 mod indexer;
 mod organizer;
 mod scripts;
 
 use tauri::Manager;
+
+pub use error::{AppError, AppResult};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

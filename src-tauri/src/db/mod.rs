@@ -1,32 +1,78 @@
 //! Local SQLite database: one file in the app data folder, metadata only.
+//!
+//! Commands never touch the connection on the async runtime. They go through
+//! [`Db::call`], which runs the work on a blocking thread so the UI never freezes.
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use rusqlite::Connection;
 
+use crate::error::{AppError, AppResult};
+
 /// Ordered migrations. The database's `user_version` is the number applied so far.
-const MIGRATIONS: &[&str] = &[include_str!("migrations/0001_initial.sql")];
+/// Never edit one that has shipped: add a new file instead.
+const MIGRATIONS: &[&str] = &[
+    include_str!("migrations/0001_initial.sql"),
+    include_str!("migrations/0002_tasks_independent.sql"),
+];
 
 pub const FILE_NAME: &str = "qorvii.db";
 
+#[derive(Clone)]
 pub struct Db {
-    pub path: PathBuf,
-    pub conn: Mutex<Connection>,
+    path: PathBuf,
+    conn: Arc<Mutex<Connection>>,
 }
 
 impl Db {
-    pub fn open(dir: &Path) -> rusqlite::Result<Self> {
-        std::fs::create_dir_all(dir).map_err(|e| {
-            rusqlite::Error::InvalidPath(PathBuf::from(format!("{}: {e}", dir.display())))
-        })?;
+    pub fn open(dir: &Path) -> AppResult<Self> {
+        std::fs::create_dir_all(dir)?;
         let path = dir.join(FILE_NAME);
         let mut conn = Connection::open(&path)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
-        conn.pragma_update(None, "foreign_keys", "ON")?;
+        configure(&conn)?;
         migrate(&mut conn)?;
-        Ok(Self { path, conn: Mutex::new(conn) })
+        Ok(Self {
+            path,
+            conn: Arc::new(Mutex::new(conn)),
+        })
     }
+
+    #[cfg(test)]
+    pub fn open_in_memory() -> AppResult<Self> {
+        let mut conn = Connection::open_in_memory()?;
+        configure(&conn)?;
+        migrate(&mut conn)?;
+        Ok(Self {
+            path: PathBuf::from(":memory:"),
+            conn: Arc::new(Mutex::new(conn)),
+        })
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Runs `f` with the connection on a blocking thread.
+    pub async fn call<T, F>(&self, f: F) -> AppResult<T>
+    where
+        F: FnOnce(&mut Connection) -> AppResult<T> + Send + 'static,
+        T: Send + 'static,
+    {
+        let conn = Arc::clone(&self.conn);
+        tauri::async_runtime::spawn_blocking(move || {
+            let mut conn = conn.lock()?;
+            f(&mut conn)
+        })
+        .await
+        .map_err(AppError::from)?
+    }
+}
+
+fn configure(conn: &Connection) -> rusqlite::Result<()> {
+    conn.pragma_update(None, "foreign_keys", "ON")?;
+    conn.busy_timeout(std::time::Duration::from_secs(5))
 }
 
 pub fn schema_version(conn: &Connection) -> rusqlite::Result<u32> {
@@ -34,8 +80,12 @@ pub fn schema_version(conn: &Connection) -> rusqlite::Result<u32> {
 }
 
 fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
+    migrate_to(conn, MIGRATIONS.len())
+}
+
+fn migrate_to(conn: &mut Connection, target: usize) -> rusqlite::Result<()> {
     let current = schema_version(conn)? as usize;
-    for (i, sql) in MIGRATIONS.iter().enumerate().skip(current) {
+    for (i, sql) in MIGRATIONS.iter().enumerate().take(target).skip(current) {
         let tx = conn.transaction()?;
         tx.execute_batch(sql)?;
         tx.pragma_update(None, "user_version", (i + 1) as u32)?;
@@ -48,9 +98,15 @@ fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
 mod tests {
     use super::*;
 
+    fn fresh() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        configure(&conn).unwrap();
+        conn
+    }
+
     #[test]
     fn migrations_apply_and_are_idempotent() {
-        let mut conn = Connection::open_in_memory().unwrap();
+        let mut conn = fresh();
         migrate(&mut conn).unwrap();
         migrate(&mut conn).unwrap();
         assert_eq!(schema_version(&conn).unwrap() as usize, MIGRATIONS.len());
@@ -58,12 +114,99 @@ mod tests {
 
     #[test]
     fn task_status_is_constrained() {
-        let mut conn = Connection::open_in_memory().unwrap();
+        let mut conn = fresh();
         migrate(&mut conn).unwrap();
-        conn.execute("INSERT INTO tasks (title, status) VALUES ('a', 'in_progress')", [])
+        conn.execute(
+            "INSERT INTO tasks (title, status) VALUES ('a', 'in_progress')",
+            [],
+        )
+        .unwrap();
+        assert!(
+            conn.execute(
+                "INSERT INTO tasks (title, status) VALUES ('b', 'blocked')",
+                []
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn task_priority_defaults_to_medium_and_is_constrained() {
+        let mut conn = fresh();
+        migrate(&mut conn).unwrap();
+        conn.execute("INSERT INTO tasks (title) VALUES ('a')", [])
             .unwrap();
-        assert!(conn
-            .execute("INSERT INTO tasks (title, status) VALUES ('b', 'blocked')", [])
-            .is_err());
+        let p: i64 = conn
+            .query_row("SELECT priority FROM tasks", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(p, 2);
+        assert!(
+            conn.execute("INSERT INTO tasks (title, priority) VALUES ('b', 4)", [])
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn deleting_a_workspace_keeps_its_tasks() {
+        let mut conn = fresh();
+        migrate(&mut conn).unwrap();
+        conn.execute("INSERT INTO workspaces (id, name) VALUES (1, 'Falcon')", [])
+            .unwrap();
+        conn.execute(
+            "INSERT INTO tasks (title, workspace_id) VALUES ('t', 1)",
+            [],
+        )
+        .unwrap();
+        conn.execute("DELETE FROM workspaces WHERE id = 1", [])
+            .unwrap();
+        let ws: Option<i64> = conn
+            .query_row("SELECT workspace_id FROM tasks", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(ws, None);
+    }
+
+    #[test]
+    fn migration_0002_keeps_existing_tasks() {
+        let mut conn = fresh();
+        migrate_to(&mut conn, 1).unwrap();
+        conn.execute("INSERT INTO workspaces (id, name) VALUES (1, 'Falcon')", [])
+            .unwrap();
+        conn.execute(
+            "INSERT INTO tasks (id, workspace_id, title, status, priority) VALUES
+               (10, 1, 'old default', 'todo', 0),
+               (11, 1, 'high', 'done', 3)",
+            [],
+        )
+        .unwrap();
+
+        migrate(&mut conn).unwrap();
+
+        let rows: Vec<(i64, Option<i64>, String, i64)> = conn
+            .prepare("SELECT id, workspace_id, status, priority FROM tasks ORDER BY id")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            rows,
+            vec![
+                (10, Some(1), "todo".into(), 2),
+                (11, Some(1), "done".into(), 3),
+            ]
+        );
+        let fk_errors: i64 = conn
+            .query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(fk_errors, 0);
+    }
+
+    #[test]
+    fn call_runs_off_the_async_thread() {
+        let db = Db::open_in_memory().unwrap();
+        let v = tauri::async_runtime::block_on(db.call(|c| Ok(schema_version(c)?))).unwrap();
+        assert_eq!(v as usize, MIGRATIONS.len());
     }
 }
