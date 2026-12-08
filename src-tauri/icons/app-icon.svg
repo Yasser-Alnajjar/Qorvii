@@ -1,0 +1,9 @@
+<!-- Source for the app icons: run `npx tauri icon src-tauri/icons/app-icon.svg`.
+     The Qorvii mark on a light rounded square, on the macOS icon grid (824px tile in 1024). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#f4f6f6"/>
+  <g transform="translate(189.5 189.5) scale(9.7)">
+    <circle cx="29" cy="29" r="17" fill="none" stroke="#0b5d63" stroke-width="7"/>
+    <rect x="38" y="38" width="18" height="18" rx="4" fill="#6d9ea1" stroke="#f4f6f6" stroke-width="4"/>
+  </g>
+</svg>
