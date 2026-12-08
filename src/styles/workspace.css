@@ -1,0 +1,177 @@
+/* Workspaces: sidebar entries, page header with tabs, Env editor. */
+
+.ws-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+}
+
+.ws-dot.hollow {
+  border: 1.5px solid currentColor;
+}
+
+.ws-dot.big {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-item.muted {
+  color: var(--muted);
+}
+
+.archived-toggle:disabled {
+  cursor: default;
+}
+
+.archived-toggle .chevron {
+  transition: transform 0.12s ease;
+}
+
+.archived-toggle[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
+}
+
+.nav-subgroup .nav-item {
+  padding-left: 30px;
+  color: var(--muted);
+}
+
+.nav-subgroup .nav-item.active {
+  color: var(--acc);
+}
+
+.nav-empty-action {
+  border: 0;
+  background: none;
+  text-align: left;
+  margin: 0;
+}
+
+.nav-empty-action:hover {
+  color: var(--acc);
+}
+
+.nav-empty.err {
+  color: var(--danger);
+}
+
+/* Page header with tabs */
+.page-header.tabbed {
+  padding-bottom: 0;
+}
+
+.page-header-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.page-header-text {
+  flex: 1;
+  min-width: 0;
+  margin-right: 8px;
+}
+
+.page-header-text h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.tabs {
+  display: flex;
+  gap: 24px;
+  margin-top: 18px;
+}
+
+.tab {
+  padding: 0 0 12px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  text-decoration: none;
+  display: inline-flex;
+  gap: 6px;
+}
+
+.tab:hover {
+  color: var(--ink);
+}
+
+.tab.active {
+  border-bottom-color: var(--accent);
+  color: var(--acc);
+  font-weight: 600;
+}
+
+.tab-count {
+  font-weight: 400;
+}
+
+/* Env editor */
+.env-editor {
+  max-width: 860px;
+}
+
+.env-intro h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.env-intro p {
+  margin: 4px 0 16px;
+  font-size: 13.5px;
+  max-width: 640px;
+}
+
+.env-table {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.env-head,
+.env-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 26px;
+  gap: 8px;
+  align-items: center;
+}
+
+.env-head {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 0 2px;
+}
+
+.env-row .icon-button {
+  justify-content: center;
+}
+
+.env-row-error {
+  grid-column: 1 / -1;
+  margin: -2px 0 2px;
+  color: var(--danger);
+  font-size: 12.5px;
+}
+
+.env-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.env-actions .form-error {
+  margin: 0;
+}

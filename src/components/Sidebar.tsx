@@ -1,4 +1,5 @@
 import { NavLink } from "react-router";
+import { WorkspaceNav } from "./WorkspaceNav";
 import { useAppInfo } from "../lib/queries";
 import { useThemePref, type ThemePref } from "../app/theme";
 import {
@@ -7,7 +8,6 @@ import {
   MonitorIcon,
   MoonIcon,
   PinIcon,
-  PlusIcon,
   SearchIcon,
   SunIcon,
   TasksIcon,
@@ -38,15 +38,7 @@ export function Sidebar() {
         Tasks
       </NavLink>
 
-      <section className="nav-group" aria-labelledby="nav-workspaces">
-        <div className="nav-group-title" id="nav-workspaces">
-          Workspaces
-          <button className="icon-button" aria-label="New workspace" disabled title="Coming in M1">
-            <PlusIcon />
-          </button>
-        </div>
-        <p className="nav-empty">No workspaces yet</p>
-      </section>
+      <WorkspaceNav />
 
       <section className="nav-group" aria-labelledby="nav-global">
         <div className="nav-group-title" id="nav-global">

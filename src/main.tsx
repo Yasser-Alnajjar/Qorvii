@@ -12,6 +12,8 @@ import "@fontsource/jetbrains-mono/500.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/shell.css";
+import "./styles/controls.css";
+import "./styles/workspace.css";
 
 import { initTheme } from "./app/theme";
 import { queryClient } from "./app/queryClient";

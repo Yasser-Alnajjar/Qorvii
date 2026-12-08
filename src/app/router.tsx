@@ -1,6 +1,7 @@
 import { createMemoryRouter, Navigate } from "react-router";
 import { Shell } from "../components/Shell";
 import { Placeholder } from "../pages/Placeholder";
+import { WorkspacePage } from "../pages/WorkspacePage";
 
 // A desktop app has no address bar, so routes live in memory.
 export const router = createMemoryRouter(
@@ -18,7 +19,7 @@ export const router = createMemoryRouter(
           path: "tasks",
           element: <Placeholder title="Tasks" milestone="M5" description="Todo, in progress and done, across workspaces." />,
         },
-        { path: "workspaces/:id", element: <Placeholder title="Workspace" milestone="M1" /> },
+        { path: "workspaces/:id/:tab?", element: <WorkspacePage /> },
         {
           path: "pinned",
           element: <Placeholder title="Pinned" milestone="M3" description="Files and scripts you keep at hand." />,

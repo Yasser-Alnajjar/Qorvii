@@ -17,6 +17,9 @@ pub enum AppError {
     #[error("{0}")]
     Invalid(String),
 
+    #[error("{0}")]
+    Conflict(String),
+
     #[error("Internal error: {0}")]
     Internal(String),
 }
@@ -28,6 +31,7 @@ impl AppError {
             AppError::Io(_) => "io",
             AppError::NotFound(_) => "not_found",
             AppError::Invalid(_) => "invalid",
+            AppError::Conflict(_) => "conflict",
             AppError::Internal(_) => "internal",
         }
     }

@@ -4,6 +4,7 @@ mod error;
 mod indexer;
 mod organizer;
 mod scripts;
+mod workspaces;
 
 use tauri::Manager;
 
@@ -18,7 +19,14 @@ pub fn run() {
             app.manage(db::Db::open(&dir)?);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![commands::app_info])
+        .invoke_handler(tauri::generate_handler![
+            commands::app_info,
+            commands::workspace_list,
+            commands::workspace_create,
+            commands::workspace_update,
+            commands::workspace_archive,
+            commands::workspace_unarchive,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Qorvii");
 }

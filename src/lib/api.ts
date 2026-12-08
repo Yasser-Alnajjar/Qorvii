@@ -3,7 +3,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 
-export type ApiErrorKind = "db" | "io" | "not_found" | "invalid" | "internal";
+export type ApiErrorKind = "db" | "io" | "not_found" | "invalid" | "conflict" | "internal";
 
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
@@ -38,6 +38,30 @@ export type AppInfo = {
   schema_version: number;
 };
 
+export type EnvVar = { key: string; value: string };
+
+export type Workspace = {
+  id: number;
+  name: string;
+  /** `#rrggbb` */
+  color: string | null;
+  archived: boolean;
+  env: EnvVar[];
+  file_count: number;
+  script_count: number;
+  created_at: string;
+};
+
+export type NewWorkspace = { name: string; color?: string | null; env?: EnvVar[] };
+export type WorkspacePatch = { name?: string; color?: string; env?: EnvVar[] };
+
 export const api = {
   appInfo: () => call<AppInfo>("app_info"),
+
+  workspaceList: () => call<Workspace[]>("workspace_list"),
+  workspaceCreate: (input: NewWorkspace) => call<Workspace>("workspace_create", { input }),
+  workspaceUpdate: (id: number, patch: WorkspacePatch) =>
+    call<Workspace>("workspace_update", { id, patch }),
+  workspaceArchive: (id: number) => call<Workspace>("workspace_archive", { id }),
+  workspaceUnarchive: (id: number) => call<Workspace>("workspace_unarchive", { id }),
 };

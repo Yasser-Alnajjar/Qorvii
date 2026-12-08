@@ -50,6 +50,15 @@ impl Db {
         })
     }
 
+    /// Takes the connection out of a test database so tests can use it directly.
+    #[cfg(test)]
+    pub fn into_connection(self) -> Connection {
+        Arc::try_unwrap(self.conn)
+            .expect("database still shared")
+            .into_inner()
+            .unwrap()
+    }
+
     pub fn path(&self) -> &Path {
         &self.path
     }
