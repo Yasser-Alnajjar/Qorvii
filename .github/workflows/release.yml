@@ -58,10 +58,10 @@ jobs:
             os: macos-latest
             args: --target aarch64-apple-darwin
             target: aarch64-apple-darwin
-          - name: macOS (Intel)
-            os: macos-latest
-            args: --target x86_64-apple-darwin
-            target: x86_64-apple-darwin
+          # - name: macOS (Intel)
+          #   os: macos-latest
+          #   args: --target x86_64-apple-darwin
+          #   target: x86_64-apple-darwin
           - name: Windows
             os: windows-latest
             args: ""
