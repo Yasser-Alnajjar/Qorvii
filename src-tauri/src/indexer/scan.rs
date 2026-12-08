@@ -13,7 +13,8 @@
 //!    - otherwise a single missing row with the same size and `quick_hash`
 //!      is moved here (a file a sync tool rewrote);
 //!    - otherwise a new row is inserted.
-//! 3. Drops rows that have been missing for [`MISSING_DAYS`] days.
+//! 3. Drops rows that have been missing longer than the `missing_days`
+//!    setting (30 days unless changed).
 //!
 //! Hashing and walking run outside the database lock; only the writes take it.
 //! Nothing here writes to the disk.
@@ -33,7 +34,6 @@ use crate::db::Db;
 use crate::error::AppResult;
 
 pub const BATCH: usize = 500;
-pub const MISSING_DAYS: i64 = 30;
 const WALK_REPORT_EVERY: usize = 1000;
 
 /// A file found on disk.
@@ -425,7 +425,10 @@ pub fn purge_missing(conn: &Connection, root_id: i64) -> AppResult<usize> {
     Ok(conn.execute(
         "DELETE FROM files WHERE root_id = ?1 AND missing_since IS NOT NULL
            AND missing_since < datetime('now', ?2)",
-        params![root_id, format!("-{MISSING_DAYS} days")],
+        params![
+            root_id,
+            format!("-{} days", crate::settings::missing_days(conn)?)
+        ],
     )?)
 }
 

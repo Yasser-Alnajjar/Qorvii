@@ -1,0 +1,83 @@
+# Releasing Qorvii
+
+## Every change
+
+CI (`.github/workflows/ci.yml`) runs on `macos-latest` and `windows-latest` for each push to `main` and each pull request:
+
+- typecheck, lint and build the frontend
+- `cargo fmt --check`, clippy with warnings as errors, and the Rust tests
+- `tauri build --no-bundle`, to catch build errors without making installers
+
+To run the same checks locally:
+
+```bash
+npm run check
+```
+
+## A release
+
+1. Bump `version` in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
+2. Commit, then tag and push:
+
+   ```bash
+   git tag v0.1.0 && git push origin v0.1.0
+   ```
+
+3. `.github/workflows/release.yml` builds:
+   - a `.dmg` and an `.app` for Apple silicon and for Intel Macs
+   - an NSIS `.exe` (per-user install) and an `.msi` for Windows
+
+   It attaches them to a **draft** GitHub release. Check the draft, then publish it.
+
+You can also build installers locally:
+
+```bash
+npm run tauri build
+```
+
+## What needs your accounts (not done yet)
+
+### macOS signing and notarization
+
+Without signing, macOS Gatekeeper blocks the app on other Macs. Setup:
+
+1. Join the Apple Developer Program.
+2. Create a **Developer ID Application** certificate and export it as a `.p12`.
+3. Add these repository secrets. The release workflow already passes them to `tauri-action`, which signs and notarizes when they're set:
+
+| Secret | Value |
+| --- | --- |
+| `APPLE_CERTIFICATE` | the `.p12`, base64-encoded (`base64 -i cert.p12`) |
+| `APPLE_CERTIFICATE_PASSWORD` | the `.p12` password |
+| `APPLE_SIGNING_IDENTITY` | e.g. `Developer ID Application: Your Name (TEAMID)` |
+| `APPLE_ID` | your Apple ID email |
+| `APPLE_PASSWORD` | an app-specific password from appleid.apple.com |
+| `APPLE_TEAM_ID` | your 10-character team ID |
+
+### Windows code signing (recommended)
+
+Without signing, SmartScreen warns when the installer runs. Buy a code-signing certificate, or use Azure Trusted Signing. Then set `bundle.windows.certificateThumbprint`, or a `signCommand`, in `tauri.conf.json`, as the Tauri Windows signing guide describes.
+
+### A full pass on Windows
+
+CI runs the tests on Windows, but nobody has used the app on a real Windows machine yet. Before the first release, on a Windows 10/11 machine or VM:
+
+- [ ] Install from the NSIS installer and the MSI; the app starts, and uninstall works.
+- [ ] Add a folder, including one on a second drive. Files are indexed, and renames in Explorer are followed.
+- [ ] Search with Ctrl+K, and with the global shortcut from another app.
+- [ ] Open, reveal and copy paths. Open a folder from search.
+- [ ] Scripts: a `.ps1` and a `.py` run, stream output, can be stopped (child processes too), and time out. Secrets are saved in Credential Manager and masked in output.
+- [ ] Organize in a Managed folder, apply, then undo. The tree matches the original.
+- [ ] Settings: the theme, accent, shortcut change, missing-file days and script time limit.
+
+## Settings and where data lives
+
+- **Database:** `qorvii.db` in the app data folder. On macOS that's `~/Library/Application Support/com.yasseralnajjar.qorvii/`, on Windows `%APPDATA%\com.yasseralnajjar.qorvii\`. Settings live in its `settings` table:
+  - `missing_days`
+  - `script_timeout_secs`
+  - `global_shortcut`
+  - `organize_template`
+  - the ignore list
+- **Script logs:** `logs/` next to the database.
+- **Secrets:** in the system keychain (macOS Keychain, Windows Credential Manager), under the service `Qorvii`.
+- **Theme and accent:** stored in the web view's local storage, so the first paint already uses them.

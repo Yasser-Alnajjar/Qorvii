@@ -6,6 +6,7 @@ import { PinnedPage } from "../pages/PinnedPage";
 import { TasksPage } from "../pages/TasksPage";
 import { ScriptsPage } from "../pages/ScriptsPage";
 import { RulesPage } from "../pages/RulesPage";
+import { SettingsPage } from "../pages/SettingsPage";
 
 // A desktop app has no address bar, so routes live in memory.
 export const router = createMemoryRouter(
@@ -21,6 +22,7 @@ export const router = createMemoryRouter(
         { path: "pinned", element: <PinnedPage /> },
         { path: "scripts", element: <ScriptsPage /> },
         { path: "rules", element: <RulesPage /> },
+        { path: "settings", element: <SettingsPage /> },
         { path: "*", element: <Navigate to="/tasks" replace /> },
       ],
     },

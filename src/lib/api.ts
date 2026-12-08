@@ -375,6 +375,15 @@ export type Batch = {
   undone: number;
 };
 
+export type Settings = {
+  /** Days a missing file's row, with its tags and workspace, is kept. */
+  missing_days: number;
+  /** 0 means no limit. */
+  script_timeout_secs: number;
+  /** Tauri accelerator, like CommandOrControl+Shift+K. Empty when off. */
+  global_shortcut: string;
+};
+
 export const api = {
   appInfo: () => call<AppInfo>("app_info"),
 
@@ -476,4 +485,6 @@ export const api = {
     call<ApplyReport>("organize_apply", { items, template }),
   organizeBatches: (rootId: number | null) => call<Batch[]>("organize_batches", { rootId }),
   organizeUndo: (batchId: number) => call<UndoReport>("organize_undo", { batchId }),
+  settingsGet: () => call<Settings>("settings_get"),
+  settingsSet: (patch: Partial<Settings>) => call<Settings>("settings_set", { patch }),
 };

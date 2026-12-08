@@ -16,7 +16,8 @@
         "width": 1200,
         "height": 780,
         "minWidth": 900,
-        "minHeight": 600
+        "minHeight": 600,
+        "label": "main"
       }
     ],
     "security": {
@@ -32,6 +33,17 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "category": "Productivity",
+    "shortDescription": "Find, organize and run what you work with.",
+    "longDescription": "Qorvii indexes your work folders, groups files by workspace, runs your scripts and keeps a task list. It reads file names, never contents, and only moves files in folders you set to Managed, after you approve each plan.",
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
   }
 }

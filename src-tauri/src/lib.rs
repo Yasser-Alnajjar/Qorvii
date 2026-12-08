@@ -6,6 +6,9 @@ mod indexer;
 mod organizer;
 mod scripts;
 mod search;
+mod settings;
+#[cfg(desktop)]
+mod shortcut;
 mod tasks;
 mod workspaces;
 
@@ -15,9 +18,12 @@ pub use error::{AppError, AppResult};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_dialog::init());
+    #[cfg(desktop)]
+    let builder = builder.plugin(shortcut::plugin());
+    builder
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             let db = db::Db::open(&dir)?;
@@ -30,6 +36,15 @@ pub fn run() {
             runner.warm_up();
             app.manage(runner);
             app.manage(indexer::Indexer::start(db.clone(), app.handle().clone()));
+            #[cfg(desktop)]
+            {
+                let keys = db.blocking(|c| settings::shortcut(c))?;
+                // Another app may hold it; the app still starts, and
+                // Settings says so when it's changed.
+                if let Err(e) = shortcut::apply(app.handle(), &keys) {
+                    eprintln!("Global shortcut unavailable: {e}");
+                }
+            }
             app.manage(db);
             Ok(())
         })
@@ -101,6 +116,8 @@ pub fn run() {
             commands::organize_apply,
             commands::organize_batches,
             commands::organize_undo,
+            commands::settings_get,
+            commands::settings_set,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Qorvii")

@@ -10,6 +10,7 @@ import { useThemePref, type ThemePref } from "../app/theme";
 import { isMac, openSearch } from "../lib/search";
 import {
   CodeIcon,
+  GearIcon,
   MonitorIcon,
   MoonIcon,
   PinIcon,
@@ -59,6 +60,10 @@ export function Sidebar() {
           <CodeIcon />
           Script library
           {!!scripts.data?.length && <span className="count">{scripts.data.length}</span>}
+        </NavLink>
+        <NavLink to="/settings" className={navClass}>
+          <GearIcon />
+          Settings
         </NavLink>
       </section>
 

@@ -17,6 +17,7 @@ use crate::organizer::{self, ApplyReport, Batch, Plan, PlanItem, Rule, RuleInput
 use crate::scripts::runner::{self, ActiveRun, RunEvent, Runner};
 use crate::scripts::{self, CommandInput, RunSummary, Script, ScriptFolder, SyncStats, secrets};
 use crate::search::{self, Results};
+use crate::settings::{self, Settings, SettingsPatch};
 use crate::tasks::{self, NewTask, Task, TaskPatch};
 use crate::workspaces::{self, NewWorkspace, Workspace, WorkspacePatch};
 
@@ -582,4 +583,35 @@ pub async fn organize_batches(db: State<'_, Db>, root_id: Option<i64>) -> AppRes
 #[tauri::command]
 pub async fn organize_undo(db: State<'_, Db>, batch_id: i64) -> AppResult<UndoReport> {
     db.call(move |c| organizer::undo(c, batch_id)).await
+}
+
+// Settings
+
+#[tauri::command]
+pub async fn settings_get(db: State<'_, Db>) -> AppResult<Settings> {
+    db.call(|c| settings::get(c)).await
+}
+
+/// Saves settings. A new global shortcut is registered first, so one that
+/// another app holds is refused and the old one stays.
+#[tauri::command]
+pub async fn settings_set(
+    app: tauri::AppHandle,
+    db: State<'_, Db>,
+    patch: SettingsPatch,
+) -> AppResult<Settings> {
+    #[cfg(desktop)]
+    if let Some(s) = &patch.global_shortcut {
+        let wanted = settings::clean_shortcut(s)?;
+        let current = db.call(|c| settings::shortcut(c)).await?;
+        if wanted != current
+            && let Err(e) = crate::shortcut::apply(&app, &wanted)
+        {
+            let _ = crate::shortcut::apply(&app, &current);
+            return Err(e);
+        }
+    }
+    #[cfg(not(desktop))]
+    let _ = &app;
+    db.call(move |c| settings::set(c, &patch)).await
 }
