@@ -140,12 +140,23 @@ function saveTimed(keys: Set<string>) {
   localStorage.setItem(TIMED_KEY, JSON.stringify([...keys].slice(-300)));
 }
 
+/**
+ * The system's own notification sound. macOS treats any name as a sound file,
+ * so "default" would be silent there: it needs Apple's default-sound constant.
+ */
+function osSound() {
+  const ua = navigator.userAgent;
+  if (/mac/i.test(ua)) return "NSUserNotificationDefaultSoundName";
+  if (/linux/i.test(ua) && !/android/i.test(ua)) return "message-new-instant";
+  return "default";
+}
+
 async function osNotify(title: string, body: string) {
   try {
     let ok = await isPermissionGranted();
     if (!ok) ok = (await requestPermission()) === "granted";
     if (ok) {
-      sendNotification({ title, body });
+      sendNotification({ title, body, sound: osSound() });
       return true;
     }
   } catch {
@@ -181,11 +192,14 @@ export function useDeadlineAlerts() {
       for (const t of dueSoon(tasks, { leadDays, leadMinutes })) {
         if (t.due_time) {
           const stage = isLate(t) ? "due" : "lead";
-          const key = `${t.id}:${t.due}T${t.due_time}:${stage}`;
+          // The lead stage is per lead time, so a task first announced inside a
+          // 60-minute window still alerts again when the setting is 5 minutes.
+          const at = `${t.id}:${t.due}T${t.due_time}`;
+          const key = stage === "due" ? `${at}:due` : `${at}:lead${leadMinutes}`;
           // A task that is already late is announced once, not twice.
           if (timed.has(key)) continue;
           timed.add(key);
-          if (stage === "due") timed.add(`${t.id}:${t.due}T${t.due_time}:lead`);
+          if (stage === "due") timed.add(`${at}:lead${leadMinutes}`);
           fresh.push(t);
         } else {
           const key = `${t.id}:${t.due}`;

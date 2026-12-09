@@ -1,23 +1,14 @@
-import { useState } from "react";
-import { CalendarIcon, XIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CalendarIcon, ClockIcon } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { formatDue, formatDueAt, fromIso, toIsoDate } from "@/lib/dates";
-
-const QUICK = [
-  { label: "Today", days: 0 },
-  { label: "Tomorrow", days: 1 },
-  { label: "Next week", days: 7 },
-];
-
-function addDays(d: Date, n: number) {
-  const r = new Date(d);
-  r.setDate(r.getDate() + n);
-  return r;
-}
 
 /** A due date as `YYYY-MM-DD` (or ""), picked from a calendar popover. */
 export function DatePicker({
@@ -62,8 +53,16 @@ export function DatePicker({
             className,
           )}
         >
-          {variant === "field" && <CalendarIcon className="size-4 shrink-0 text-muted-foreground" />}
-          <span className="whitespace-nowrap">{value ? (time ? formatDueAt(value, time) : formatDue(value)) : placeholder}</span>
+          {variant === "field" && (
+            <CalendarIcon className="size-4 shrink-0 text-muted-foreground" />
+          )}
+          <span className="whitespace-nowrap">
+            {value
+              ? time
+                ? formatDueAt(value, time)
+                : formatDue(value)
+              : placeholder}
+          </span>
         </button>
       </PopoverTrigger>
       <PopoverContent>
@@ -74,83 +73,222 @@ export function DatePicker({
           onSelect={(d) => pick(d ? toIsoDate(d) : "")}
         />
         {onTimeChange && <TimeRow time={time ?? ""} onChange={onTimeChange} />}
-        <div className="flex items-center gap-1.5 border-t border-border p-2.5">
-          {QUICK.map((q) => (
-            <Button
-              key={q.label}
-              variant="secondary"
-              size="sm"
-              className="flex-1"
-              onClick={() => pick(toIsoDate(addDays(new Date(), q.days)))}
-            >
-              {q.label}
-            </Button>
-          ))}
-          {value && (
-            <Button variant="ghost" size="icon" className="size-8 shrink-0" aria-label="Clear date" title="Clear date" onClick={() => pick("")}>
-              <XIcon />
-            </Button>
-          )}
-        </div>
       </PopoverContent>
     </Popover>
   );
 }
 
-const HOURS = Array.from({ length: 12 }, (_, i) => String(i + 1));
-const MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, "0"));
-
 /** `HH:MM` from a 12-hour clock. */
-function to24(hour: string, minute: string, pm: boolean) {
-  const h = (Number(hour) % 12) + (pm ? 12 : 0);
-  return `${String(h).padStart(2, "0")}:${minute}`;
+function to24(hour: number, minute: number, pm: boolean) {
+  const h = (hour % 12) + (pm ? 12 : 0);
+  return `${String(h).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }
 
-function TimeRow({ time, onChange }: { time: string; onChange: (t: string) => void }) {
-  const [h24, m] = time ? time.split(":") : ["", ""];
-  const pm = time ? Number(h24) >= 12 : false;
-  const h12 = time ? String(Number(h24) % 12 || 12) : "";
-  // A minute that isn't a multiple of 5 (set elsewhere) stays pickable.
-  const minutes = m && !MINUTES.includes(m) ? [...MINUTES, m].sort() : MINUTES;
+type Period = "AM" | "PM";
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+function parseTime(time: string): { h: string; m: string; p: Period } {
+  if (!time) return { h: "", m: "", p: "AM" };
+  const [h24, m] = time.split(":").map(Number);
+  return { h: pad2(h24 % 12 || 12), m: pad2(m), p: h24 >= 12 ? "PM" : "AM" };
+}
+
+type SegmentProps = {
+  value: string;
+  placeholder: string;
+  label: string;
+  inputRef: (el: HTMLInputElement | null) => void;
+  onKey: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+  onType: (v: string) => void;
+  onFocusSeg: () => void;
+  className?: string;
+};
+
+/** One text input of the time field. All editing goes through `onKey`. */
+function Segment({
+  value,
+  placeholder,
+  label,
+  inputRef,
+  onKey,
+  onType,
+  onFocusSeg,
+  className,
+}: SegmentProps) {
   return (
-    <div className="flex items-center gap-2 border-t border-border px-2.5 py-2.5">
-      <span className="text-[13px] font-medium text-muted-foreground">Time</span>
-      <Select value={h12} onValueChange={(v) => onChange(to24(v, m || "00", pm))}>
-        <SelectTrigger className="h-8 w-[64px]" aria-label="Hour">
-          <SelectValue placeholder="--" />
-        </SelectTrigger>
-        <SelectContent className="max-h-56">
-          {HOURS.map((x) => (
-            <SelectItem key={x} value={x}>
-              {x}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <span className="text-muted-foreground">:</span>
-      <Select value={m} onValueChange={(v) => onChange(to24(h12 || "9", v, pm))}>
-        <SelectTrigger className="h-8 w-[64px]" aria-label="Minute">
-          <SelectValue placeholder="--" />
-        </SelectTrigger>
-        <SelectContent className="max-h-56">
-          {minutes.map((x) => (
-            <SelectItem key={x} value={x}>
-              {x}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Select value={time ? (pm ? "pm" : "am") : ""} onValueChange={(v) => onChange(to24(h12 || "9", m || "00", v === "pm"))}>
-        <SelectTrigger className="h-8 w-[64px]" aria-label="AM or PM">
-          <SelectValue placeholder="--" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="am">AM</SelectItem>
-          <SelectItem value="pm">PM</SelectItem>
-        </SelectContent>
-      </Select>
+    <input
+      ref={inputRef}
+      type="text"
+      inputMode={placeholder === "AM" ? "text" : "numeric"}
+      autoComplete="off"
+      aria-label={label}
+      placeholder={placeholder}
+      value={value}
+      onChange={(e) => onType(e.target.value)}
+      onFocus={(e) => {
+        onFocusSeg();
+        e.currentTarget.select();
+      }}
+      onMouseUp={(e) => e.preventDefault()}
+      onPaste={(e) => e.preventDefault()}
+      onKeyDown={onKey}
+      className={cn(
+        "h-8 w-9 rounded-md border border-border bg-background text-center text-[13.5px] tabular-nums outline-none",
+        "placeholder:text-muted-foreground/70 hover:border-foreground/25 focus:border-ring focus:ring-2 focus:ring-ring/40",
+        className,
+      )}
+    />
+  );
+}
+
+/** shadcn's date-and-time picker: hour, minute and AM/PM as three text inputs. */
+function TimeRow({
+  time,
+  onChange,
+}: {
+  time: string;
+  onChange: (t: string) => void;
+}) {
+  const [draft, setDraft] = useState(() => parseTime(time));
+  const refs = useRef<(HTMLInputElement | null)[]>([null, null, null]);
+  // True while the segment holds one typed digit that a second may follow.
+  const pending = useRef([false, false]);
+
+  // Follow the committed time when it changes from outside (e.g. "No time").
+  useEffect(() => {
+    setDraft((d) => {
+      const complete = d.h.length === 2 && d.m.length === 2;
+      const cur = complete ? to24(Number(d.h), Number(d.m), d.p === "PM") : "";
+      if (time === cur) return d;
+      if (!time && !complete) return d;
+      return parseTime(time);
+    });
+  }, [time]);
+
+  const focus = (i: number) => {
+    const el = refs.current[Math.max(0, Math.min(2, i))];
+    el?.focus();
+    el?.select();
+  };
+
+  function apply(next: { h: string; m: string; p: Period }) {
+    setDraft(next);
+    // Only a complete, valid time is committed.
+    if (next.h.length === 2 && next.m.length === 2) {
+      onChange(to24(Number(next.h), Number(next.m), next.p === "PM"));
+    }
+  }
+
+  const max = [12, 59];
+  const min = [1, 0];
+
+  function numKey(i: 0 | 1, k: string) {
+    const key = i === 0 ? "h" : "m";
+    const cur = draft[key];
+    const set = (v: string) => apply({ ...draft, [key]: v });
+    if (/^\d$/.test(k)) {
+      const d = Number(k);
+      if (pending.current[i] && cur.length === 1) {
+        const n = Number(cur + k);
+        if (n < min[i] || n > max[i]) return;
+        pending.current[i] = false;
+        set(pad2(n));
+        focus(i + 1);
+      } else if (d * 10 > max[i]) {
+        // Can't grow into a valid two-digit value: complete it now.
+        if (i === 0 && d === 0) return;
+        pending.current[i] = false;
+        set(pad2(d));
+        focus(i + 1);
+      } else if (i === 0 && d === 0) {
+        pending.current[i] = true;
+        setDraft({ ...draft, h: "0" });
+      } else {
+        pending.current[i] = true;
+        setDraft({ ...draft, [key]: String(d) });
+      }
+    } else if (k === "ArrowUp" || k === "ArrowDown") {
+      const by = k === "ArrowUp" ? 1 : -1;
+      const range = max[i] - min[i] + 1;
+      const base =
+        cur.length === 2 ? Number(cur) : by > 0 ? min[i] - 1 : max[i] + 1;
+      pending.current[i] = false;
+      set(pad2(((((base - min[i] + by) % range) + range) % range) + min[i]));
+    } else if (k === "Backspace" || k === "Delete") {
+      if (cur) {
+        pending.current[i] = false;
+        // A committed time stays until a full valid time replaces it.
+        setDraft({ ...draft, [key]: "" });
+      } else if (k === "Backspace" && i > 0) focus(i - 1);
+    }
+  }
+
+  function periodKey(key: string) {
+    const k = key.toLowerCase();
+    if (k === "a" || k === "p") apply({ ...draft, p: k === "a" ? "AM" : "PM" });
+    else if (k === "arrowup" || k === "arrowdown")
+      apply({ ...draft, p: draft.p === "AM" ? "PM" : "AM" });
+    else if (k === "backspace") focus(1);
+  }
+
+  function press(i: number, key: string) {
+    if (key === "ArrowLeft") return focus(i - 1);
+    if (key === "ArrowRight") return focus(i + 1);
+    if (i === 2) periodKey(key);
+    else numKey(i as 0 | 1, key);
+  }
+
+  // Named keys (arrows, backspace) arrive here; typed characters are left to
+  // the browser and read in `onType`, so IMEs and on-screen keyboards work too.
+  function onKey(i: number) {
+    return (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Tab" || e.key === "Enter" || e.key === "Escape") return;
+      if (e.key.length === 1) return;
+      e.preventDefault();
+      press(i, e.key);
+    };
+  }
+
+  function onType(i: number) {
+    return (v: string) => {
+      const ch = v.slice(-1);
+      if (ch) press(i, ch);
+    };
+  }
+
+  const seg = (i: number) => ({
+    inputRef: (el: HTMLInputElement | null) => {
+      refs.current[i] = el;
+    },
+    onKey: onKey(i),
+    onType: onType(i),
+    onFocusSeg: () => {
+      if (i < 2) pending.current[i] = false;
+    },
+  });
+
+  return (
+    <div className="flex items-center gap-2 border-t border-border p-2.5">
+      <div
+        role="group"
+        aria-label="Time"
+        className="flex flex-1 items-center gap-1.5"
+      >
+        <ClockIcon className="size-4 shrink-0 text-muted-foreground" />
+        <Segment {...seg(0)} value={draft.h} placeholder="--" label="Hour" />
+        <span className="text-muted-foreground">:</span>
+        <Segment {...seg(1)} value={draft.m} placeholder="--" label="Minute" />
+        <Segment
+          {...seg(2)}
+          value={draft.p}
+          placeholder="AM"
+          label="AM or PM"
+          className="uppercase"
+        />
+      </div>
       {time && (
-        <Button variant="ghost" size="sm" className="ml-auto" onClick={() => onChange("")}>
+        <Button variant="ghost" size="sm" onClick={() => onChange("")}>
           No time
         </Button>
       )}
