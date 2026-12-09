@@ -4,6 +4,75 @@ Offline desktop app (macOS + Windows) that organizes files, scripts and tasks pe
 
 Stack: Tauri 2 · Rust · React + Vite + TypeScript · SQLite + FTS5.
 
+## The idea
+
+If you work with several companies or clients, your files end up scattered across folders, disks and sync services, mixed with personal files, and your deploy scripts and to-dos live somewhere else again. Qorvii gives each company its own **workspace** and ties everything for that company together, **without copying or moving a single file** unless you ask it to.
+
+You give the app access to folders. It indexes them (names, paths, sizes, dates, never contents) and lets you link files to workspaces. All the extra information (workspaces, tags, pins, notes) lives in a local SQLite database. Everything works offline.
+
+### Workspaces
+
+A workspace is one company or client. It holds:
+
+- **Files and folders**, linked by path. Linking a whole folder also covers files that appear in it later; a deeper link wins over a shallower one.
+- **Scripts** for that company (deploy, DB backup, ...).
+- **Tasks**, as an optional label (tasks also have their own page, and survive deleting a workspace).
+- **Notes** and **Env** values (`HOST`, `VPN_NAME`, ...) that scripts can use.
+
+When you stop working with a company, you **archive** the workspace instead of deleting it. Anything that doesn't belong to a company stays in **Global** (pinned files, a general script library).
+
+### Two modes per folder
+
+| Mode | What Qorvii does |
+| --- | --- |
+| **Index only** (default) | Scans and watches the folder. Never writes to the disk. Good for synced company folders or anything nobody should touch. |
+| **Managed** | Same as above, plus the **Organize** button, which can move and rename files *inside the same folder*. You can switch back at any time. |
+
+### Organize: plan, preview, apply, undo
+
+Organize first builds the whole plan in memory; nothing moves until you approve.
+
+1. **Plan**: computes a new location for every file from a template, for example `{workspace}/{category}/{year}/{name}`, so `Work/Invoice-March.pdf` becomes `Work/CompanyX/Finance/2026/Invoice-March.pdf`. The category (Documents, Images, Code, Archives, Finance, Contracts, ...) comes from the extension and name, and per-workspace rules can override it.
+2. **Preview**: shows before → after; untick any file you don't want moved.
+3. **Apply**: runs the plan and records every operation in a batch.
+4. **Undo**: reverses the whole batch in one click.
+
+Fixed guarantees: **no delete** (at most the Trash / Recycle Bin), **no overwrite** (a taken name becomes `report (2).pdf`), **no move to another disk**, and a file that changed after the plan is **skipped**.
+
+### Files are tracked, not just their paths
+
+Every file gets a `file_key` (inode on macOS, File ID on Windows) that survives renames and moves on the same disk, plus a `quick_hash` (first and last 64KB plus size) as a fallback. So moving a file in Finder doesn't lose its workspace or tags.
+
+| Event | What Qorvii does |
+| --- | --- |
+| Rename or move inside the root | Same `file_key`, only the path is updated |
+| File deleted and recreated | Looks it up by `quick_hash` and size, and suggests relinking |
+| File can't be found | Marked `missing`, kept in the index for 30 days |
+| External disk not connected | The root goes offline and its metadata is kept as is |
+
+### Scripts
+
+Scripts (`.py`, `.js`, `.sh`, `.ps1`, or one-line commands) are discovered in folders you choose and can be run from the app on both systems. A script describes itself in a comment header at the top of the file:
+
+```
+# @name: Deploy staging
+# @workspace: company-x
+# @param: host = staging.company-x.com
+# @secret: DEPLOY_TOKEN
+# @confirm: true
+# @platforms: mac, windows
+```
+
+Parameters are passed as environment variables, secret values are kept in the OS keychain (never in the database), and every run is logged with its status, exit code and duration.
+
+### Tasks, search and pins
+
+- **Tasks**: a list with Todo / In Progress / Done, priority and due date.
+- **Search** (`Cmd+K` on macOS, `Ctrl+K` on Windows): one palette for file names, tags, scripts and tasks. Archived workspaces appear only if you enable that filter.
+- **Pins**: keep important files and scripts one click away.
+
+More detail: [docs/Qorvii-Plan.md](docs/Qorvii-Plan.md) (design) and [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) (milestones).
+
 ## Install
 
 See [docs/INSTALL.md](docs/INSTALL.md) for installing a release, including the macOS first-launch warning.
