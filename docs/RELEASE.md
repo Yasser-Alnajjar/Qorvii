@@ -27,7 +27,7 @@ Tags must look like `v1.2.3` (Windows installers accept only numbers). Each rele
 `.github/workflows/release.yml` then:
 
 1. Creates a draft release named `Qorvii v0.2.0`, with notes listing the commits since the last release.
-2. Writes the version from the tag into `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` (with `scripts/set-version.mjs`), and builds:
+2. Writes the version from the tag into `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` (with `scripts/set-version.mjs`, which updates `app.config.json` and syncs the rest), and builds:
    - a `.dmg` and an `.app` for Apple silicon and for Intel Macs
    - an NSIS `.exe` (per-user install) and an `.msi` for Windows
 3. Publishes the release as the latest, once every platform built. If any build fails, the release stays a draft and nobody sees it; fix the problem, delete the draft and the tag, then tag again.
@@ -35,6 +35,10 @@ Tags must look like `v1.2.3` (Windows installers accept only numbers). Each rele
 People download the app from the repository's **Releases** page: `https://github.com/Yasser-Alnajjar/Qorvii/releases/latest`.
 
 The version in the repository's files stays as it is; only the released app carries the tag's version.
+
+## Common config
+
+`app.config.json` is the one place for the app's name, version, identifier, description and author. `npm run sync-config` copies them into `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`; it also runs automatically before `dev`, `build` and `tauri`, and `npm run check` fails if the files are out of date. To bump the version by hand, edit `app.config.json` (or run `node scripts/set-version.mjs 0.2.0`). Don't edit those fields in the other three files.
 
 You can also build installers locally:
 

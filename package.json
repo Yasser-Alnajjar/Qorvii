@@ -1,20 +1,24 @@
 {
   "name": "qorvii",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "scripts": {
+    "sync-config": "node scripts/sync-config.mjs",
+    "predev": "npm run sync-config",
     "dev": "vite",
+    "prebuild": "npm run sync-config",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
+    "pretauri": "npm run sync-config",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "rust:fmt": "cargo fmt --manifest-path src-tauri/Cargo.toml",
     "rust:fmt:check": "cargo fmt --manifest-path src-tauri/Cargo.toml -- --check",
     "rust:clippy": "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
     "rust:test": "cargo test --manifest-path src-tauri/Cargo.toml",
-    "check": "npm run typecheck && npm run lint && npm run rust:fmt:check && npm run rust:clippy && npm run rust:test"
+    "check": "node scripts/sync-config.mjs --check && npm run typecheck && npm run lint && npm run rust:fmt:check && npm run rust:clippy && npm run rust:test"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.1",
