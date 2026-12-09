@@ -69,45 +69,10 @@ export function FileTable(props: Props) {
   const cls = showWorkspace ? "ftable with-ws" : "ftable";
   const nothing = total === 0 && !loading;
 
-  function header(key: SortKey | null, label: string, className?: string) {
-    if (!key) {
-      return (
-        <span key={label} className={className} role="columnheader">
-          {label}
-        </span>
-      );
-    }
-    const active = sort.key === key;
-    return (
-      <span
-        key={label}
-        className={className}
-        role="columnheader"
-        aria-sort={active ? (sort.desc ? "descending" : "ascending") : "none"}
-      >
-        <button
-          className={active ? "th-sort active" : "th-sort"}
-          onClick={() =>
-            onSort(active ? { key, desc: !sort.desc } : { key, desc: key === "modified" || key === "size" })
-          }
-        >
-          {label}
-          {active && <ArrowIcon size={12} className={sort.desc ? "" : "flip"} />}
-        </button>
-      </span>
-    );
-  }
-
   return (
     <div className={cls} role="table" aria-rowcount={total} aria-busy={loading}>
       <div ref={scrollRef} className="ftable-scroll">
-        <div className="ftable-head" role="row">
-          {COLUMNS.map((c) => header(c.key, c.label, c.className))}
-          {showWorkspace && header(null, "Workspace")}
-          {header("modified", "Modified")}
-          {header("size", "Size", "num")}
-          <span aria-hidden="true" />
-        </div>
+        <TableHead sort={sort} onSort={onSort} showWorkspace={showWorkspace} />
 
         {(error ?? rows.error) && (
           <p className="form-error ftable-msg" role="alert">
@@ -148,7 +113,56 @@ export function FileTable(props: Props) {
   );
 }
 
-const Row = memo(function Row({
+/** The sortable column headers. */
+export function TableHead({
+  sort,
+  onSort,
+  showWorkspace,
+}: {
+  sort: FileSort;
+  onSort: (s: FileSort) => void;
+  showWorkspace: boolean;
+}) {
+  function header(key: SortKey | null, label: string, className?: string) {
+    if (!key) {
+      return (
+        <span key={label} className={className} role="columnheader">
+          {label}
+        </span>
+      );
+    }
+    const active = sort.key === key;
+    return (
+      <span
+        key={label}
+        className={className}
+        role="columnheader"
+        aria-sort={active ? (sort.desc ? "descending" : "ascending") : "none"}
+      >
+        <button
+          className={active ? "th-sort active" : "th-sort"}
+          onClick={() =>
+            onSort(active ? { key, desc: !sort.desc } : { key, desc: key === "modified" || key === "size" })
+          }
+        >
+          {label}
+          {active && <ArrowIcon size={12} className={sort.desc ? "" : "flip"} />}
+        </button>
+      </span>
+    );
+  }
+  return (
+    <div className="ftable-head" role="row">
+      {COLUMNS.map((c) => header(c.key, c.label, c.className))}
+      {showWorkspace && header(null, "Workspace")}
+      {header("modified", "Modified")}
+      {header("size", "Size", "num")}
+      <span aria-hidden="true" />
+    </div>
+  );
+}
+
+export const Row = memo(function Row({
   file: f,
   y,
   ws,
@@ -156,7 +170,9 @@ const Row = memo(function Row({
   onTag,
   openMenu,
   index,
+  indent = 0,
 }: {
+  indent?: number;
   file: FileRow;
   y: number;
   ws: Workspace | undefined;
@@ -178,7 +194,7 @@ const Row = memo(function Row({
         openMenu(f, e.clientX, e.clientY);
       }}
     >
-      <NameCell file={f} />
+      <NameCell file={f} indent={indent} />
       <span className="fcell-loc mono" role="cell" title={f.path}>
         {missing ? missingFor(f.missing_since!) : f.location}
       </span>
@@ -212,9 +228,9 @@ const Row = memo(function Row({
   );
 });
 
-function NameCell({ file: f }: { file: FileRow }) {
+function NameCell({ file: f, indent }: { file: FileRow; indent: number }) {
   return (
-    <span className="fcell-name" role="cell">
+    <span className="fcell-name" role="cell" style={indent ? { paddingLeft: indent * 20 } : undefined}>
       <span className="ext-badge mono">{extBadge(f)}</span>
       <button
         className="fname ellipsis"

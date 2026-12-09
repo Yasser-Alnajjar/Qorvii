@@ -29,6 +29,7 @@ export const PAGE_SIZE = 200;
 const k = {
   page: (f: FileFilter, s: FileSort, p: number) => [...queryKeys.files, "page", f, s, p] as const,
   facets: (f: FileFilter) => [...queryKeys.files, "facets", f] as const,
+  dirs: (f: FileFilter) => [...queryKeys.files, "dirs", f] as const,
   pins: [...queryKeys.files, "pins"] as const,
   tags: [...queryKeys.files, "tags"] as const,
   linked: (ws: number) => [...queryKeys.files, "linked", ws] as const,
@@ -84,6 +85,14 @@ export function useFacets(filter: FileFilter) {
   return useQuery({
     queryKey: k.facets(filter),
     queryFn: () => api.filesFacets(filter),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useDirs(filter: FileFilter) {
+  return useQuery({
+    queryKey: k.dirs(filter),
+    queryFn: () => api.filesDirs(filter),
     placeholderData: keepPreviousData,
   });
 }

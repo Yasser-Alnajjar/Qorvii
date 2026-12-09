@@ -128,6 +128,8 @@ export type FileRow = {
 export type FileFilter = {
   workspace_id?: number;
   root_id?: number;
+  /** With root_id: only files directly in this folder ("" = the root). */
+  rel_dir?: string;
   category?: Category;
   tag?: string;
   pinned?: boolean;
@@ -136,6 +138,9 @@ export type FileFilter = {
 
 export type SortKey = "name" | "modified" | "size" | "location";
 export type FileSort = { key: SortKey; desc: boolean };
+
+/** A folder and how many files sit directly in it. */
+export type DirCount = { root_id: number; rel_dir: string; count: number };
 
 export type FilePage = { total: number; rows: FileRow[] };
 
@@ -400,6 +405,8 @@ export const api = {
     call<Workspace>("workspace_update", { id, patch }),
   workspaceArchive: (id: number) => call<Workspace>("workspace_archive", { id }),
   workspaceUnarchive: (id: number) => call<Workspace>("workspace_unarchive", { id }),
+  /** Removes the workspace; its files, scripts and tasks stay without one. */
+  workspaceDelete: (id: number) => call<void>("workspace_delete", { id }),
 
   rootList: () => call<Root[]>("root_list"),
   rootAdd: (path: string) => call<Root>("root_add", { path }),
@@ -417,6 +424,7 @@ export const api = {
 
   filesQuery: (filter: FileFilter, sort: FileSort, offset: number, limit: number) =>
     call<FilePage>("files_query", { filter, sort, offset, limit }),
+  filesDirs: (filter: FileFilter) => call<DirCount[]>("files_dirs", { filter }),
   filesFacets: (filter: FileFilter) => call<Facets>("files_facets", { filter }),
   /** Opens with the default app. Fails for missing files and offline folders. */
   fileOpen: (id: number) => call<void>("file_open", { id }),

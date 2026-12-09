@@ -1,8 +1,9 @@
 //! Workspaces: a name, a colour and an Env (key/value pairs scripts read).
 //!
-//! There is no delete in the first release: archiving is the only way to put
-//! a workspace away, and it can always be brought back. Names are unique
-//! without regard to case, archived workspaces included.
+//! Archiving puts a workspace away and can always be undone; deleting removes
+//! it for good. Its files, scripts and tasks are kept, just without a
+//! workspace. Names are unique without regard to case, archived workspaces
+//! included.
 //!
 //! Every function takes a plain `Connection` so tests can run them directly;
 //! the Tauri commands wrap them in `Db::call`.
@@ -161,6 +162,16 @@ pub fn set_archived(conn: &Connection, id: i64, archived: bool) -> AppResult<Wor
         return Err(AppError::NotFound(format!("Workspace {id} not found")));
     }
     get(conn, id)
+}
+
+/// Deletes a workspace. Its files, scripts and tasks stay, with no workspace;
+/// its linked folders and organizer rules go with it. Nothing on disk changes.
+pub fn delete(conn: &Connection, id: i64) -> AppResult<()> {
+    let n = conn.execute("DELETE FROM workspaces WHERE id = ?1", [id])?;
+    if n == 0 {
+        return Err(AppError::NotFound(format!("Workspace {id} not found")));
+    }
+    Ok(())
 }
 
 fn ensure_exists(conn: &Connection, id: i64) -> AppResult<()> {
@@ -456,6 +467,28 @@ mod tests {
             assert_eq!(create(&mut c, input).unwrap_err().kind(), "invalid");
         }
         assert!(list(&c).unwrap().is_empty());
+    }
+
+    #[test]
+    fn delete_keeps_files_and_scripts_unassigned() {
+        let mut c = conn();
+        let ws = create(&mut c, new("Falcon")).unwrap();
+        c.execute_batch(&format!(
+            "INSERT INTO roots (id, path) VALUES (1, '/w');
+             INSERT INTO files (root_id, rel_path, name, workspace_id) VALUES (1, 'a.txt', 'a.txt', {id});
+             INSERT INTO workspace_folders (workspace_id, root_id, rel_dir) VALUES ({id}, 1, '');",
+            id = ws.id
+        ))
+        .unwrap();
+        delete(&c, ws.id).unwrap();
+        assert!(list(&c).unwrap().is_empty());
+        let (n, wsid): (i64, Option<i64>) = c
+            .query_row("SELECT count(*), max(workspace_id) FROM files", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        assert_eq!((n, wsid), (1, None));
+        assert_eq!(delete(&c, ws.id).unwrap_err().kind(), "not_found");
     }
 
     #[test]

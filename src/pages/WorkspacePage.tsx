@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Link, NavLink, Navigate, useParams } from "react-router";
+import { Link, NavLink, Navigate, useNavigate, useParams } from "react-router";
 import type { Workspace } from "../lib/api";
-import { useRoots, useSetArchived, useWorkspace } from "../lib/queries";
+import { useDeleteWorkspace, useRoots, useSetArchived, useWorkspace } from "../lib/queries";
 import { useLinkFolder } from "../lib/files";
 import { markQueued } from "../lib/indexer";
 import { pickFolder } from "../lib/pickFolder";
@@ -9,7 +9,8 @@ import { plural } from "../lib/format";
 import { toast } from "../lib/toast";
 import { WorkspaceFiles } from "./workspace/WorkspaceFiles";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
-import { ArchiveIcon, FolderPlusIcon, PencilIcon, SparkleIcon } from "../components/icons";
+import { ArchiveIcon, FolderPlusIcon, PencilIcon, SparkleIcon, TrashIcon } from "../components/icons";
+import { Modal } from "../components/Modal";
 import { EnvEditor } from "./workspace/EnvEditor";
 import { WorkspaceScripts } from "./workspace/WorkspaceScripts";
 import { OrganizeDialog } from "../components/organize/OrganizeDialog";
@@ -46,6 +47,7 @@ export function WorkspacePage() {
 
 function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const setArchived = useSetArchived();
   const link = useLinkFolder();
   const roots = useRoots();
@@ -99,6 +101,14 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
               Archive
             </button>
           )}
+          <button
+            className="btn danger"
+            onClick={() => setDeleting(true)}
+            title="Delete this workspace. Its files, scripts and tasks stay, without a workspace."
+          >
+            <TrashIcon size={14} />
+            Delete
+          </button>
           <button
             className="btn"
             onClick={addFolder}
@@ -165,6 +175,7 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
         {tab === "env" && <EnvEditor ws={ws} />}
       </div>
 
+      {deleting && <DeleteDialog ws={ws} onClose={() => setDeleting(false)} />}
       {editing && <WorkspaceDialog workspace={ws} onClose={() => setEditing(false)} />}
       {organizing && (
         <OrganizeDialog
@@ -174,6 +185,45 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
         />
       )}
     </>
+  );
+}
+
+function DeleteDialog({ ws, onClose }: { ws: Workspace; onClose: () => void }) {
+  const del = useDeleteWorkspace();
+  const navigate = useNavigate();
+  return (
+    <Modal title={`Delete ${ws.name}?`} onClose={onClose}>
+      <p className="dialog-text">
+        This can't be undone. Its {plural(ws.file_count, "file")}, {plural(ws.script_count, "script")} and
+        tasks stay, but they won't belong to a workspace any more, and its linked folders and rules are
+        removed. Nothing on disk changes. To just hide it, archive it instead.
+      </p>
+      {del.error && (
+        <p className="form-error" role="alert">
+          {del.error.message}
+        </p>
+      )}
+      <div className="dialog-actions">
+        <button type="button" className="btn" onClick={onClose} data-autofocus>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className="btn danger"
+          disabled={del.isPending}
+          onClick={() =>
+            del.mutate(ws.id, {
+              onSuccess: () => {
+                toast(`${ws.name} deleted`);
+                navigate("/", { replace: true });
+              },
+            })
+          }
+        >
+          Delete
+        </button>
+      </div>
+    </Modal>
   );
 }
 

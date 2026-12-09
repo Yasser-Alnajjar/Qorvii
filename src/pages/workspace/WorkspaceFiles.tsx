@@ -42,6 +42,7 @@ export function WorkspaceFiles({ ws, onAddFolder }: { ws: Workspace; onAddFolder
       <FilesView
         scope={{ workspace_id: ws.id }}
         showWorkspace={false}
+        groupable
         openMenu={menu.open}
         empty={
           <>

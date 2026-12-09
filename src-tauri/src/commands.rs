@@ -71,6 +71,11 @@ pub async fn workspace_unarchive(db: State<'_, Db>, id: i64) -> AppResult<Worksp
         .await
 }
 
+#[tauri::command]
+pub async fn workspace_delete(db: State<'_, Db>, id: i64) -> AppResult<()> {
+    db.call(move |c| workspaces::delete(c, id)).await
+}
+
 // Folders and the indexer. Removing a folder forgets its metadata only.
 
 #[tauri::command]
@@ -178,6 +183,11 @@ pub async fn files_query(
 ) -> AppResult<Page> {
     db.call(move |c| files::query(c, &filter, sort, offset, limit))
         .await
+}
+
+#[tauri::command]
+pub async fn files_dirs(db: State<'_, Db>, filter: Filter) -> AppResult<Vec<files::DirCount>> {
+    db.call(move |c| files::dirs(c, &filter)).await
 }
 
 #[tauri::command]

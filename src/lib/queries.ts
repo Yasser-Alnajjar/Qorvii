@@ -66,6 +66,19 @@ export const useSetArchived = () =>
     archived ? api.workspaceArchive(id) : api.workspaceUnarchive(id),
   );
 
+export function useDeleteWorkspace() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.workspaceDelete,
+    onSettled: () =>
+      Promise.all(
+        [queryKeys.workspaces, queryKeys.files, queryKeys.roots, queryKeys.scripts, queryKeys.tasks].map(
+          (queryKey) => qc.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
+}
+
 // Folders
 
 export function useRoots() {

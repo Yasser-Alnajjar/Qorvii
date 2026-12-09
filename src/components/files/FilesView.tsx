@@ -1,8 +1,19 @@
 import { useCallback, useState, type ReactNode } from "react";
 import type { Category, FileFilter, FileRow, FileSort } from "../../lib/api";
 import { CATEGORY_LABELS, useFacets } from "../../lib/files";
-import { XIcon } from "../icons";
+import { FolderIcon, XIcon } from "../icons";
 import { FileTable } from "./FileTable";
+import { GroupedTable } from "./GroupedTable";
+
+const GROUP_KEY = "qorvii.files.groupByFolder";
+
+function loadGrouped() {
+  try {
+    return localStorage.getItem(GROUP_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function sortLabel({ key, desc }: FileSort) {
   switch (key) {
@@ -26,13 +37,17 @@ export function FilesView({
   showWorkspace,
   openMenu,
   empty,
+  groupable = false,
 }: {
   /** The base filter: workspace_id, root_id or pinned. */
   scope: FileFilter;
   showWorkspace: boolean;
   openMenu: (f: FileRow, x: number, y: number) => void;
   empty: ReactNode;
+  /** Offers the "Group by folder" switch. */
+  groupable?: boolean;
 }) {
+  const [grouped, setGrouped] = useState(loadGrouped);
   const [category, setCategory] = useState<Category | null>(null);
   const [tag, setTag] = useState<string | null>(null);
   const [sort, setSort] = useState<FileSort>({ key: "modified", desc: true });
@@ -49,6 +64,26 @@ export function FilesView({
   if (category && facets.data && !facets.isPlaceholderData && active === null) {
     setCategory(null);
   }
+
+  const byFolder = groupable && grouped;
+
+  function toggleGrouped() {
+    const next = !grouped;
+    setGrouped(next);
+    try {
+      localStorage.setItem(GROUP_KEY, next ? "1" : "0");
+    } catch {
+      /* the choice just won't be remembered */
+    }
+  }
+
+  const tableProps = {
+    sort,
+    onSort: setSort,
+    showWorkspace,
+    onTag,
+    openMenu,
+  };
 
   return (
     <div className="files-view">
@@ -79,17 +114,31 @@ export function FilesView({
           </span>
         )}
         <span className="chip-bar-note">{sortLabel(sort)}</span>
+        {groupable && (
+          <button
+            className={grouped ? "chip active" : "chip"}
+            aria-pressed={grouped}
+            onClick={toggleGrouped}
+            title="Show each folder's files in its own collapsible section"
+          >
+            <FolderIcon size={13} /> Group by folder
+          </button>
+        )}
       </div>
 
-      <FileTable
-        filter={filter}
-        sort={sort}
-        onSort={setSort}
-        showWorkspace={showWorkspace}
-        onTag={onTag}
-        openMenu={openMenu}
-        empty={tag || active ? "No files match these filters." : empty}
-      />
+      {byFolder ? (
+        <GroupedTable
+          {...tableProps}
+          filter={filter}
+          empty={tag || active ? "No files match these filters." : empty}
+        />
+      ) : (
+        <FileTable
+          {...tableProps}
+          filter={filter}
+          empty={tag || active ? "No files match these filters." : empty}
+        />
+      )}
     </div>
   );
 }

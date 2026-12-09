@@ -55,6 +55,9 @@ pub struct FileRow {
 pub struct Filter {
     pub workspace_id: Option<i64>,
     pub root_id: Option<i64>,
+    /// With `root_id`: only the files directly in this folder, not in its
+    /// subfolders. Empty for the root itself.
+    pub rel_dir: Option<String>,
     pub category: Option<Category>,
     /// A tag name, matched without regard to case.
     pub tag: Option<String>,
@@ -151,6 +154,18 @@ fn where_clause(filter: &Filter, with_category: bool) -> (String, Vec<Value>) {
         clauses.push("f.root_id = ?");
         params.push(root.into());
     }
+    if let Some(dir) = filter.rel_dir.as_deref() {
+        if dir.is_empty() {
+            clauses.push("instr(f.rel_path, '/') = 0");
+        } else {
+            let prefix = format!("{dir}/");
+            clauses.push("substr(f.rel_path, 1, ?) = ? AND instr(substr(f.rel_path, ?), '/') = 0");
+            let len = prefix.chars().count() as i64;
+            params.push(len.into());
+            params.push(prefix.into());
+            params.push((len + 1).into());
+        }
+    }
     if with_category && let Some(c) = filter.category {
         clauses.push("f.category = ?");
         params.push(c.as_str().to_string().into());
@@ -230,6 +245,41 @@ pub fn query(
         total,
         rows: get_many(conn, &ids)?,
     })
+}
+
+/// How many files sit directly in one folder.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DirCount {
+    pub root_id: i64,
+    /// `/`-separated, relative to the root. Empty for the root itself.
+    pub rel_dir: String,
+    pub count: i64,
+}
+
+/// Every folder that holds files matching `filter`, with its direct file
+/// count, for the folder tree. Sorted by root, then path.
+pub fn dirs(conn: &Connection, filter: &Filter) -> AppResult<Vec<DirCount>> {
+    let (where_sql, params) = where_clause(filter, true);
+    let mut stmt = conn.prepare(&format!(
+        "SELECT f.root_id, f.rel_path FROM files f{where_sql}"
+    ))?;
+    let mut counts: std::collections::BTreeMap<(i64, String), i64> = Default::default();
+    let rows = stmt.query_map(params_from_iter(params.iter()), |r| {
+        Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+    })?;
+    for row in rows {
+        let (root_id, rel) = row?;
+        let dir = rel.rsplit_once('/').map(|(d, _)| d).unwrap_or("");
+        *counts.entry((root_id, dir.to_string())).or_default() += 1;
+    }
+    Ok(counts
+        .into_iter()
+        .map(|((root_id, rel_dir), count)| DirCount {
+            root_id,
+            rel_dir,
+            count,
+        })
+        .collect())
 }
 
 /// Counts per category for the category chips. Ignores `filter.category`.

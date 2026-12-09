@@ -621,3 +621,33 @@ fn fifty_thousand_files_page_fast() {
         assert!(t.elapsed().as_millis() < 150);
     }
 }
+
+#[test]
+fn rel_dir_lists_direct_files_and_dirs_counts_folders() {
+    let (c, _, _, _) = fixture();
+    file(&c, 1, "Finance/2024/a.pdf", 1, 1);
+    file(&c, 1, "Finance/b.pdf", 1, 1);
+    file(&c, 1, "Finance2/c.pdf", 1, 1);
+
+    let in_dir = |dir: &str| {
+        all(
+            &c,
+            Filter {
+                root_id: Some(1),
+                rel_dir: Some(dir.into()),
+                ..Default::default()
+            },
+            SortKey::Name,
+            false,
+        )
+    };
+    assert_eq!(names(&in_dir("Finance")), ["b.pdf", "Invoice-Nov.pdf"]);
+    assert_eq!(names(&in_dir("Finance/2024")), ["a.pdf"]);
+    assert!(in_dir("").rows.iter().all(|r| !r.rel_path.contains('/')));
+
+    let d = dirs(&c, &Filter::default()).unwrap();
+    let count = |dir: &str| d.iter().find(|x| x.rel_dir == dir).map(|x| x.count);
+    assert_eq!(count("Finance"), Some(2));
+    assert_eq!(count("Finance/2024"), Some(1));
+    assert_eq!(count("Finance2"), Some(1));
+}
