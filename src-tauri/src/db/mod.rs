@@ -19,6 +19,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0004_files_ui.sql"),
     include_str!("migrations/0005_scripts.sql"),
     include_str!("migrations/0006_organizer.sql"),
+    include_str!("migrations/0007_task_due_time.sql"),
 ];
 
 pub const FILE_NAME: &str = "qorvii.db";
@@ -101,7 +102,21 @@ pub fn schema_version(conn: &Connection) -> rusqlite::Result<u32> {
 }
 
 fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
-    migrate_to(conn, MIGRATIONS.len())
+    migrate_to(conn, MIGRATIONS.len())?;
+    repair(conn)
+}
+
+/// A database can claim a version without having its change (for instance a
+/// development build that recorded 0007 before the file had its final
+/// content). Anything a migration adds is checked here and added if missing.
+fn repair(conn: &Connection) -> rusqlite::Result<()> {
+    let has_due_time = conn
+        .prepare("SELECT 1 FROM pragma_table_info('tasks') WHERE name = 'due_time'")?
+        .exists([])?;
+    if !has_due_time {
+        conn.execute_batch("ALTER TABLE tasks ADD COLUMN due_time TEXT")?;
+    }
+    Ok(())
 }
 
 fn migrate_to(conn: &mut Connection, target: usize) -> rusqlite::Result<()> {
@@ -131,6 +146,20 @@ mod tests {
         migrate(&mut conn).unwrap();
         migrate(&mut conn).unwrap();
         assert_eq!(schema_version(&conn).unwrap() as usize, MIGRATIONS.len());
+    }
+
+    #[test]
+    fn a_version_without_its_column_is_repaired() {
+        let mut conn = fresh();
+        migrate_to(&mut conn, 6).unwrap();
+        // Recorded as 7 without 0007 having run.
+        conn.pragma_update(None, "user_version", 7u32).unwrap();
+        migrate(&mut conn).unwrap();
+        conn.execute(
+            "INSERT INTO tasks (title, due_time) VALUES ('a', '09:30')",
+            [],
+        )
+        .unwrap();
     }
 
     #[test]

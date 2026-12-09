@@ -14,6 +14,9 @@
   --danger: #c0392b;
   --on-danger: #ffffff;
   --warn: #b4410c;
+  --pri-low: #2f855a;
+  --pri-med: #b7791f;
+  --pri-high: #c0392b;
   --logo-ring: var(--accent);
   --logo-square: #6d9ea1;
 
@@ -40,6 +43,9 @@
   --danger: #ef6f5e;
   --on-danger: #1a0d0b;
   --warn: #f29a6b;
+  --pri-low: #5fbf8a;
+  --pri-med: #e5b44c;
+  --pri-high: #ef6f5e;
   --logo-ring: var(--acc);
   --logo-square: #6d9ea1;
 

@@ -14,7 +14,7 @@ import { useWorkspaces } from "../../lib/queries";
 import { closeSearch, isMac, modKey, MOD, useSearch, useSearchOpen } from "../../lib/search";
 import { copyPath, fail, openFile, openFileFolder, revealFile } from "../../lib/fileActions";
 import { extBadge } from "../../lib/files";
-import { formatDue } from "../../lib/dates";
+import { formatDue, formatDueAt } from "../../lib/dates";
 import { plural } from "../../lib/format";
 import { toast } from "../../lib/toast";
 import { CodeIcon, FolderIcon, SearchIcon } from "../icons";
@@ -329,7 +329,7 @@ function Palette() {
                   </span>
                   <span className="search-meta">
                     {STATUS_LABELS[t.status]}
-                    {t.due && ` · ${formatDue(t.due)}`}
+                    {t.due && ` · ${t.due_time ? formatDueAt(t.due, t.due_time) : formatDue(t.due)}`}
                   </span>
                 </>,
               ),

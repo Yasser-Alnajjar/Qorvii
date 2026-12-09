@@ -1,7 +1,7 @@
 {
   "name": "qorvii",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "scripts": {
     "sync-config": "node scripts/sync-config.mjs",
@@ -23,18 +23,29 @@
   "dependencies": {
     "@fontsource/inter": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-virtual": "^3.14.32",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-notification": "^2.8.1",
     "@tauri-apps/plugin-opener": "^2",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "date-fns": "^4.4.0",
+    "lucide-react": "^1.89.0",
+    "radix-ui": "^1.8.4",
     "react": "^19.1.0",
+    "react-day-picker": "^10.0.2",
     "react-dom": "^19.1.0",
-    "react-router": "^8.5.3"
+    "react-router": "^8.5.3",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@tauri-apps/cli": "^2",
+    "@types/node": "^26.6.11",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^6.0.2",

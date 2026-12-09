@@ -1,6 +1,8 @@
 import { Link } from "react-router";
 import type { RunStatus, Script, Task } from "../lib/api";
 import { usePins } from "../lib/files";
+import { formatDueAt } from "../lib/dates";
+import { isLate } from "../lib/deadlines";
 import { formatBytes, parseSqlTime, plural, timeAgo } from "../lib/format";
 import { useRoots, useWorkspaces } from "../lib/queries";
 import { useScripts } from "../lib/scripts";
@@ -18,7 +20,8 @@ function todayKey(d = new Date()) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-function formatDue(due: string, today: string) {
+function formatDue(due: string, today: string, time: string | null) {
+  if (time) return formatDueAt(due, time);
   if (due === today) return "Today";
   const d = new Date(`${due}T00:00:00`);
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
@@ -45,7 +48,7 @@ export function HomePage() {
   const today = todayKey();
   const open = tasks.filter((t) => t.status !== "done");
   const inProgress = open.filter((t) => t.status === "in_progress").length;
-  const overdue = open.filter((t) => t.due && t.due < today).length;
+  const overdue = open.filter((t) => isLate(t)).length;
   const dueToday = open.filter((t) => t.due === today).length;
   const upNext = [...open].sort(compareTasks).slice(0, 6);
 
@@ -194,7 +197,7 @@ function Stat({ label, value, note, warn }: { label: string; value: number; note
 }
 
 function TaskLine({ task: t, today, wsColor }: { task: Task; today: string; wsColor: string | null | undefined }) {
-  const late = !!t.due && t.due < today;
+  const late = isLate(t);
   return (
     <li className="home-row static">
       <span className={`home-task-dot ${t.status}`} title={STATUS_LABELS[t.status]} />
@@ -202,7 +205,7 @@ function TaskLine({ task: t, today, wsColor }: { task: Task; today: string; wsCo
       <span className="home-row-meta">
         {wsColor !== undefined && wsColor !== null && <span className="ws-dot" style={{ background: wsColor }} />}
         <span className={`home-pri p${t.priority}`}>{PRIORITY_LABELS[t.priority]}</span>
-        {t.due && <span className={late ? "home-due late" : "home-due"}>{formatDue(t.due, today)}</span>}
+        {t.due && <span className={late ? "home-due late" : "home-due"}>{formatDue(t.due, today, t.due_time)}</span>}
       </span>
     </li>
   );

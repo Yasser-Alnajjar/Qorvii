@@ -27,6 +27,7 @@ export function compareTasks(a: Task, b: Task) {
     STATUS_ORDER[a.status] - STATUS_ORDER[b.status] ||
     b.priority - a.priority ||
     (a.due ?? "9999").localeCompare(b.due ?? "9999") ||
+    (a.due_time ?? "99:99").localeCompare(b.due_time ?? "99:99") ||
     a.sort - b.sort ||
     a.id - b.id
   );

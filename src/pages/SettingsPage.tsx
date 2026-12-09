@@ -6,6 +6,9 @@ import { queryKeys, useAppInfo } from "../lib/queries";
 import { isMac } from "../lib/search";
 import { toast } from "../lib/toast";
 import { ACCENTS, useAccent, useThemePref, type ThemePref } from "../app/theme";
+import { LEAD_MINUTE_OPTIONS, leadMinutesLabel, MAX_LEAD_DAYS, useAlertPrefs } from "../lib/deadlines";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { IgnoreEditor } from "../components/IgnoreEditor";
 
 const DEFAULT_SHORTCUT = "CommandOrControl+Shift+K";
@@ -71,6 +74,7 @@ export function SettingsPage() {
       </header>
       <div className="page-body folder-body settings-body">
         <Appearance />
+        <DeadlineAlerts />
         {settings.isError ? (
           <p className="form-error">{settings.error.message}</p>
         ) : settings.data ? (
@@ -297,6 +301,66 @@ function NumberCard({
         </p>
       )}
       {save.error && <p className="form-error">{save.error.message}</p>}
+    </section>
+  );
+}
+
+function DeadlineAlerts() {
+  const [prefs, setPrefs] = useAlertPrefs();
+  const options = Array.from({ length: MAX_LEAD_DAYS + 1 }, (_, i) => i);
+  const label = (n: number) => (n === 0 ? "On the day it's due" : n === 1 ? "1 day before" : `${n} days before`);
+  return (
+    <section className="card">
+      <h2>Deadline alerts</h2>
+      <p className="card-intro">
+        Get a notification when an open task is nearly due. A task with a time alerts once before that time and once when it arrives. A task with only a date alerts once a day. Overdue tasks are included.
+      </p>
+      <div className="settings-row">
+        <span className="settings-label">Alerts</span>
+        <Switch
+          checked={prefs.enabled}
+          onCheckedChange={(enabled) => setPrefs({ enabled })}
+          aria-label="Deadline alerts"
+        />
+      </div>
+      <div className="settings-row">
+        <span className="settings-label">Timed tasks</span>
+        <Select
+          value={String(prefs.leadMinutes)}
+          onValueChange={(v) => setPrefs({ leadMinutes: Number(v) })}
+          disabled={!prefs.enabled}
+        >
+          <SelectTrigger className="w-48" aria-label="How long before a task's time to alert">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {LEAD_MINUTE_OPTIONS.map((m) => (
+              <SelectItem key={m} value={String(m)}>
+                {leadMinutesLabel(m)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="settings-row">
+        <span className="settings-label">Date only</span>
+        <Select
+          value={String(prefs.leadDays)}
+          onValueChange={(v) => setPrefs({ leadDays: Number(v) })}
+          disabled={!prefs.enabled}
+        >
+          <SelectTrigger className="w-48" aria-label="When to start alerting">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {options.map((n) => (
+              <SelectItem key={n} value={String(n)}>
+                {label(n)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
     </section>
   );
 }

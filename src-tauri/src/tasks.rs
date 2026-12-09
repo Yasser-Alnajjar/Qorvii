@@ -53,6 +53,8 @@ pub struct Task {
     pub workspace_id: Option<i64>,
     /// `YYYY-MM-DD`
     pub due: Option<String>,
+    /// `HH:MM`, only with a `due` date.
+    pub due_time: Option<String>,
     pub notes: Option<String>,
     /// The place inside its status, from 1.
     pub sort: i64,
@@ -69,6 +71,8 @@ pub struct NewTask {
     pub workspace_id: Option<i64>,
     #[serde(default)]
     pub due: Option<String>,
+    #[serde(default)]
+    pub due_time: Option<String>,
     #[serde(default)]
     pub notes: Option<String>,
 }
@@ -88,6 +92,8 @@ pub struct TaskPatch {
     #[serde(default, deserialize_with = "present")]
     pub due: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
+    pub due_time: Option<Option<String>>,
+    #[serde(default, deserialize_with = "present")]
     pub notes: Option<Option<String>>,
 }
 
@@ -98,7 +104,7 @@ fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
     Option::<T>::deserialize(d).map(Some)
 }
 
-const SELECT: &str = "SELECT id, title, status, priority, workspace_id, due, notes, sort,
+const SELECT: &str = "SELECT id, title, status, priority, workspace_id, due, due_time, notes, sort,
                              created_at, updated_at
                         FROM tasks";
 
@@ -110,10 +116,11 @@ fn from_row(r: &Row) -> rusqlite::Result<Task> {
         priority: r.get(3)?,
         workspace_id: r.get(4)?,
         due: r.get(5)?,
-        notes: r.get(6)?,
-        sort: r.get(7)?,
-        created_at: r.get(8)?,
-        updated_at: r.get(9)?,
+        due_time: r.get(6)?,
+        notes: r.get(7)?,
+        sort: r.get(8)?,
+        created_at: r.get(9)?,
+        updated_at: r.get(10)?,
     })
 }
 
@@ -138,19 +145,21 @@ pub fn create(conn: &mut Connection, input: NewTask) -> AppResult<Task> {
     let title = clean_title(&input.title)?;
     let priority = clean_priority(input.priority.unwrap_or(2))?;
     let due = input.due.as_deref().map(clean_due).transpose()?.flatten();
+    let due_time = clean_time(input.due_time.as_deref(), due.is_some())?;
     let notes = clean_notes(input.notes)?;
     let tx = conn.transaction()?;
     if let Some(ws) = input.workspace_id {
         crate::files::ensure_workspace(&tx, ws)?;
     }
     tx.execute(
-        "INSERT INTO tasks (title, status, priority, workspace_id, due, notes, sort)
-         VALUES (?1, 'todo', ?2, ?3, ?4, ?5, ?6)",
+        "INSERT INTO tasks (title, status, priority, workspace_id, due, due_time, notes, sort)
+         VALUES (?1, 'todo', ?2, ?3, ?4, ?5, ?6, ?7)",
         params![
             title,
             priority,
             input.workspace_id,
             due,
+            due_time,
             notes,
             next_sort(&tx, Status::Todo)?
         ],
@@ -172,6 +181,22 @@ pub fn update(conn: &mut Connection, id: i64, patch: TaskPatch) -> AppResult<Tas
 
     let tx = conn.transaction()?;
     let current = get(&tx, id)?;
+    // The time that results: the patch's, else the kept one; no date, no time.
+    let new_due = match &due {
+        Some(d) => d.clone(),
+        None => current.due.clone(),
+    };
+    let new_time = match &patch.due_time {
+        Some(t) => clean_time(t.as_deref(), new_due.is_some())?,
+        None if new_due.is_some() => current.due_time.clone(),
+        None => None,
+    };
+    if new_time != current.due_time {
+        tx.execute(
+            "UPDATE tasks SET due_time = ?1 WHERE id = ?2",
+            params![new_time, id],
+        )?;
+    }
     if let Some(title) = title {
         tx.execute(
             "UPDATE tasks SET title = ?1 WHERE id = ?2",
@@ -332,6 +357,27 @@ pub fn clean_due(raw: &str) -> AppResult<Option<String>> {
     Ok(Some(s.to_string()))
 }
 
+/// `HH:MM`, 24-hour. Empty or missing means no time. A time needs a date.
+fn clean_time(raw: Option<&str>, has_due: bool) -> AppResult<Option<String>> {
+    let s = raw.map(str::trim).unwrap_or("");
+    if s.is_empty() {
+        return Ok(None);
+    }
+    let bad = || AppError::Invalid(format!("“{s}” isn't a time like 14:30"));
+    let (h, m) = s.split_once(':').ok_or_else(bad)?;
+    if h.len() != 2 || m.len() != 2 || !(h.chars().chain(m.chars())).all(|c| c.is_ascii_digit()) {
+        return Err(bad());
+    }
+    let (h, m): (u32, u32) = (h.parse().map_err(|_| bad())?, m.parse().map_err(|_| bad())?);
+    if h > 23 || m > 59 {
+        return Err(bad());
+    }
+    if !has_due {
+        return Err(AppError::Invalid("A time needs a due date".into()));
+    }
+    Ok(Some(s.to_string()))
+}
+
 fn clean_notes(raw: Option<String>) -> AppResult<Option<String>> {
     let Some(n) = raw else { return Ok(None) };
     let n = n.trim().to_string();
@@ -359,8 +405,51 @@ mod tests {
             priority: None,
             workspace_id: None,
             due: None,
+            due_time: None,
             notes: None,
         }
+    }
+
+    #[test]
+    fn due_time_needs_a_date_and_follows_it() {
+        let mut c = conn();
+        let mut n = new("a");
+        n.due_time = Some("09:30".into());
+        assert_eq!(create(&mut c, n).unwrap_err().kind(), "invalid");
+        let mut n = new("a");
+        n.due = Some("2026-12-20".into());
+        n.due_time = Some("09:30".into());
+        let t = create(&mut c, n).unwrap();
+        assert_eq!(t.due_time.as_deref(), Some("09:30"));
+        // Changing the date keeps the time.
+        let t = update(
+            &mut c,
+            t.id,
+            TaskPatch {
+                due: Some(Some("2026-12-21".into())),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(t.due_time.as_deref(), Some("09:30"));
+        for bad in ["24:00", "9:30", "12:60", "noon"] {
+            let p = TaskPatch {
+                due_time: Some(Some(bad.into())),
+                ..Default::default()
+            };
+            assert!(update(&mut c, t.id, p).is_err(), "{bad}");
+        }
+        // Clearing the date clears the time.
+        let t = update(
+            &mut c,
+            t.id,
+            TaskPatch {
+                due: Some(None),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!((t.due, t.due_time), (None, None));
     }
 
     fn titles(c: &Connection) -> Vec<String> {

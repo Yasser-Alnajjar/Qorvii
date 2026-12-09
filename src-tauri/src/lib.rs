@@ -20,7 +20,8 @@ pub use error::{AppError, AppResult};
 pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_dialog::init());
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init());
     #[cfg(desktop)]
     let builder = builder.plugin(shortcut::plugin());
     builder

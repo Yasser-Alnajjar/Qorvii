@@ -6,6 +6,7 @@ import { plural } from "../../lib/format";
 import { useApply, usePlan, useUndo } from "../../lib/organize";
 import { toast } from "../../lib/toast";
 import { ArrowIcon, XIcon } from "../icons";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const ROW_LIMIT = 400;
 
@@ -178,14 +179,16 @@ export function OrganizeDialog({
 
               <div className="organize-table" aria-busy={plan.isFetching}>
                 <div className="organize-row organize-row-head">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     aria-label="Include every change"
-                    checked={items.length > 0 && excluded.size === 0}
-                    ref={(el) => {
-                      if (el) el.indeterminate = excluded.size > 0 && excluded.size < items.length;
-                    }}
-                    onChange={(e) => setExcluded(e.target.checked ? new Set() : new Set(items.map((i) => i.file_id)))}
+                    checked={
+                      items.length > 0 && excluded.size === 0
+                        ? true
+                        : excluded.size > 0 && excluded.size < items.length
+                          ? "indeterminate"
+                          : false
+                    }
+                    onCheckedChange={(c) => setExcluded(c === true ? new Set() : new Set(items.map((i) => i.file_id)))}
                     disabled={items.length === 0}
                   />
                   <span>Before</span>
@@ -206,10 +209,9 @@ export function OrganizeDialog({
                       const slash = i.to.lastIndexOf("/");
                       return (
                         <label key={i.file_id} className={off ? "organize-row off" : "organize-row"}>
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={!off}
-                            onChange={() => toggle(i.file_id)}
+                            onCheckedChange={() => toggle(i.file_id)}
                             aria-label={`Include ${i.from}`}
                           />
                           <span className="mono from" title={shown(i, i.from)}>

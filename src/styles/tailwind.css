@@ -1,0 +1,47 @@
+/* Tailwind for the shadcn/ui components in src/components/ui.
+   Preflight (the reset) is left out on purpose: base.css already owns it.
+   Colours point at the app tokens in tokens.css, so light, dark and the
+   accent choice all carry over. */
+@import "tailwindcss/theme.css";
+@import "tailwindcss/utilities.css";
+
+/* Unlayered on purpose: the app's own CSS is unlayered too, and layered
+   rules would always lose to it. Without Preflight a bare <button> keeps the
+   browser's grey box, so the ui components start from a clean one. */
+:where([data-slot], .rdp-root, [data-radix-popper-content-wrapper]) :where(button) {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+:where(button[data-slot]) {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-card: var(--bg);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--bg);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--accent);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--chip);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--chip);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--hi);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: var(--on-danger);
+  --color-border: var(--rule);
+  --color-input: var(--rule);
+  --color-ring: var(--acc);
+  --radius-sm: 5px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --font-sans: "Inter", system-ui, sans-serif;
+}

@@ -7,9 +7,11 @@ import { dismissToast, useToast } from "../lib/toast";
 import { modKey, openSearch, toggleSearch } from "../lib/search";
 import { useRoots, useWorkspaces } from "../lib/queries";
 import { ContextMenuHost } from "./ContextMenu";
+import { useDeadlineAlerts } from "../lib/deadlines";
 import { Welcome, WELCOMED_KEY } from "./Welcome";
 
 export function Shell() {
+  useDeadlineAlerts();
   // ⌘K on macOS, Ctrl+K elsewhere, from anywhere in the window.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

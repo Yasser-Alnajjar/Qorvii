@@ -4,6 +4,7 @@ import { CATEGORY_LABELS } from "../lib/files";
 import { useWorkspaces } from "../lib/queries";
 import { useCreateRule, useDeleteRule, useRules, useUpdateRule } from "../lib/organize";
 import { PencilIcon, TrashIcon } from "../components/icons";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const CATEGORIES = Object.keys(CATEGORY_LABELS) as Category[];
 const EMPTY: RuleInput = { pattern: "", workspace_id: null, category: null, priority: 0 };
@@ -130,32 +131,38 @@ function RuleForm({
         spellCheck={false}
         autoComplete="off"
       />
-      <select
-        className="input"
-        aria-label="Workspace"
-        value={v.workspace_id ?? ""}
-        onChange={(e) => setV({ ...v, workspace_id: e.target.value ? Number(e.target.value) : null })}
+      <Select
+        value={v.workspace_id === null ? "any" : String(v.workspace_id)}
+        onValueChange={(x) => setV({ ...v, workspace_id: x === "any" ? null : Number(x) })}
       >
-        <option value="">Any workspace</option>
-        {workspaces.map((w) => (
-          <option key={w.id} value={w.id}>
-            {w.name}
-          </option>
-        ))}
-      </select>
-      <select
-        className="input"
-        aria-label="Category"
-        value={v.category ?? ""}
-        onChange={(e) => setV({ ...v, category: (e.target.value || null) as Category | null })}
+        <SelectTrigger aria-label="Workspace">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="any">Any workspace</SelectItem>
+          {workspaces.map((w) => (
+            <SelectItem key={w.id} value={String(w.id)}>
+              {w.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select
+        value={v.category ?? "own"}
+        onValueChange={(x) => setV({ ...v, category: x === "own" ? null : (x as Category) })}
       >
-        <option value="">Its own category</option>
-        {CATEGORIES.map((c) => (
-          <option key={c} value={c}>
-            {CATEGORY_LABELS[c]}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger aria-label="Category">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="own">Its own category</SelectItem>
+          {CATEGORIES.map((c) => (
+            <SelectItem key={c} value={c}>
+              {CATEGORY_LABELS[c]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <input
         className="input rule-priority-input"
         type="number"

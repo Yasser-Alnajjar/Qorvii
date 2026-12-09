@@ -3,6 +3,8 @@ import type { Param, Platform, Script } from "../../lib/api";
 import { useWorkspaces } from "../../lib/queries";
 import { PLATFORM_LABELS, useCreateCommand, useUpdateCommand } from "../../lib/scripts";
 import { Modal } from "../Modal";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 /** “NAME = default” per line, or just NAME. */
 function paramsToText(params: Param[]) {
@@ -110,31 +112,30 @@ export function CommandDialog({
             <label className="field" htmlFor="cmd-ws">
               Workspace
             </label>
-            <select
-              id="cmd-ws"
-              className="input"
-              value={workspace ?? ""}
-              onChange={(e) => setWorkspace(e.target.value ? Number(e.target.value) : null)}
-            >
-              <option value="">None</option>
-              {workspaces.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name}
-                </option>
-              ))}
-            </select>
+            <Select value={workspace === null ? "none" : String(workspace)} onValueChange={(v) => setWorkspace(v === "none" ? null : Number(v))}>
+              <SelectTrigger id="cmd-ws">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">None</SelectItem>
+                {workspaces.map((w) => (
+                  <SelectItem key={w.id} value={String(w.id)}>
+                    {w.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div>
             <span className="field">Runs on</span>
             <div className="check-row">
               {PLATFORMS.map((p) => (
                 <label key={p} className="check">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={platforms.includes(p)}
-                    onChange={(e) =>
+                    onCheckedChange={(on) =>
                       setPlatforms((cur) =>
-                        e.target.checked ? PLATFORMS.filter((x) => x === p || cur.includes(x)) : cur.filter((x) => x !== p),
+                        on === true ? PLATFORMS.filter((x) => x === p || cur.includes(x)) : cur.filter((x) => x !== p),
                       )
                     }
                   />
@@ -173,7 +174,7 @@ export function CommandDialog({
         />
 
         <label className="check" style={{ marginTop: 14 }}>
-          <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
+          <Checkbox checked={confirm} onCheckedChange={(c) => setConfirm(c === true)} />
           Ask to confirm before running
         </label>
 

@@ -5,6 +5,7 @@ import { useWorkspaces } from "../../lib/queries";
 import { plural } from "../../lib/format";
 import { toast } from "../../lib/toast";
 import { Modal } from "../Modal";
+import { Checkbox } from "@/components/ui/checkbox";
 
 /** Puts a file, or the whole folder it's in, in a workspace. */
 export function AssignDialog({ file, onClose }: { file: FileRow; onClose: () => void }) {
@@ -76,7 +77,7 @@ export function AssignDialog({ file, onClose }: { file: FileRow; onClose: () => 
       </div>
 
       <label className="check-row">
-        <input type="checkbox" checked={wholeFolder} onChange={(e) => setWholeFolder(e.target.checked)} />
+        <Checkbox checked={wholeFolder} onCheckedChange={(c) => setWholeFolder(c === true)} className="mt-[3px]" />
         <span>
           The whole folder <span className="mono">{file.location}</span>
           <span className="check-hint">

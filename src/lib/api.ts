@@ -188,6 +188,8 @@ export type Task = {
   workspace_id: number | null;
   /** `YYYY-MM-DD` */
   due: string | null;
+  /** `HH:MM` (24-hour, local), only with a due date. */
+  due_time: string | null;
   notes: string | null;
   /** The place inside its status. */
   sort: number;
@@ -200,6 +202,7 @@ export type NewTask = {
   priority?: Priority;
   workspace_id?: number | null;
   due?: string | null;
+  due_time?: string | null;
   notes?: string | null;
 };
 
@@ -212,6 +215,8 @@ export type TaskHit = {
   status: TaskStatus;
   /** `YYYY-MM-DD` */
   due: string | null;
+  /** `HH:MM` (24-hour, local), only with a due date. */
+  due_time: string | null;
   workspace_id: number | null;
 };
 

@@ -54,6 +54,8 @@ pub struct TaskHit {
     pub status: String,
     /// `YYYY-MM-DD`
     pub due: Option<String>,
+    /// `HH:MM`, only with a due date.
+    pub due_time: Option<String>,
     pub workspace_id: Option<i64>,
 }
 
@@ -414,8 +416,8 @@ fn tasks(
     params.push((limit as i64).into());
     // Open tasks first, the ones due soonest at the top.
     let mut stmt = conn.prepare(&format!(
-        "SELECT t.id, t.title, t.status, t.due, t.workspace_id {from}
-          ORDER BY t.status = 'done', t.due IS NULL, t.due, t.priority DESC, t.id DESC
+        "SELECT t.id, t.title, t.status, t.due, t.due_time, t.workspace_id {from}
+          ORDER BY t.status = 'done', t.due IS NULL, t.due, t.due_time IS NULL, t.due_time, t.priority DESC, t.id DESC
           LIMIT ?"
     ))?;
     let hits = stmt
@@ -425,7 +427,8 @@ fn tasks(
                 title: r.get(1)?,
                 status: r.get(2)?,
                 due: r.get(3)?,
-                workspace_id: r.get(4)?,
+                due_time: r.get(4)?,
+                workspace_id: r.get(5)?,
             })
         })?
         .collect::<Result<_, _>>()?;

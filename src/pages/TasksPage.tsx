@@ -13,9 +13,14 @@ import {
   useTasks,
   useUpdateTask,
 } from "../lib/tasks";
-import { daysUntil, formatDue } from "../lib/dates";
+import { daysUntil, todayIso } from "../lib/dates";
 import { toast } from "../lib/toast";
 import { PlusIcon, TrashIcon } from "../components/icons";
+import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { isLate, isNearing, useAlertPrefs } from "../lib/deadlines";
 import { StatusIcon } from "../components/tasks/StatusIcon";
 
 type StatusFilter = "open" | TaskStatus | "all";
@@ -31,6 +36,8 @@ const STATUS_TABS: { id: StatusFilter; label: string }[] = [
 ];
 
 const PRIORITIES: Priority[] = [3, 2, 1];
+/** Radix selects can't hold an empty value, so "no workspace" is this. */
+const NONE = "none";
 
 function matchesStatus(t: Task, f: StatusFilter) {
   return f === "all" ? true : f === "open" ? t.status !== "done" : t.status === f;
@@ -143,8 +150,8 @@ export function TasksPage() {
 
         <div className="tasks-footer">
           <span>Click the circle to move a task: Todo, In progress, Done.</span>
-          <button
-            className="btn"
+          <Button
+            variant="outline"
             disabled={doneCount === 0 || clearDone.isPending}
             onClick={() =>
               clearDone.mutate(undefined, {
@@ -154,7 +161,7 @@ export function TasksPage() {
             }
           >
             Clear done ({doneCount})
-          </button>
+          </Button>
         </div>
       </div>
     </>
@@ -183,6 +190,7 @@ function AddTask({
   const [priority, setPriority] = useState<Priority>(2);
   const [ws, setWs] = useState<number | null>(defaultWs);
   const [due, setDue] = useState("");
+  const [dueTime, setDueTime] = useState("");
 
   // Filtering by a workspace makes it the default label for new tasks.
   const [lastDefault, setLastDefault] = useState(defaultWs);
@@ -195,11 +203,12 @@ function AddTask({
     e.preventDefault();
     if (!title.trim()) return;
     create.mutate(
-      { title, priority, workspace_id: ws, due: due || null },
+      { title, priority, workspace_id: ws, due: due || null, due_time: due && dueTime ? dueTime : null },
       {
         onSuccess: () => {
           setTitle("");
           setDue("");
+          setDueTime("");
           onAdded();
         },
         onError: fail,
@@ -210,7 +219,7 @@ function AddTask({
   return (
     <form className="task-add" onSubmit={submit}>
       <PlusIcon size={16} className="muted" />
-      <input
+      <Input
         className="task-add-title"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
@@ -218,41 +227,50 @@ function AddTask({
         aria-label="New task"
         maxLength={300}
       />
-      <select
-        className="input task-add-field"
-        value={priority}
-        onChange={(e) => setPriority(Number(e.target.value) as Priority)}
-        aria-label="Priority"
-      >
-        {PRIORITIES.map((p) => (
-          <option key={p} value={p}>
-            {PRIORITY_LABELS[p]}
-          </option>
-        ))}
-      </select>
-      <select
-        className="input task-add-field"
-        value={ws ?? ""}
-        onChange={(e) => setWs(e.target.value ? Number(e.target.value) : null)}
-        aria-label="Workspace"
-      >
-        <option value="">No workspace</option>
-        {workspaces.map((w) => (
-          <option key={w.id} value={w.id}>
-            {w.name}
-          </option>
-        ))}
-      </select>
-      <input
-        type="date"
-        className="input task-add-field"
+      <Select value={String(priority)} onValueChange={(v) => setPriority(Number(v) as Priority)}>
+        <SelectTrigger className={`w-[120px] pri-${priority}`} aria-label="Priority">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {PRIORITIES.map((p) => (
+            <SelectItem key={p} value={String(p)}>
+              <span className={`pri-${p} inline-flex items-center`}>
+                <span className="pri-dot" />
+                {PRIORITY_LABELS[p]}
+              </span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select value={ws === null ? NONE : String(ws)} onValueChange={(v) => setWs(v === NONE ? null : Number(v))}>
+        <SelectTrigger className="w-[150px]" aria-label="Workspace">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NONE}>No workspace</SelectItem>
+          {workspaces.map((w) => (
+            <SelectItem key={w.id} value={String(w.id)}>
+              {w.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <DatePicker
         value={due}
-        onChange={(e) => setDue(e.target.value)}
-        aria-label="Due date"
+        onChange={(v) => {
+          setDue(v);
+          if (!v) setDueTime("");
+        }}
+        time={dueTime}
+        onTimeChange={(t) => {
+          setDueTime(t);
+          if (t && !due) setDue(todayIso());
+        }}
+        placeholder="Due date"
       />
-      <button type="submit" className="btn primary" disabled={!title.trim() || create.isPending}>
+      <Button type="submit" disabled={!title.trim() || create.isPending}>
         Add
-      </button>
+      </Button>
     </form>
   );
 }
@@ -275,7 +293,11 @@ function TaskRow({
   const ref = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
   const done = t.status === "done";
-  const late = !!t.due && !done && daysUntil(t.due) < 0;
+  const [prefs] = useAlertPrefs();
+  const late = isLate(t);
+  // Due today (or within the hour you chose, for a timed task): red like High.
+  const urgent = !!t.due && !done && (t.due_time ? isNearing(t, prefs) : daysUntil(t.due) === 0);
+  const soon = prefs.enabled && !late && !urgent && isNearing(t, prefs);
   const next = NEXT_STATUS[t.status];
 
   useEffect(() => {
@@ -316,58 +338,58 @@ function TaskRow({
         </button>
       )}
 
-      <label className="task-cell" title="Workspace">
-        {ws ? (
-          <span className={ws.archived ? "task-ws archived" : "task-ws"}>
-            <span className="ws-dot" style={{ background: ws.color ?? "var(--muted)" }} />
-            {ws.name}
-          </span>
-        ) : (
-          <span className="task-placeholder">No workspace</span>
-        )}
-        <select
-          className="cell-select"
-          value={t.workspace_id ?? ""}
-          onChange={(e) => patch({ workspace_id: e.target.value ? Number(e.target.value) : null })}
-          aria-label="Workspace"
-        >
-          <option value="">No workspace</option>
+      <Select
+        value={t.workspace_id === null ? NONE : String(t.workspace_id)}
+        onValueChange={(v) => patch({ workspace_id: v === NONE ? null : Number(v) })}
+      >
+        <SelectTrigger className="task-cell" aria-label="Workspace" title="Workspace">
+          {ws ? (
+            <span className={ws.archived ? "task-ws archived" : "task-ws"}>
+              <span className="ws-dot" style={{ background: ws.color ?? "var(--muted)" }} />
+              {ws.name}
+            </span>
+          ) : (
+            <span className="task-placeholder">No workspace</span>
+          )}
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NONE}>No workspace</SelectItem>
           {wsChoices.map((w) => (
-            <option key={w.id} value={w.id}>
+            <SelectItem key={w.id} value={String(w.id)}>
               {w.name}
               {w.archived ? " (archived)" : ""}
-            </option>
+            </SelectItem>
           ))}
-        </select>
-      </label>
+        </SelectContent>
+      </Select>
 
-      <label className="task-cell task-priority" title="Priority">
-        <PriorityBars priority={t.priority} />
-        {PRIORITY_LABELS[t.priority]}
-        <select
-          className="cell-select"
-          value={t.priority}
-          onChange={(e) => patch({ priority: Number(e.target.value) as Priority })}
-          aria-label="Priority"
-        >
+      <Select value={String(t.priority)} onValueChange={(v) => patch({ priority: Number(v) as Priority })}>
+        <SelectTrigger className={`task-cell task-priority pri-${t.priority}`} aria-label="Priority" title="Priority">
+          <PriorityBars priority={t.priority} />
+          {PRIORITY_LABELS[t.priority]}
+        </SelectTrigger>
+        <SelectContent>
           {PRIORITIES.map((p) => (
-            <option key={p} value={p}>
-              {PRIORITY_LABELS[p]}
-            </option>
+            <SelectItem key={p} value={String(p)}>
+              <span className={`pri-${p} inline-flex items-center`}>
+                <span className="pri-dot" />
+                {PRIORITY_LABELS[p]}
+              </span>
+            </SelectItem>
           ))}
-        </select>
-      </label>
+        </SelectContent>
+      </Select>
 
-      <label className={late ? "task-cell task-due late" : "task-cell task-due"} title="Due date">
-        {t.due ? formatDue(t.due) : <span className="task-placeholder">No date</span>}
-        <input
-          type="date"
-          className="cell-select"
+      <div className={late || urgent ? "task-due late" : soon ? "task-due soon" : "task-due"} title="Due date">
+        <DatePicker
+          variant="cell"
           value={t.due ?? ""}
-          onChange={(e) => patch({ due: e.target.value || null })}
-          aria-label="Due date"
+          onChange={(v) => patch(v ? { due: v } : { due: null, due_time: null })}
+          time={t.due_time ?? ""}
+          onTimeChange={(v) => patch(v && !t.due ? { due: todayIso(), due_time: v } : { due_time: v || null })}
+          className="task-due-btn"
         />
-      </label>
+      </div>
 
       <button
         className="task-delete"
@@ -389,8 +411,8 @@ function TaskRow({
 function TitleEditor({ title, onDone }: { title: string; onDone: (title: string | null) => void }) {
   const [value, setValue] = useState(title);
   return (
-    <input
-      className="input task-title-input"
+    <Input
+      className="task-title-input"
       value={value}
       autoFocus
       maxLength={300}

@@ -62,12 +62,8 @@
 .task-add-title {
   flex: 1;
   min-width: 0;
-  height: 34px;
-  border: 0;
-  outline: none;
+  border-color: transparent;
   background: none;
-  color: var(--ink);
-  font: inherit;
 }
 
 .task-add-field {
@@ -91,7 +87,7 @@
 
 .task-row {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) minmax(0, 150px) 100px 110px 32px;
+  grid-template-columns: 24px minmax(0, 1fr) minmax(0, 150px) 100px 130px 32px;
   gap: 14px;
   align-items: center;
   height: 46px;
@@ -146,11 +142,17 @@
   height: 32px;
 }
 
-/* A cell that shows a value and hides a native picker on top of it. */
+/* A table cell that is really a select: plain text until it's hovered. */
 .task-cell {
   position: relative;
   min-width: 0;
+  height: auto;
+  width: auto;
+  border-color: transparent;
+  background: none;
+  padding: 2px 6px;
   display: flex;
+  justify-content: flex-start;
   align-items: center;
   gap: 6px;
   font-size: 13px;
@@ -162,19 +164,16 @@
   color: var(--ink);
 }
 
-.task-cell:focus-within {
-  outline: 2px solid var(--acc);
-  outline-offset: 2px;
+.task-cell:hover {
+  border-color: var(--rule);
 }
 
-.cell-select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+.task-cell > svg:last-child {
   opacity: 0;
-  cursor: pointer;
-  font: inherit;
+}
+
+.task-cell:hover > svg:last-child {
+  opacity: 1;
 }
 
 .task-ws {
@@ -202,7 +201,7 @@
 }
 
 .task-row:hover .task-placeholder,
-.task-cell:focus-within .task-placeholder {
+.task-cell:focus-visible .task-placeholder {
   opacity: 0.8;
 }
 
@@ -211,9 +210,38 @@
   white-space: nowrap;
 }
 
+.task-due {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.task-due .task-due-btn {
+  color: inherit;
+}
+
+.task-due.soon {
+  --due: var(--warn);
+}
+
+/* Due today or already late: red, like high priority. */
 .task-due.late {
-  color: var(--warn);
+  --due: var(--pri-high);
+}
+
+.task-due.late,
+.task-due.soon {
+  color: var(--due);
   font-weight: 600;
+}
+
+.task-due.late .task-due-btn,
+.task-due.soon .task-due-btn {
+  background: color-mix(in srgb, var(--due) 14%, transparent);
+}
+
+.task-due.late .task-due-btn:hover,
+.task-due.soon .task-due-btn:hover {
+  background: color-mix(in srgb, var(--due) 24%, transparent);
 }
 
 .pri-bars {
@@ -265,4 +293,36 @@
 
 .tasks-footer .btn {
   margin-left: auto;
+}
+
+/* Priority colour: low green, medium amber, high red. */
+.pri-1 { --pri: var(--pri-low); }
+.pri-2 { --pri: var(--pri-med); }
+.pri-3 { --pri: var(--pri-high); }
+
+.task-priority[class*="pri-"] {
+  color: var(--pri);
+  font-weight: 500;
+}
+
+.pri-bars span.on {
+  background: var(--pri, var(--acc));
+}
+
+.pri-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--pri);
+  margin-right: 8px;
+  flex: none;
+}
+
+/* The due-date pill never shows an outline, open or focused. */
+.task-due .task-due-btn,
+.task-due .task-due-btn:focus,
+.task-due .task-due-btn:focus-visible {
+  border: 0;
+  outline: none;
+  box-shadow: none;
 }
