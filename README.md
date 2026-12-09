@@ -4,6 +4,10 @@ Offline desktop app (macOS + Windows) that organizes files, scripts and tasks pe
 
 Stack: Tauri 2 · Rust · React + Vite + TypeScript · SQLite + FTS5.
 
+## Install
+
+See [docs/INSTALL.md](docs/INSTALL.md) for installing a release, including the macOS first-launch warning.
+
 ## Run
 
 ```bash

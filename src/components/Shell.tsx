@@ -6,6 +6,7 @@ import { SearchPalette } from "./search/SearchPalette";
 import { dismissToast, useToast } from "../lib/toast";
 import { modKey, openSearch, toggleSearch } from "../lib/search";
 import { useRoots, useWorkspaces } from "../lib/queries";
+import { ContextMenuHost } from "./ContextMenu";
 import { Welcome, WELCOMED_KEY } from "./Welcome";
 
 export function Shell() {
@@ -48,6 +49,7 @@ export function Shell() {
       </main>
       <SearchPalette />
       <ToastHost />
+      <ContextMenuHost />
     </div>
   );
 }
