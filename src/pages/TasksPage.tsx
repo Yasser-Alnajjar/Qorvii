@@ -28,11 +28,11 @@ type StatusFilter = "open" | TaskStatus | "all";
 type WsFilter = "all" | "none" | number;
 
 const STATUS_TABS: { id: StatusFilter; label: string }[] = [
+  { id: "all", label: "All" },
   { id: "open", label: "Open" },
   { id: "todo", label: "Todo" },
   { id: "in_progress", label: "In progress" },
   { id: "done", label: "Done" },
-  { id: "all", label: "All" },
 ];
 
 const PRIORITIES: Priority[] = [3, 2, 1];
@@ -55,7 +55,7 @@ export function TasksPage() {
   const clearDone = useClearDone();
   const location = useLocation();
   const navigate = useNavigate();
-  const [status, setStatus] = useState<StatusFilter>("open");
+  const [status, setStatus] = useState<StatusFilter>("all");
   const [wsFilter, setWsFilter] = useState<WsFilter>("all");
   const [focus, setFocus] = useState<number | null>(null);
 
