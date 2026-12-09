@@ -1,7 +1,7 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { FileRow } from "../../lib/api";
 import { dirOf, useSetPinned } from "../../lib/files";
-import { REVEAL_LABEL, copyPath, fail, openFile, revealFile } from "../../lib/fileActions";
+import { REVEAL_LABEL, copyName, copyPath, fail, openFile, revealFile } from "../../lib/fileActions";
 
 export type MenuState = { file: FileRow; x: number; y: number };
 export type DialogState = { kind: "assign" | "tags" | "ignore-file" | "ignore-folder"; file: FileRow };
@@ -84,6 +84,7 @@ export function FileMenu({
         {REVEAL_LABEL}
       </Item>
       <Item onClick={run(() => copyPath(file))}>Copy path</Item>
+      <Item onClick={run(() => copyName(file))}>Copy name</Item>
       <div className="menu-sep" role="separator" />
       <Item
         onClick={run(() =>

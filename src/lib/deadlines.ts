@@ -23,6 +23,7 @@ export type AlertPrefs = {
 const PREFS_KEY = "qorvii.deadlines";
 const SEEN_KEY = "qorvii.deadlines.seen";
 const TIMED_KEY = "qorvii.deadlines.timed";
+const SNOOZE_KEY = "qorvii.deadlines.snooze";
 const DEFAULTS: AlertPrefs = { enabled: true, leadDays: 1, leadMinutes: 60 };
 export const MAX_LEAD_DAYS = 14;
 export const LEAD_MINUTE_OPTIONS = [5, 10, 15, 30, 60, 120, 180, 360, 1440];
@@ -140,6 +141,31 @@ function saveTimed(keys: Set<string>) {
   localStorage.setItem(TIMED_KEY, JSON.stringify([...keys].slice(-300)));
 }
 
+function loadSnooze(): Record<string, number> {
+  try {
+    const v = JSON.parse(localStorage.getItem(SNOOZE_KEY) ?? "null");
+    if (v && typeof v === "object") return v;
+  } catch {
+    /* none */
+  }
+  return {};
+}
+
+/** Silences a task's alerts for a while; it alerts again once the time is up. */
+export function snoozeTask(id: number, minutes: number) {
+  const map = loadSnooze();
+  map[id] = Date.now() + minutes * 60_000;
+  localStorage.setItem(SNOOZE_KEY, JSON.stringify(map));
+  // Forget what was announced, so it is announced afresh after the snooze.
+  const mine = (k: string) => k.startsWith(`${id}:`);
+  const seen = seenToday();
+  [...seen].filter(mine).forEach((k) => seen.delete(k));
+  saveSeen(seen);
+  const timed = seenTimed();
+  [...timed].filter(mine).forEach((k) => timed.delete(k));
+  saveTimed(timed);
+}
+
 /**
  * The system's own notification sound. macOS treats any name as a sound file,
  * so "default" would be silent there: it needs Apple's default-sound constant.
@@ -189,7 +215,9 @@ export function useDeadlineAlerts() {
       const seen = seenToday();
       const timed = seenTimed();
       const fresh: Task[] = [];
+      const snoozed = loadSnooze();
       for (const t of dueSoon(tasks, { leadDays, leadMinutes })) {
+        if ((snoozed[t.id] ?? 0) > Date.now()) continue;
         if (t.due_time) {
           const stage = isLate(t) ? "due" : "lead";
           // The lead stage is per lead time, so a task first announced inside a

@@ -11,7 +11,7 @@ import {
   type Workspace,
 } from "../../lib/api";
 import { useWorkspaces } from "../../lib/queries";
-import { closeSearch, isMac, modKey, MOD, useSearch, useSearchOpen } from "../../lib/search";
+import { closeSearch, openSearch, isMac, modKey, MOD, useSearch, useSearchOpen } from "../../lib/search";
 import { copyPath, fail, openFile, openFileFolder, revealFile } from "../../lib/fileActions";
 import { extBadge } from "../../lib/files";
 import { formatDue, formatDueAt } from "../../lib/dates";
@@ -43,6 +43,16 @@ export function SearchPalette() {
 
 // Kept between openings, like the last query in Spotlight.
 let lastQuery = "";
+// A query handed in by `searchFor` keeps the caret at its end; a reopened
+// palette selects the old query so typing replaces it.
+let typedIn = false;
+
+/** Opens the palette with `q` already typed. */
+export function searchFor(q: string) {
+  lastQuery = q;
+  typedIn = true;
+  openSearch();
+}
 
 function Palette() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -89,7 +99,12 @@ function Palette() {
   useEffect(() => {
     const d = dialog.current;
     if (d && !d.open) d.showModal();
-    input.current?.select();
+    const el = input.current;
+    if (typedIn) el?.setSelectionRange(el.value.length, el.value.length);
+    else el?.select();
+    // Cleared after dev StrictMode's second run of this effect.
+    const t = window.setTimeout(() => (typedIn = false));
+    return () => window.clearTimeout(t);
   }, []);
 
   useEffect(() => {

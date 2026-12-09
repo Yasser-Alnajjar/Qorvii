@@ -2,8 +2,22 @@
 // Places that bring their own menu (file rows, pinned cards) call
 // preventDefault first and are left alone.
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "../lib/toast";
+import type { Script, Task } from "../lib/api";
+import { toIsoDate } from "../lib/dates";
+import { snoozeTask } from "../lib/deadlines";
+import { queryKeys } from "../lib/queries";
+import { startRun } from "../lib/scripts";
+import { useCreateTask, useDeleteTask, useUpdateTask } from "../lib/tasks";
+import { searchFor } from "./search/SearchPalette";
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
@@ -14,9 +28,30 @@ type Target = {
   field: Field | null;
   editable: boolean;
   link: string | null;
+  task: Task | null;
+  script: Script | null;
 };
 
-const TEXT_INPUTS = new Set(["text", "search", "url", "tel", "email", "password", "number", ""]);
+const TEXT_INPUTS = new Set([
+  "text",
+  "search",
+  "url",
+  "tel",
+  "email",
+  "password",
+  "number",
+  "",
+]);
+
+/** The task or script whose row the click landed in, if any. */
+function byId<T extends { id: number }>(
+  list: T[] | undefined,
+  el: Element | null,
+  attr: string,
+): T | null {
+  const id = Number(el?.closest(`[${attr}]`)?.getAttribute(attr));
+  return list?.find((x) => x.id === id) ?? null;
+}
 
 function fieldOf(el: Element | null): Field | null {
   const f = el?.closest("input, textarea") as Field | null;
@@ -35,6 +70,7 @@ function selectionIn(field: Field | null): string {
 
 export function ContextMenuHost() {
   const [t, setT] = useState<Target | null>(null);
+  const qc = useQueryClient();
 
   useEffect(() => {
     const onMenu = (e: MouseEvent) => {
@@ -52,26 +88,60 @@ export function ContextMenuHost() {
         field,
         editable,
         link: el?.closest("a[href]")?.getAttribute("href") ?? null,
+        task: byId(
+          qc.getQueryData<Task[]>(queryKeys.tasks),
+          el,
+          "data-task-id",
+        ),
+        script: byId(
+          qc
+            .getQueriesData<Script[]>({ queryKey: queryKeys.scripts })
+            .flatMap(([, v]) => v ?? []),
+          el,
+          "data-script-id",
+        ),
       });
     };
     window.addEventListener("contextmenu", onMenu);
     return () => window.removeEventListener("contextmenu", onMenu);
-  }, []);
+  }, [qc]);
 
   return t ? <Menu {...t} onClose={() => setT(null)} /> : null;
 }
 
-function Menu({ x, y, selection, field, editable, link, onClose }: Target & { onClose: () => void }) {
+function Menu({
+  x,
+  y,
+  selection,
+  field,
+  editable,
+  link,
+  task,
+  script,
+  onClose,
+}: Target & { onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
   const hasSel = selection.length > 0;
+  const qc = useQueryClient();
+  const update = useUpdateTask();
+  const create = useCreateTask();
+  const remove = useDeleteTask();
+  const fail = (e: unknown) =>
+    toast(e instanceof Error ? e.message : String(e), { error: true });
+  const day = (n: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + n);
+    return toIsoDate(d);
+  };
 
   useLayoutEffect(() => {
     const el = ref.current!;
     const r = el.getBoundingClientRect();
     setPos({
       left: Math.max(8, Math.min(x, window.innerWidth - r.width - 8)),
-      top: y + r.height > window.innerHeight - 8 ? Math.max(8, y - r.height) : y,
+      top:
+        y + r.height > window.innerHeight - 8 ? Math.max(8, y - r.height) : y,
     });
     el.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
 
@@ -93,7 +163,9 @@ function Menu({ x, y, selection, field, editable, link, onClose }: Target & { on
   const refocus = () => field?.focus();
   const run = (fn: () => void | Promise<unknown>) => () => {
     onClose();
-    Promise.resolve(fn()).catch((e) => toast(e instanceof Error ? e.message : String(e), { error: true }));
+    Promise.resolve(fn()).catch((e) =>
+      toast(e instanceof Error ? e.message : String(e), { error: true }),
+    );
   };
 
   const copy = async () => {
@@ -110,17 +182,12 @@ function Menu({ x, y, selection, field, editable, link, onClose }: Target & { on
     refocus();
     document.execCommand("insertText", false, text);
   };
-  const selectAll = () => {
-    if (field) {
-      field.focus();
-      field.select();
-    } else {
-      document.execCommand("selectAll");
-    }
-  };
-
   function onKeyDown(e: React.KeyboardEvent) {
-    const items = [...ref.current!.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+    const items = [
+      ...ref.current!.querySelectorAll<HTMLButtonElement>(
+        "button:not(:disabled)",
+      ),
+    ];
     const i = items.indexOf(document.activeElement as HTMLButtonElement);
     if (e.key === "Escape" || e.key === "Tab") {
       e.preventDefault();
@@ -135,8 +202,164 @@ function Menu({ x, y, selection, field, editable, link, onClose }: Target & { on
     }
   }
 
+  const sel = selection.trim();
+  const short = sel.length > 24 ? `${sel.slice(0, 24)}…` : sel;
+  const canRun =
+    !!script &&
+    script.available &&
+    script.params.length === 0 &&
+    !script.confirm;
+
   return (
-    <div ref={ref} className="menu" role="menu" aria-label="Quick actions" style={pos} onKeyDown={onKeyDown}>
+    <div
+      ref={ref}
+      className="menu"
+      role="menu"
+      aria-label="Quick actions"
+      style={pos}
+      onKeyDown={onKeyDown}
+    >
+      {task && (
+        <>
+          <Item
+            onClick={run(() =>
+              update.mutate(
+                {
+                  id: task.id,
+                  patch: { status: task.status === "done" ? "todo" : "done" },
+                },
+                { onError: fail },
+              ),
+            )}
+          >
+            {task.status === "done" ? "Reopen" : "Mark done"}
+          </Item>
+          <Item
+            onClick={run(() =>
+              update.mutate(
+                { id: task.id, patch: { due: day(0) } },
+                { onError: fail },
+              ),
+            )}
+          >
+            Due today
+          </Item>
+          <Item
+            onClick={run(() =>
+              update.mutate(
+                { id: task.id, patch: { due: day(1) } },
+                { onError: fail },
+              ),
+            )}
+          >
+            Due tomorrow
+          </Item>
+          {task.due && (
+            <Item
+              onClick={run(() =>
+                update.mutate(
+                  { id: task.id, patch: { due: null, due_time: null } },
+                  { onError: fail },
+                ),
+              )}
+            >
+              Clear due date
+            </Item>
+          )}
+          {task.due && task.status !== "done" && (
+            <>
+              <Item
+                onClick={run(() => {
+                  snoozeTask(task.id, 10);
+                  toast("Alert snoozed for 10 minutes");
+                })}
+              >
+                Snooze alert 10 min
+              </Item>
+              <Item
+                onClick={run(() => {
+                  snoozeTask(task.id, 60);
+                  toast("Alert snoozed for 1 hour");
+                })}
+              >
+                Snooze alert 1 hour
+              </Item>
+            </>
+          )}
+          <Item
+            onClick={run(() =>
+              create.mutate(
+                {
+                  title: `${task.title} (copy)`,
+                  priority: task.priority,
+                  workspace_id: task.workspace_id,
+                  due: task.due,
+                  due_time: task.due_time,
+                  notes: task.notes,
+                },
+                { onError: fail },
+              ),
+            )}
+          >
+            Duplicate
+          </Item>
+          <Item
+            onClick={run(() =>
+              remove.mutate(task.id, {
+                onSuccess: () => toast(`Deleted “${task.title}”`),
+                onError: fail,
+              }),
+            )}
+          >
+            Delete
+          </Item>
+          <div className="menu-sep" role="separator" />
+        </>
+      )}
+      {script && (
+        <>
+          <Item
+            disabled={!canRun}
+            onClick={run(() => {
+              void startRun(
+                script,
+                {},
+                () =>
+                  void qc.invalidateQueries({ queryKey: queryKeys.scripts }),
+              );
+            })}
+          >
+            Run
+          </Item>
+          {script.command !== null && (
+            <Item
+              onClick={run(async () => {
+                await navigator.clipboard.writeText(script.command!);
+                toast("Command copied");
+              })}
+            >
+              Copy command
+            </Item>
+          )}
+          <div className="menu-sep" role="separator" />
+        </>
+      )}
+      {sel && !field && (
+        <>
+          <Item onClick={run(() => searchFor(sel))}>Search “{short}”</Item>
+          <Item
+            onClick={run(() =>
+              create.mutate(
+                { title: sel.slice(0, 200) },
+                { onSuccess: () => toast("Task created"), onError: fail },
+              ),
+            )}
+          >
+            Create task from selection
+          </Item>
+          <div className="menu-sep" role="separator" />
+        </>
+      )}
       {editable && (
         <Item onClick={run(cut)} disabled={!hasSel}>
           Cut
@@ -146,7 +369,6 @@ function Menu({ x, y, selection, field, editable, link, onClose }: Target & { on
         Copy
       </Item>
       {editable && <Item onClick={run(paste)}>Paste</Item>}
-      <Item onClick={run(selectAll)}>Select all</Item>
       {link && (
         <>
           <div className="menu-sep" role="separator" />
@@ -168,9 +390,22 @@ function Menu({ x, y, selection, field, editable, link, onClose }: Target & { on
   );
 }
 
-function Item({ children, onClick, disabled }: { children: ReactNode; onClick: () => void; disabled?: boolean }) {
+function Item({
+  children,
+  onClick,
+  disabled,
+}: {
+  children: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
   return (
-    <button role="menuitem" className="menu-item" onClick={onClick} disabled={disabled}>
+    <button
+      role="menuitem"
+      className="menu-item"
+      onClick={onClick}
+      disabled={disabled}
+    >
       {children}
     </button>
   );

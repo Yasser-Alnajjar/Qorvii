@@ -90,6 +90,7 @@ function ScriptRow({
   return (
     <button
       role="option"
+      data-script-id={s.id}
       aria-selected={selected}
       className={selected ? "script-row selected" : "script-row"}
       onClick={onSelect}

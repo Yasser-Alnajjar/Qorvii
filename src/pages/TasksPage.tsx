@@ -314,7 +314,7 @@ function TaskRow({
   const wsChoices = ws && !workspaces.some((w) => w.id === ws.id) ? [...workspaces, ws] : workspaces;
 
   return (
-    <div ref={ref} role="listitem" className={`task-row${focused ? " focused" : ""}${done ? " done" : ""}`}>
+    <div ref={ref} role="listitem" data-task-id={t.id} className={`task-row${focused ? " focused" : ""}${done ? " done" : ""}`}>
       <button
         className={t.status === "todo" ? "task-status" : "task-status acc"}
         onClick={() => patch({ status: next })}

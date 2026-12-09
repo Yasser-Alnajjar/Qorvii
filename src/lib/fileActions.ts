@@ -16,5 +16,8 @@ export const revealFile = (f: FileRow) => api.fileReveal(f.id).catch(fail);
 export const copyPath = (f: FileRow) =>
   navigator.clipboard.writeText(f.path).then(() => toast("Path copied"), fail);
 
+export const copyName = (f: FileRow) =>
+  navigator.clipboard.writeText(f.name).then(() => toast("Name copied"), fail);
+
 /** Opens the folder the file is in. */
 export const openFileFolder = (f: FileRow) => api.folderOpen(f.root_id, dirOf(f.rel_path)).catch(fail);
