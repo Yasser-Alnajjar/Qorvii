@@ -1,7 +1,7 @@
 {
   "name": "Qorvii",
   "productName": "Qorvii",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "identifier": "com.yasseralnajjar.qorvii",
   "description": "Qorvii: offline file, script and task organizer per workspace",
   "author": "Yasser Alnajjar"
