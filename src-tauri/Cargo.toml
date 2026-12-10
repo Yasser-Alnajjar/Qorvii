@@ -1,6 +1,6 @@
 [package]
 name = "qorvii"
-version = "0.1.5"
+version = "0.1.6"
 description = "Qorvii: offline file, script and task organizer per workspace"
 authors = ["Yasser Alnajjar"]
 edition = "2024"
