@@ -77,6 +77,7 @@ pub fn run() {
             commands::files_dirs,
             commands::file_open,
             commands::file_reveal,
+            commands::file_open_terminal,
             commands::folder_open,
             commands::folder_reveal,
             commands::file_assign_workspace,

@@ -211,6 +211,66 @@ pub async fn file_reveal(db: State<'_, Db>, id: i64) -> AppResult<()> {
         .map_err(|e| AppError::Internal(format!("Couldn't show the file: {e}")))
 }
 
+/// Opens a terminal in the folder the file is in.
+#[tauri::command]
+pub async fn file_open_terminal(db: State<'_, Db>, id: i64) -> AppResult<()> {
+    let path = db.call(move |c| files::existing_path(c, id)).await?;
+    let dir = std::path::Path::new(&path)
+        .parent()
+        .ok_or_else(|| AppError::Invalid("The file has no folder.".into()))?
+        .to_path_buf();
+    open_terminal_in(&dir).map_err(|e| AppError::Internal(format!("Couldn't open a terminal: {e}")))
+}
+
+#[cfg(target_os = "macos")]
+fn open_terminal_in(dir: &std::path::Path) -> std::io::Result<()> {
+    std::process::Command::new("open")
+        .args(["-a", "Terminal"])
+        .arg(dir)
+        .spawn()
+        .map(|_| ())
+}
+
+#[cfg(target_os = "windows")]
+fn open_terminal_in(dir: &std::path::Path) -> std::io::Result<()> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+    // Windows Terminal if it's installed, else a plain console.
+    if std::process::Command::new("wt").arg("-d").arg(dir).spawn().is_ok() {
+        return Ok(());
+    }
+    std::process::Command::new("cmd")
+        .creation_flags(CREATE_NEW_CONSOLE)
+        .current_dir(dir)
+        .spawn()
+        .map(|_| ())
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+fn open_terminal_in(dir: &std::path::Path) -> std::io::Result<()> {
+    let attempts: [(&str, &[&str]); 5] = [
+        ("x-terminal-emulator", &[]),
+        ("gnome-terminal", &["--working-directory"]),
+        ("konsole", &["--workdir"]),
+        ("xfce4-terminal", &["--working-directory"]),
+        ("xterm", &[]),
+    ];
+    for (bin, flag) in attempts {
+        let mut cmd = std::process::Command::new(bin);
+        cmd.current_dir(dir);
+        if let [f] = flag {
+            cmd.arg(f).arg(dir);
+        }
+        if cmd.spawn().is_ok() {
+            return Ok(());
+        }
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::NotFound,
+        "no terminal app found",
+    ))
+}
+
 /// Opens a folder inside an added folder in Finder or Explorer.
 #[tauri::command]
 pub async fn folder_open(db: State<'_, Db>, root_id: i64, rel_dir: String) -> AppResult<()> {

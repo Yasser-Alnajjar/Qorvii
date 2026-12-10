@@ -277,7 +277,12 @@ impl Worker {
             return;
         }
         let ignore = self.ignore();
-        let result = scan::apply_changes(&self.db, root_id, paths, &ignore);
+        let mut result = scan::apply_changes(&self.db, root_id, paths, &ignore);
+        if let Err(e) = &result {
+            // Don't leave the list out of date: a full scan catches up.
+            eprintln!("indexer: folder {root_id}: {e}; rescanning");
+            result = scan::full_scan(&self.db, root_id, &ignore, &mut |_| {});
+        }
         let quiet = matches!(&result, Ok(Outcome::Done(s))
             if s.added + s.updated + s.moved + s.missing + s.ignored_removed + s.purged == 0);
         if !quiet {

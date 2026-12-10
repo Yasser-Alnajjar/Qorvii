@@ -348,6 +348,26 @@ fn apply_entry(
         return Ok(());
     }
 
+    // A row can already hold this path when `existing` is stale (something
+    // else wrote to the table meanwhile). Update it instead of colliding.
+    let occupant: Option<i64> = tx
+        .query_row(
+            "SELECT id FROM files WHERE root_id = ?1 AND rel_path = ?2",
+            params![root_id, e.rel_path],
+            |r| r.get(0),
+        )
+        .ok();
+    if let Some(id) = occupant {
+        tx.execute(
+            "UPDATE files SET size = ?2, mtime = ?3, file_key = ?4, quick_hash = ?5,
+                    missing_since = NULL
+             WHERE id = ?1",
+            params![id, e.size, e.mtime, e.file_key, hash],
+        )?;
+        stats.updated += 1;
+        return Ok(());
+    }
+
     if let Some((id, old)) = find_moved(tx, root_id, root_path, e, hash.as_deref())? {
         tx.execute(
             "UPDATE files SET rel_path = ?2, name = ?3, ext = ?4, size = ?5, mtime = ?6,

@@ -429,6 +429,8 @@ export const api = {
   /** Opens with the default app. Fails for missing files and offline folders. */
   fileOpen: (id: number) => call<void>("file_open", { id }),
   fileReveal: (id: number) => call<void>("file_reveal", { id }),
+  /** Opens a terminal in the folder the file is in. */
+  fileOpenTerminal: (id: number) => call<void>("file_open_terminal", { id }),
   /** Opens a folder inside an added folder in Finder or Explorer. */
   folderOpen: (rootId: number, relDir: string) => call<void>("folder_open", { rootId, relDir }),
   folderReveal: (rootId: number, relDir: string) => call<void>("folder_reveal", { rootId, relDir }),

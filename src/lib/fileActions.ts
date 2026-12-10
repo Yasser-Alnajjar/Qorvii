@@ -13,6 +13,7 @@ export function fail(e: unknown) {
 
 export const openFile = (f: FileRow) => api.fileOpen(f.id).catch(fail);
 export const revealFile = (f: FileRow) => api.fileReveal(f.id).catch(fail);
+export const openTerminal = (f: FileRow) => api.fileOpenTerminal(f.id).catch(fail);
 export const copyPath = (f: FileRow) =>
   navigator.clipboard.writeText(f.path).then(() => toast("Path copied"), fail);
 
