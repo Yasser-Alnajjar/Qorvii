@@ -18,6 +18,25 @@ export function setLastBatch(b: LastBatch | null) {
   emit();
 }
 
+// Batches that have been put back, so a screen still showing their result
+// (the Organize tab) can tell it is out of date when the Undo bar did it.
+let undone: ReadonlySet<number> = new Set();
+
+export function markUndone(batches: number[]) {
+  undone = new Set([...undone, ...batches]);
+  emit();
+}
+
+export function useUndone() {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => undone,
+  );
+}
+
 export function useLastBatch() {
   return useSyncExternalStore(
     (l) => {

@@ -104,7 +104,7 @@
 
 /* Table */
 .ftable {
-  --cols: minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 1.3fr) 72px 110px 80px 28px;
+  --cols: minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 1.3fr) 72px 100px 80px 28px;
   flex: 1;
   min-height: 180px;
   border: 1px solid var(--rule);
@@ -115,7 +115,7 @@
 }
 
 .ftable.with-ws {
-  --cols: minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(0, 1.1fr) 72px 110px 80px 28px;
+  --cols: minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(96px, 1.1fr) 72px 100px 80px 28px;
 }
 
 .ftable:not(.with-ws) .fcell-ws {
@@ -133,7 +133,7 @@
 .frow {
   display: grid;
   grid-template-columns: var(--cols);
-  gap: 16px;
+  gap: 12px;
   align-items: center;
   padding: 0 10px 0 16px;
 }
@@ -772,6 +772,40 @@ button.tag-chip:hover {
   border-radius: var(--radius-lg);
   background: var(--bg);
   overflow-y: auto;
+}
+
+/* In a narrow files area the path is the first thing to go: the name, tags
+   and state matter more, and the path is in the details panel anyway. */
+@container files (max-width: 819px) {
+  .ftable {
+    --cols: minmax(0, 2fr) minmax(0, 1.2fr) 72px 92px 72px 28px;
+  }
+
+  .ftable.with-ws {
+    --cols: minmax(0, 2fr) minmax(0, 1.1fr) minmax(88px, 1fr) 72px 92px 72px 28px;
+  }
+
+  .ftable .col-loc,
+  .ftable .fcell-loc {
+    display: none;
+  }
+}
+
+/* Narrower still (the 900px window): the name needs the room more than the
+   tags do, and tags are listed in the details panel. */
+@container files (max-width: 679px) {
+  .ftable {
+    --cols: minmax(0, 1fr) 72px 92px 72px 28px;
+  }
+
+  .ftable.with-ws {
+    --cols: minmax(0, 1fr) minmax(88px, 0.6fr) 72px 92px 72px 28px;
+  }
+
+  .ftable .col-tags,
+  .ftable .fcell-tags {
+    display: none;
+  }
 }
 
 @container files (max-width: 939px) {

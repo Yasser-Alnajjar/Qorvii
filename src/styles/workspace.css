@@ -71,12 +71,15 @@
 
 .page-header-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 8px;
 }
 
+/* The title keeps at least this much room: beside the buttons when the
+   window is wide, above them (they wrap) at the 900px minimum. */
 .page-header-text {
-  flex: 1;
+  flex: 1 1 260px;
   min-width: 0;
   margin-right: 8px;
 }

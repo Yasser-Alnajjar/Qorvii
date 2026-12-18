@@ -31,8 +31,8 @@ type Props = {
 
 const COLUMNS: { key: SortKey | null; label: string; className?: string }[] = [
   { key: "name", label: "Name" },
-  { key: "location", label: "Location" },
-  { key: null, label: "Tags" },
+  { key: "location", label: "Location", className: "col-loc" },
+  { key: null, label: "Tags", className: "col-tags" },
 ];
 
 /**

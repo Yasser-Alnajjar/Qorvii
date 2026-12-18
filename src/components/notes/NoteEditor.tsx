@@ -116,7 +116,7 @@ function LoadedNote({ note, onDelete, chrome }: { note: Note; onDelete: () => vo
                 {current.name}
               </span>
             ) : (
-              <span className="task-placeholder">No workspace</span>
+              <span className="note-ws-none">No workspace</span>
             )}
           </SelectTrigger>
           <SelectContent>

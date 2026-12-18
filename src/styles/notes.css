@@ -104,15 +104,16 @@
 
 .note-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
   padding: 10px 20px;
   border-bottom: 1px solid var(--rule);
 }
 
 .note-title {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 160px;
+  min-width: 160px;
   height: 34px;
   padding: 0 8px;
   border: 1px solid transparent;
@@ -478,8 +479,13 @@
 }
 
 /* Workspace picker in the note's title bar */
+.note-ws-none {
+  color: var(--muted);
+}
+
 .note-ws {
   width: auto;
+  min-width: 150px;
   max-width: 200px;
   flex: none;
 }
