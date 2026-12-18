@@ -2,6 +2,7 @@ import { createMemoryRouter, Navigate } from "react-router";
 import { Shell } from "../components/Shell";
 import { WorkspacePage } from "../pages/WorkspacePage";
 import { FolderPage } from "../pages/FolderPage";
+import { AllFilesPage } from "../pages/AllFilesPage";
 import { PinnedPage } from "../pages/PinnedPage";
 import { HomePage } from "../pages/HomePage";
 import { TasksPage } from "../pages/TasksPage";
@@ -23,6 +24,7 @@ export const router = createMemoryRouter(
         { path: "notes", element: <NotesPage /> },
         { path: "workspaces/:id/:tab?", element: <WorkspacePage /> },
         { path: "folders/:id/:tab?", element: <FolderPage /> },
+        { path: "files", element: <AllFilesPage /> },
         { path: "pinned", element: <PinnedPage /> },
         { path: "scripts", element: <ScriptsPage /> },
         { path: "rules", element: <RulesPage /> },

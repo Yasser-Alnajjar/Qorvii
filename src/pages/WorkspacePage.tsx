@@ -13,9 +13,13 @@ import { ArchiveIcon, FolderPlusIcon, PencilIcon, SparkleIcon, TrashIcon } from 
 import { Modal } from "../components/Modal";
 import { EnvEditor } from "./workspace/EnvEditor";
 import { WorkspaceScripts } from "./workspace/WorkspaceScripts";
-import { OrganizeDialog } from "../components/organize/OrganizeDialog";
+import { WorkspaceTasks } from "./workspace/WorkspaceTasks";
+import { NotesView } from "./NotesPage";
+import { useNotes } from "../lib/notes";
+import { useTasks } from "../lib/tasks";
+import { WorkspaceOrganize } from "./workspace/WorkspaceOrganize";
 
-const TABS = ["files", "scripts", "notes", "env"] as const;
+const TABS = ["files", "organize", "scripts", "tasks", "notes", "env"] as const;
 type Tab = (typeof TABS)[number];
 
 const tabClass = ({ isActive }: { isActive: boolean }) => (isActive ? "tab active" : "tab");
@@ -51,8 +55,10 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
   const setArchived = useSetArchived();
   const link = useLinkFolder();
   const roots = useRoots();
+  const openTasks = (useTasks().data ?? []).filter((t) => t.workspace_id === ws.id && t.status !== "done").length;
+  const navigate = useNavigate();
+  const noteCount = (useNotes().data ?? []).filter((n) => n.workspace_id === ws.id).length;
   const base = `/workspaces/${ws.id}`;
-  const [organizing, setOrganizing] = useState(false);
   const hasManaged = !!roots.data?.some((r) => r.mode === "managed" && r.online);
 
   async function addFolder() {
@@ -120,7 +126,7 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
           </button>
           <button
             className="btn primary"
-            onClick={() => setOrganizing(true)}
+            onClick={() => navigate(`${base}/organize`)}
             disabled={!hasManaged}
             title={
               hasManaged
@@ -137,11 +143,17 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
           <NavLink to={base} end className={tabClass}>
             Files
           </NavLink>
+          <NavLink to={`${base}/organize`} className={tabClass}>
+            Organize
+          </NavLink>
           <NavLink to={`${base}/scripts`} className={tabClass}>
             Scripts{ws.script_count > 0 && <span className="tab-count">{ws.script_count}</span>}
           </NavLink>
+          <NavLink to={`${base}/tasks`} className={tabClass}>
+            Tasks{openTasks > 0 && <span className="tab-count">{openTasks}</span>}
+          </NavLink>
           <NavLink to={`${base}/notes`} className={tabClass}>
-            Notes
+            Notes{noteCount > 0 && <span className="tab-count">{noteCount}</span>}
           </NavLink>
           <NavLink to={`${base}/env`} className={tabClass}>
             Env{ws.env.length > 0 && <span className="tab-count">{ws.env.length}</span>}
@@ -149,7 +161,15 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
         </nav>
       </header>
 
-      <div className={tab === "files" ? "page-body fill" : tab === "scripts" ? "page-body fill flush" : "page-body"}>
+      <div
+        className={
+          tab === "files" || tab === "tasks"
+            ? "page-body fill"
+            : tab === "notes" || tab === "scripts"
+              ? "page-body fill flush"
+              : "page-body"
+        }
+      >
         {ws.archived && (
           <div className="banner" role="status">
             <ArchiveIcon size={15} />
@@ -170,20 +190,15 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
         )}
 
         {tab === "files" && <WorkspaceFiles ws={ws} onAddFolder={addFolder} />}
+        {tab === "organize" && <WorkspaceOrganize ws={ws} />}
         {tab === "scripts" && <WorkspaceScripts ws={ws} />}
-        {tab === "notes" && <div className="empty-state">Notes arrive in a later milestone.</div>}
+        {tab === "tasks" && <WorkspaceTasks ws={ws} />}
+        {tab === "notes" && <NotesView workspace={ws} />}
         {tab === "env" && <EnvEditor ws={ws} />}
       </div>
 
       {deleting && <DeleteDialog ws={ws} onClose={() => setDeleting(false)} />}
       {editing && <WorkspaceDialog workspace={ws} onClose={() => setEditing(false)} />}
-      {organizing && (
-        <OrganizeDialog
-          scope={{ workspace_id: ws.id }}
-          title={ws.name}
-          onClose={() => setOrganizing(false)}
-        />
-      )}
     </>
   );
 }

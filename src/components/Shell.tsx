@@ -7,6 +7,7 @@ import { SearchPalette } from "./search/SearchPalette";
 import { dismissToast, useToast } from "../lib/toast";
 import { modKey, openSearch, toggleSearch } from "../lib/search";
 import { queryKeys, useRoots, useWorkspaces } from "../lib/queries";
+import { UndoBar } from "./organize/UndoBar";
 import { ContextMenuHost } from "./ContextMenu";
 import { useDeadlineAlerts } from "../lib/deadlines";
 import { Welcome, WELCOMED_KEY } from "./Welcome";
@@ -75,6 +76,7 @@ export function Shell() {
         {firstRun ? <Welcome onDone={dismissWelcome} /> : <Outlet />}
       </main>
       <SearchPalette />
+      <UndoBar />
       <ToastHost />
       <ContextMenuHost />
     </div>

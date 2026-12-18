@@ -326,3 +326,11 @@
   outline: none;
   box-shadow: none;
 }
+
+/* The Tasks tab inside a workspace: same spacing as the Tasks page, in the tab's own body. */
+.workspace-tasks {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}

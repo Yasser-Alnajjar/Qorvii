@@ -23,9 +23,12 @@ const KINDS: { kind: NoteKind; name: string; hint: string; Icon: typeof NoteIcon
 export function NewNoteDialog({
   onClose,
   onCreated,
+  workspaceId = null,
 }: {
   onClose: () => void;
   onCreated: (first: Note) => void;
+  /** Where new notes go; none by default. */
+  workspaceId?: number | null;
 }) {
   const create = useCreateNote();
   const [kind, setKind] = useState<NoteKind>("markdown");
@@ -41,7 +44,7 @@ export function NewNoteDialog({
     if (!name || busy) return;
     setError(null);
     create.mutate(
-      { title: name, kind },
+      { title: name, kind, workspace_id: workspaceId },
       { onSuccess: (n) => (onCreated(n), onClose()), onError: (err) => setError(err.message) },
     );
   }
@@ -60,7 +63,7 @@ export function NewNoteDialog({
       }
       const made: Note[] = [];
       for (const n of notes) {
-        made.push(await create.mutateAsync({ title: n.title, kind: "markdown", body: n.body }));
+        made.push(await create.mutateAsync({ title: n.title, kind: "markdown", body: n.body, workspace_id: workspaceId }));
       }
       onCreated(made[0]);
       onClose();

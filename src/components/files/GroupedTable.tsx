@@ -4,7 +4,7 @@ import { PAGE_SIZE, useDirs, useFileRows, useFileTotal } from "../../lib/files";
 import { plural } from "../../lib/format";
 import { useRoots, useWorkspaces } from "../../lib/queries";
 import { ChevronRightIcon, FolderIcon } from "../icons";
-import { Row, TableHead } from "./FileTable";
+import { Row, TableHead, type OnSelect } from "./FileTable";
 import { ForgetFolderDialog } from "./ForgetFolderDialog";
 
 const INDENT = 20;
@@ -65,6 +65,8 @@ type Shared = {
   showWorkspace: boolean;
   onTag: (t: string) => void;
   openMenu: (f: FileRow, x: number, y: number) => void;
+  onSelect?: OnSelect;
+  selectedIds?: ReadonlySet<number>;
   wsById: Map<number, Workspace>;
   toggled: Set<string>;
   toggle: (key: string) => void;
@@ -83,6 +85,8 @@ export function GroupedTable({
   showWorkspace,
   onTag,
   openMenu,
+  onSelect,
+  selectedIds,
   empty,
 }: {
   filter: FileFilter;
@@ -91,6 +95,8 @@ export function GroupedTable({
   showWorkspace: boolean;
   onTag: (t: string) => void;
   openMenu: (f: FileRow, x: number, y: number) => void;
+  onSelect?: OnSelect;
+  selectedIds?: ReadonlySet<number>;
   empty: ReactNode;
 }) {
   const dirs = useDirs(filter);
@@ -108,7 +114,7 @@ export function GroupedTable({
       return next;
     });
 
-  const shared: Shared = { filter, sort, showWorkspace, onTag, openMenu, wsById, toggled, toggle, onForget: setForgetting };
+  const shared: Shared = { filter, sort, showWorkspace, onTag, openMenu, onSelect, selectedIds, wsById, toggled, toggle, onForget: setForgetting };
   const nothing = dirs.data && !dirs.isPlaceholderData && tree.length === 0;
 
   return (
@@ -209,6 +215,8 @@ function DirFiles({ node, depth, s }: { node: Node; depth: number; s: Shared }) 
             showWorkspace={s.showWorkspace}
             onTag={s.onTag}
             openMenu={s.openMenu}
+            onSelect={s.onSelect ? (file, ev) => s.onSelect!(file, { meta: ev.meta, shift: ev.shift }) : undefined}
+            selected={s.selectedIds?.has(f.id) ?? false}
             index={i}
             indent={depth}
           />

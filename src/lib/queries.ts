@@ -26,6 +26,20 @@ export function useAppInfo() {
   return useQuery({ queryKey: queryKeys.appInfo, queryFn: api.appInfo, staleTime: Infinity });
 }
 
+/**
+ * AI tools connected right now. Each running MCP server touches a file every
+ * few seconds, so this looks again on a timer; a tool that quits drops out
+ * within half a minute.
+ */
+export function useMcpStatus() {
+  return useQuery({
+    queryKey: ["mcp", "status"],
+    queryFn: api.mcpStatus,
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
 /** Every workspace, active and archived, sorted by name. */
 export function useWorkspaces() {
   return useQuery({ queryKey: queryKeys.workspaces, queryFn: api.workspaceList });

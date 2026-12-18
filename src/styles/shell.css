@@ -127,7 +127,7 @@
   margin-top: auto;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 8px;
 }
 
 .status-line {
@@ -228,4 +228,32 @@
   padding: 32px;
   text-align: center;
   color: var(--muted);
+}
+
+/* Whether an AI tool is connected */
+.mcp-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.mcp-status:hover {
+  color: var(--ink);
+}
+
+.mcp-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  border: 1px solid var(--muted);
+}
+
+.mcp-dot.on {
+  border-color: var(--acc);
+  background: var(--acc);
 }

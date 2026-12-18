@@ -108,6 +108,15 @@ function ScriptRow({
           </>
         )}
         {s.available ? platformsText(s.platforms) : <span className="warn-text">{s.unavailable_reason}</span>}
+        {s.last_run && s.last_run.status !== "running" && (
+          <>
+            {" · "}
+            <span className={s.last_run.status === "ok" ? undefined : "warn-text"}>
+              {STATUS_TEXT[s.last_run.status]}
+              {s.last_run.duration_ms !== null && ` ${formatDuration(s.last_run.duration_ms)}`}
+            </span>
+          </>
+        )}
       </span>
     </button>
   );

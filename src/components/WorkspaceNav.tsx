@@ -2,7 +2,8 @@ import { useState } from "react";
 import { NavLink, useMatch, useNavigate } from "react-router";
 import type { Workspace } from "../lib/api";
 import { useWorkspaces } from "../lib/queries";
-import { ChevronRightIcon, PlusIcon } from "./icons";
+import { useFacets } from "../lib/files";
+import { ChevronRightIcon, FolderIcon, PlusIcon } from "./icons";
 import { WorkspaceDialog } from "./WorkspaceDialog";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
@@ -15,6 +16,7 @@ export function WorkspaceNav() {
   const [archivedOpen, setArchivedOpen] = useState(false);
   const navigate = useNavigate();
   const match = useMatch("/workspaces/:id/*");
+  const all = useFacets({});
 
   const active = data?.filter((w) => !w.archived) ?? [];
   const archived = data?.filter((w) => w.archived) ?? [];
@@ -45,7 +47,16 @@ export function WorkspaceNav() {
           No workspaces yet · Create one
         </button>
       ) : (
-        active.map((w) => <WorkspaceLink key={w.id} ws={w} />)
+        <>
+          <NavLink to="/files" className={navClass} title="Every file, in any workspace or none">
+            <FolderIcon size={15} />
+            <span className="nav-label">All Workspaces</span>
+            {!!all.data?.total && <span className="count">{all.data.total.toLocaleString()}</span>}
+          </NavLink>
+          {active.map((w) => (
+            <WorkspaceLink key={w.id} ws={w} />
+          ))}
+        </>
       )}
 
       {archived.length > 0 && (

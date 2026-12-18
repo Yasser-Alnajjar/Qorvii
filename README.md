@@ -8,7 +8,7 @@ Stack: Tauri 2 · Rust · React + Vite + TypeScript · SQLite + FTS5.
 
 If you work with several companies or clients, your files end up scattered across folders, disks and sync services, mixed with personal files, and your deploy scripts and to-dos live somewhere else again. Qorvii gives each company its own **workspace** and ties everything for that company together, **without copying or moving a single file** unless you ask it to.
 
-You give the app access to folders. It indexes them (names, paths, sizes, dates, never contents) and lets you link files to workspaces. All the extra information (workspaces, tags, pins, notes) lives in a local SQLite database. Everything works offline.
+You give the app access to folders. It indexes them (names, paths, sizes and dates; it reads a small part of each file only to recognize it after a move or rename) and lets you link files to workspaces. All the extra information (workspaces, tags, pins, notes) lives in a local SQLite database. Everything works offline.
 
 ### Workspaces
 

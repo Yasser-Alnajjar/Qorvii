@@ -370,3 +370,131 @@
 .rule-priority {
   font-size: 12.5px;
 }
+
+/* Stays up after an Organize, above the toast. */
+.undo-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 68px;
+  transform: translateX(-50%);
+  z-index: 99;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(560px, calc(100vw - 48px));
+  padding: 8px 10px 8px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+}
+
+/* Organize as a workspace tab */
+.organize-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.organize-tab .organize-head p {
+  margin: 0;
+}
+
+.organize-split {
+  container: organize / inline-size;
+  display: grid;
+  grid-template-columns: minmax(180px, 250px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.organize-tab .organize-rows {
+  max-height: 52vh;
+}
+
+.organize-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  max-height: 52vh;
+  overflow: auto;
+}
+
+.tree-row {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+}
+
+.tree-row.active,
+.organize-tree > .tree-node.active {
+  background: var(--hi);
+}
+
+.tree-chev {
+  flex: none;
+  width: 16px;
+  height: 26px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tree-node {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+}
+
+.tree-node:hover {
+  background: color-mix(in srgb, var(--hi) 60%, transparent);
+}
+
+.tree-row.active .tree-node,
+.tree-node.active {
+  color: var(--acc);
+  font-weight: 600;
+}
+
+.tree-node .count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+@media (max-width: 1099px) {
+  .organize-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .organize-tree {
+    max-height: 180px;
+  }
+}
+
+.tree-chev .chev {
+  transition: transform 0.12s;
+}
+
+.tree-chev .chev.open {
+  transform: rotate(90deg);
+}

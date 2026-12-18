@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Switch } from "@/components/ui/switch";
-import { useAppInfo } from "../lib/queries";
+import { useAppInfo, useMcpStatus } from "../lib/queries";
 import { toast } from "../lib/toast";
 
 type Target = "claude-code" | "json";
@@ -24,6 +24,7 @@ function shellWord(s: string) {
  */
 export function AiToolsCard() {
   const info = useAppInfo();
+  const connected = useMcpStatus().data;
   const [target, setTarget] = useState<Target>("claude-code");
   const [readOnly, setReadOnly] = useState(false);
   const exe = info.data?.exe_path;
@@ -51,6 +52,13 @@ export function AiToolsCard() {
         Let Claude Code, Claude Desktop, Cursor or any tool that supports MCP read your notes and tasks, and add notes,
         diagrams and tasks. It runs on this computer; the tool starts it when it needs it and nothing is uploaded.
       </p>
+      {connected && (
+        <p className="ai-hint" role="status">
+          {connected.length === 0
+            ? "No AI tool is connected right now."
+            : `${connected.length === 1 ? "1 AI tool is" : `${connected.length} AI tools are`} connected now${connected.every((c) => c.read_only) ? ", read only" : ""}.`}
+        </p>
+      )}
       <div className="settings-row">
         <div className="segmented" role="radiogroup" aria-label="AI tool">
           {TARGETS.map((t) => (

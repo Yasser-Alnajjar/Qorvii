@@ -2,9 +2,14 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import type { Note, NotePatch } from "../../lib/api";
 import { KIND_LABELS, useNote, useUpdateNote } from "../../lib/notes";
 import { toast } from "../../lib/toast";
+import { useWorkspaces } from "../../lib/queries";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { ExpandIcon, PanelIcon, ShrinkIcon, TrashIcon } from "../icons";
 import { MOD } from "../../lib/search";
+
+/** Radix selects can't hold an empty value, so "no workspace" is this. */
+const NONE = "none";
 
 const DiagramEditor = lazy(() => import("./DiagramEditor"));
 
@@ -35,6 +40,10 @@ export function NoteEditor({ id, onDelete, chrome }: { id: number; onDelete: () 
 function LoadedNote({ note, onDelete, chrome }: { note: Note; onDelete: () => void; chrome: NoteChrome }) {
   const update = useUpdateNote();
   const save = update.mutateAsync;
+  const workspaces = useWorkspaces().data ?? [];
+  const current = workspaces.find((w) => w.id === note.workspace_id);
+  // An archived workspace is offered only to the note already in it.
+  const choices = workspaces.filter((w) => !w.archived || w.id === note.workspace_id);
   const [title, setTitle] = useState(note.title);
   const [state, setState] = useState<SaveState>("saved");
   const pending = useRef<NotePatch>({});
@@ -96,6 +105,30 @@ function LoadedNote({ note, onDelete, chrome }: { note: Note; onDelete: () => vo
           onBlur={commitTitle}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         />
+        <Select
+          value={note.workspace_id === null ? NONE : String(note.workspace_id)}
+          onValueChange={(v) => queue({ workspace_id: v === NONE ? null : Number(v) }, 0)}
+        >
+          <SelectTrigger className="note-ws" aria-label="Workspace" title="Workspace this note belongs to">
+            {current ? (
+              <span className="task-ws">
+                <span className="ws-dot" style={{ background: current.color ?? "var(--muted)" }} />
+                {current.name}
+              </span>
+            ) : (
+              <span className="task-placeholder">No workspace</span>
+            )}
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NONE}>No workspace</SelectItem>
+            {choices.map((w) => (
+              <SelectItem key={w.id} value={String(w.id)}>
+                {w.name}
+                {w.archived ? " (archived)" : ""}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <span className="note-kind">{KIND_LABELS[note.kind]}</span>
         <span className={`save-state ${state}`} role="status">
           {SAVE_LABELS[state]}

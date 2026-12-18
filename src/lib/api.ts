@@ -40,6 +40,14 @@ export type AppInfo = {
   exe_path: string;
 };
 
+/** An AI tool's MCP server that is running right now. */
+export type McpClient = {
+  pid: number;
+  /** Seconds since the Unix epoch. */
+  started_at: number;
+  read_only: boolean;
+};
+
 export type EnvVar = { key: string; value: string };
 
 export type Workspace = {
@@ -226,6 +234,8 @@ export type Note = {
   title: string;
   kind: NoteKind;
   body: string;
+  /** The workspace it belongs to, if any. */
+  workspace_id: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -233,8 +243,9 @@ export type Note = {
 /** A note without its body; `preview` is the first words of a Markdown note. */
 export type NoteSummary = Omit<Note, "body"> & { preview: string };
 
-export type NewNote = { title: string; kind: NoteKind; body?: string };
-export type NotePatch = { title?: string; body?: string };
+export type NewNote = { title: string; kind: NoteKind; body?: string; workspace_id?: number | null };
+/** `workspace_id: null` takes the note out of its workspace; leaving it out keeps it. */
+export type NotePatch = { title?: string; body?: string; workspace_id?: number | null };
 
 export type TaskHit = {
   id: number;
@@ -420,6 +431,7 @@ export type Settings = {
 
 export const api = {
   appInfo: () => call<AppInfo>("app_info"),
+  mcpStatus: () => call<McpClient[]>("mcp_status"),
 
   workspaceList: () => call<Workspace[]>("workspace_list"),
   workspaceCreate: (input: NewWorkspace) => call<Workspace>("workspace_create", { input }),

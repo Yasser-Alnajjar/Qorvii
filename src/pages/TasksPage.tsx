@@ -19,7 +19,13 @@ import { PlusIcon, TrashIcon } from "../components/icons";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { isLate, isNearing, useAlertPrefs } from "../lib/deadlines";
 import { StatusIcon } from "../components/tasks/StatusIcon";
 
@@ -40,11 +46,19 @@ const PRIORITIES: Priority[] = [3, 2, 1];
 const NONE = "none";
 
 function matchesStatus(t: Task, f: StatusFilter) {
-  return f === "all" ? true : f === "open" ? t.status !== "done" : t.status === f;
+  return f === "all"
+    ? true
+    : f === "open"
+      ? t.status !== "done"
+      : t.status === f;
 }
 
 function matchesWs(t: Task, f: WsFilter) {
-  return f === "all" ? true : f === "none" ? t.workspace_id === null : t.workspace_id === f;
+  return f === "all"
+    ? true
+    : f === "none"
+      ? t.workspace_id === null
+      : t.workspace_id === f;
 }
 
 const fail = (e: Error) => toast(e.message, { error: true });
@@ -60,11 +74,15 @@ export function TasksPage() {
   const [focus, setFocus] = useState<number | null>(null);
 
   const all = useMemo(() => tasks.data ?? [], [tasks.data]);
-  const wsById = useMemo(() => new Map((workspaces.data ?? []).map((w) => [w.id, w])), [workspaces.data]);
+  const wsById = useMemo(
+    () => new Map((workspaces.data ?? []).map((w) => [w.id, w])),
+    [workspaces.data],
+  );
   const active = (workspaces.data ?? []).filter((w) => !w.archived);
 
   // A task opened from search: show it, whatever the filters hid.
-  const focusTask = (location.state as { focusTask?: number } | null)?.focusTask;
+  const focusTask = (location.state as { focusTask?: number } | null)
+    ?.focusTask;
   const [handled, setHandled] = useState<number | undefined>(undefined);
   if (focusTask !== handled) {
     setHandled(focusTask);
@@ -76,11 +94,13 @@ export function TasksPage() {
   }
   // Clear it, so opening the same task from search again works.
   useEffect(() => {
-    if (focusTask !== undefined) navigate(location.pathname, { replace: true, state: null });
+    if (focusTask !== undefined)
+      navigate(location.pathname, { replace: true, state: null });
   }, [focusTask, location.pathname, navigate]);
 
   const inWs = all.filter((t) => matchesWs(t, wsFilter));
-  const count = (f: StatusFilter) => inWs.filter((t) => matchesStatus(t, f)).length;
+  const count = (f: StatusFilter) =>
+    inWs.filter((t) => matchesStatus(t, f)).length;
   const rows = inWs.filter((t) => matchesStatus(t, status)).sort(compareTasks);
   const doneCount = all.filter((t) => t.status === "done").length;
 
@@ -88,7 +108,10 @@ export function TasksPage() {
     <>
       <header className="page-header">
         <h1>Tasks</h1>
-        <p>One list of your own. A task can carry a workspace label or stand alone.</p>
+        <p>
+          One list of your own. A task can carry a workspace label or stand
+          alone.
+        </p>
       </header>
       <div className="page-body fill tasks-body">
         <div className="tasks-toolbar">
@@ -105,17 +128,31 @@ export function TasksPage() {
               </button>
             ))}
           </div>
-          <div className="chip-bar tasks-ws-filter" role="group" aria-label="Workspace">
+          <div
+            className="chip-bar tasks-ws-filter"
+            role="group"
+            aria-label="Workspace"
+          >
             <WsChip on={wsFilter === "all"} onClick={() => setWsFilter("all")}>
               Any workspace
             </WsChip>
             {active.map((w) => (
-              <WsChip key={w.id} on={wsFilter === w.id} onClick={() => setWsFilter(w.id)}>
-                <span className="ws-dot" style={{ background: w.color ?? "var(--muted)" }} />
+              <WsChip
+                key={w.id}
+                on={wsFilter === w.id}
+                onClick={() => setWsFilter(w.id)}
+              >
+                <span
+                  className="ws-dot"
+                  style={{ background: w.color ?? "var(--muted)" }}
+                />
                 {w.name}
               </WsChip>
             ))}
-            <WsChip on={wsFilter === "none"} onClick={() => setWsFilter("none")}>
+            <WsChip
+              on={wsFilter === "none"}
+              onClick={() => setWsFilter("none")}
+            >
               No workspace
             </WsChip>
           </div>
@@ -125,15 +162,20 @@ export function TasksPage() {
           workspaces={active}
           defaultWs={typeof wsFilter === "number" ? wsFilter : null}
           onAdded={() => {
-            if (status === "done" || status === "in_progress") setStatus("open");
+            if (status === "done" || status === "in_progress")
+              setStatus("open");
           }}
         />
 
         <div className="task-list" role="list" aria-label="Tasks">
-          {tasks.isError && <p className="form-error task-empty">{tasks.error.message}</p>}
+          {tasks.isError && (
+            <p className="form-error task-empty">{tasks.error.message}</p>
+          )}
           {tasks.data && rows.length === 0 && (
             <div className="task-empty">
-              {all.length === 0 ? "No tasks yet. Add one above." : "Nothing here. Add a task above."}
+              {all.length === 0
+                ? "No tasks yet. Add one above."
+                : "Nothing here. Add a task above."}
             </div>
           )}
           {rows.map((t) => (
@@ -155,7 +197,8 @@ export function TasksPage() {
             disabled={doneCount === 0 || clearDone.isPending}
             onClick={() =>
               clearDone.mutate(undefined, {
-                onSuccess: (n) => toast(`Cleared ${n} done ${n === 1 ? "task" : "tasks"}`),
+                onSuccess: (n) =>
+                  toast(`Cleared ${n} done ${n === 1 ? "task" : "tasks"}`),
                 onError: fail,
               })
             }
@@ -168,15 +211,27 @@ export function TasksPage() {
   );
 }
 
-function WsChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+export function WsChip({
+  on,
+  onClick,
+  children,
+}: {
+  on: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
   return (
-    <button className={on ? "chip active" : "chip"} aria-pressed={on} onClick={onClick}>
+    <button
+      className={on ? "chip active" : "chip"}
+      aria-pressed={on}
+      onClick={onClick}
+    >
       {children}
     </button>
   );
 }
 
-function AddTask({
+export function AddTask({
   workspaces,
   defaultWs,
   onAdded,
@@ -203,7 +258,13 @@ function AddTask({
     e.preventDefault();
     if (!title.trim()) return;
     create.mutate(
-      { title, priority, workspace_id: ws, due: due || null, due_time: due && dueTime ? dueTime : null },
+      {
+        title,
+        priority,
+        workspace_id: ws,
+        due: due || null,
+        due_time: due && dueTime ? dueTime : null,
+      },
       {
         onSuccess: () => {
           setTitle("");
@@ -227,8 +288,11 @@ function AddTask({
         aria-label="New task"
         maxLength={300}
       />
-      <Select value={String(priority)} onValueChange={(v) => setPriority(Number(v) as Priority)}>
-        <SelectTrigger className={`w-[120px] pri-${priority}`} aria-label="Priority">
+      <Select
+        value={String(priority)}
+        onValueChange={(v) => setPriority(Number(v) as Priority)}
+      >
+        <SelectTrigger className={`w-30 pri-${priority}`} aria-label="Priority">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -242,8 +306,11 @@ function AddTask({
           ))}
         </SelectContent>
       </Select>
-      <Select value={ws === null ? NONE : String(ws)} onValueChange={(v) => setWs(v === NONE ? null : Number(v))}>
-        <SelectTrigger className="w-[150px]" aria-label="Workspace">
+      <Select
+        value={ws === null ? NONE : String(ws)}
+        onValueChange={(v) => setWs(v === NONE ? null : Number(v))}
+      >
+        <SelectTrigger className="w-37.5" aria-label="Workspace">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -275,7 +342,7 @@ function AddTask({
   );
 }
 
-function TaskRow({
+export function TaskRow({
   task: t,
   ws,
   workspaces,
@@ -296,7 +363,10 @@ function TaskRow({
   const [prefs] = useAlertPrefs();
   const late = isLate(t);
   // Due today (or within the hour you chose, for a timed task): red like High.
-  const urgent = !!t.due && !done && (t.due_time ? isNearing(t, prefs) : daysUntil(t.due) === 0);
+  const urgent =
+    !!t.due &&
+    !done &&
+    (t.due_time ? isNearing(t, prefs) : daysUntil(t.due) === 0);
   const soon = prefs.enabled && !late && !urgent && isNearing(t, prefs);
   const next = NEXT_STATUS[t.status];
 
@@ -311,10 +381,18 @@ function TaskRow({
     update.mutate({ id: t.id, patch: p }, { onError: fail });
 
   // An archived workspace is still shown, so it can be changed.
-  const wsChoices = ws && !workspaces.some((w) => w.id === ws.id) ? [...workspaces, ws] : workspaces;
+  const wsChoices =
+    ws && !workspaces.some((w) => w.id === ws.id)
+      ? [...workspaces, ws]
+      : workspaces;
 
   return (
-    <div ref={ref} role="listitem" data-task-id={t.id} className={`task-row${focused ? " focused" : ""}${done ? " done" : ""}`}>
+    <div
+      ref={ref}
+      role="listitem"
+      data-task-id={t.id}
+      className={`task-row${focused ? " focused" : ""}${done ? " done" : ""}`}
+    >
       <button
         className={t.status === "todo" ? "task-status" : "task-status acc"}
         onClick={() => patch({ status: next })}
@@ -329,23 +407,37 @@ function TaskRow({
           title={t.title}
           onDone={(title) => {
             setEditing(false);
-            if (title !== null && title.trim() && title.trim() !== t.title) patch({ title });
+            if (title !== null && title.trim() && title.trim() !== t.title)
+              patch({ title });
           }}
         />
       ) : (
-        <button className="task-title" onClick={() => setEditing(true)} title="Click to rename">
+        <button
+          className="task-title"
+          onClick={() => setEditing(true)}
+          title="Click to rename"
+        >
           {t.title}
         </button>
       )}
 
       <Select
         value={t.workspace_id === null ? NONE : String(t.workspace_id)}
-        onValueChange={(v) => patch({ workspace_id: v === NONE ? null : Number(v) })}
+        onValueChange={(v) =>
+          patch({ workspace_id: v === NONE ? null : Number(v) })
+        }
       >
-        <SelectTrigger className="task-cell" aria-label="Workspace" title="Workspace">
+        <SelectTrigger
+          className="task-cell"
+          aria-label="Workspace"
+          title="Workspace"
+        >
           {ws ? (
             <span className={ws.archived ? "task-ws archived" : "task-ws"}>
-              <span className="ws-dot" style={{ background: ws.color ?? "var(--muted)" }} />
+              <span
+                className="ws-dot"
+                style={{ background: ws.color ?? "var(--muted)" }}
+              />
               {ws.name}
             </span>
           ) : (
@@ -363,8 +455,15 @@ function TaskRow({
         </SelectContent>
       </Select>
 
-      <Select value={String(t.priority)} onValueChange={(v) => patch({ priority: Number(v) as Priority })}>
-        <SelectTrigger className={`task-cell task-priority pri-${t.priority}`} aria-label="Priority" title="Priority">
+      <Select
+        value={String(t.priority)}
+        onValueChange={(v) => patch({ priority: Number(v) as Priority })}
+      >
+        <SelectTrigger
+          className={`task-cell task-priority pri-${t.priority}`}
+          aria-label="Priority"
+          title="Priority"
+        >
           <PriorityBars priority={t.priority} />
           {PRIORITY_LABELS[t.priority]}
         </SelectTrigger>
@@ -380,13 +479,26 @@ function TaskRow({
         </SelectContent>
       </Select>
 
-      <div className={late || urgent ? "task-due late" : soon ? "task-due soon" : "task-due"} title="Due date">
+      <div
+        className={
+          late || urgent ? "task-due late" : soon ? "task-due soon" : "task-due"
+        }
+        title="Due date"
+      >
         <DatePicker
           variant="cell"
           value={t.due ?? ""}
-          onChange={(v) => patch(v ? { due: v } : { due: null, due_time: null })}
+          onChange={(v) =>
+            patch(v ? { due: v } : { due: null, due_time: null })
+          }
           time={t.due_time ?? ""}
-          onTimeChange={(v) => patch(v && !t.due ? { due: todayIso(), due_time: v } : { due_time: v || null })}
+          onTimeChange={(v) =>
+            patch(
+              v && !t.due
+                ? { due: todayIso(), due_time: v }
+                : { due_time: v || null },
+            )
+          }
           className="task-due-btn"
         />
       </div>
@@ -408,7 +520,13 @@ function TaskRow({
   );
 }
 
-function TitleEditor({ title, onDone }: { title: string; onDone: (title: string | null) => void }) {
+function TitleEditor({
+  title,
+  onDone,
+}: {
+  title: string;
+  onDone: (title: string | null) => void;
+}) {
   const [value, setValue] = useState(title);
   return (
     <Input
@@ -435,8 +553,14 @@ function PriorityBars({ priority }: { priority: Priority }) {
   return (
     <span className="pri-bars" aria-hidden="true">
       <span className="on" style={{ height: 6 }} />
-      <span className={priority >= 2 ? "on" : undefined} style={{ height: 9 }} />
-      <span className={priority >= 3 ? "on" : undefined} style={{ height: 12 }} />
+      <span
+        className={priority >= 2 ? "on" : undefined}
+        style={{ height: 9 }}
+      />
+      <span
+        className={priority >= 3 ? "on" : undefined}
+        style={{ height: 12 }}
+      />
     </span>
   );
 }

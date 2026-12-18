@@ -1,11 +1,13 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Category, FileFilter, FileRow, FileSort } from "../../lib/api";
 import { CATEGORY_LABELS, useFacets, useForgetMatching } from "../../lib/files";
 import { plural } from "../../lib/format";
 import { toast } from "../../lib/toast";
 import { Modal } from "../Modal";
 import { FolderIcon, XIcon } from "../icons";
-import { FileTable } from "./FileTable";
+import { FileInspector } from "./FileInspector";
+import { FileTable, type OnSelect } from "./FileTable";
+import { BulkInspector } from "./BulkInspector";
 import { GroupedTable } from "./GroupedTable";
 
 const GROUP_KEY = "qorvii.files.groupByFolder";
@@ -54,9 +56,41 @@ export function FilesView({
   const [category, setCategory] = useState<Category | null>(null);
   const [tag, setTag] = useState<string | null>(null);
   const [sort, setSort] = useState<FileSort>({ key: "modified", desc: true });
+  // The selection belongs to the list it was made in: another filter starts clean.
+  const [sel, setSel] = useState<{ key: string; files: FileRow[] }>({ key: "", files: [] });
 
   const base: FileFilter = { ...scope, ...(tag ? { tag } : {}) };
   const filter: FileFilter = { ...base, ...(category ? { category } : {}) };
+  const listKey = JSON.stringify(filter);
+  const selection = sel.key === listKey ? sel.files : [];
+  const selectedIds = new Set(selection.map((f) => f.id));
+  const clearSelection = () => setSel({ key: listKey, files: [] });
+
+  // Esc closes the details, unless a menu or dialog is open and wants the key.
+  const open = selection.length > 0;
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector("dialog[open], .menu")) {
+        setSel({ key: listKey, files: [] });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, listKey]);
+
+  /** Click picks one; Ctrl/⌘-click adds or removes; Shift-click picks the range from the last click. */
+  const onSelect: OnSelect = (file, ev) =>
+    setSel((prev) => {
+      const cur = prev.key === listKey ? prev.files : [];
+      const has = cur.some((f) => f.id === file.id);
+      let files: FileRow[];
+      if (ev.shift && ev.range) files = ev.range;
+      else if (ev.meta || ev.shift) files = has ? cur.filter((f) => f.id !== file.id) : [...cur, file];
+      else files = cur.length === 1 && has ? cur : [file];
+      return { key: listKey, files };
+    });
+
   const facets = useFacets(base);
   const forget = useForgetMatching();
   const [confirming, setConfirming] = useState(false);
@@ -89,9 +123,12 @@ export function FilesView({
     showWorkspace,
     onTag,
     openMenu,
+    onSelect,
+    selectedIds,
   };
 
   return (
+    <div className="files-split">
     <div className="files-view">
       <div className="chip-bar" role="toolbar" aria-label="Filter files">
         <button
@@ -188,6 +225,9 @@ export function FilesView({
           empty={tag || active ? "No files match these filters." : empty}
         />
       )}
+    </div>
+    {selection.length === 1 && <FileInspector file={selection[0]} onClose={clearSelection} />}
+    {selection.length > 1 && <BulkInspector files={selection} onClose={clearSelection} />}
     </div>
   );
 }

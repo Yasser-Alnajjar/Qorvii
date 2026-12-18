@@ -104,7 +104,7 @@
 
 /* Table */
 .ftable {
-  --cols: minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 1.3fr) 110px 80px 28px;
+  --cols: minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 1.3fr) 72px 110px 80px 28px;
   flex: 1;
   min-height: 180px;
   border: 1px solid var(--rule);
@@ -115,7 +115,7 @@
 }
 
 .ftable.with-ws {
-  --cols: minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(0, 1.1fr) 110px 80px 28px;
+  --cols: minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(0, 1.1fr) 72px 110px 80px 28px;
 }
 
 .ftable:not(.with-ws) .fcell-ws {
@@ -393,27 +393,68 @@ button.tag-chip:hover {
 }
 
 /* Linked folders strip */
-.linked-folders {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.folder-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
 }
 
-.linked-folder {
-  display: inline-flex;
+.folder-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 8px 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+}
+
+.folder-card-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.folder-card:has(.folder-card-main:hover) {
+  border-color: var(--acc);
+}
+
+.folder-card-top {
+  display: flex;
   align-items: center;
   gap: 6px;
-  max-width: 360px;
-  height: 28px;
-  padding: 0 4px 0 10px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  font-size: 12.5px;
+}
+
+.folder-card-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--muted);
   font-size: 12px;
 }
 
-.linked-folder .mono {
-  color: var(--ink);
+.folder-card-sub .mode-badge {
+  margin-left: 0;
+}
+
+.folder-card-add {
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-style: dashed;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.folder-card-add:hover {
+  color: var(--acc);
+  border-color: var(--acc);
 }
 
 /* Folder page progress over the table */
@@ -681,4 +722,166 @@ button.tag-chip:hover {
 .more-row {
   display: flex;
   padding-left: 16px;
+}
+
+/* State column */
+.fcell-state {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.fcell-state.state-offline {
+  color: var(--warn);
+}
+
+.fcell-state.state-missing {
+  color: var(--danger);
+}
+
+/* Selected row */
+.frow.selected {
+  background: var(--hi);
+}
+
+/* File details: opens on selection, closes with its button. It takes room
+   beside the table only when the area is wide enough to spare it; otherwise
+   it floats over the table's right edge, so the table never gets narrower
+   than it can use. */
+.files-split {
+  container: files / inline-size;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 16px;
+}
+
+.files-split > .files-view {
+  flex: 1;
+  min-width: 0;
+}
+
+.file-inspector {
+  flex: none;
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  overflow-y: auto;
+}
+
+@container files (max-width: 939px) {
+  .file-inspector {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    width: min(340px, 100%);
+    box-shadow: 0 10px 32px color-mix(in srgb, var(--ink) 22%, transparent);
+  }
+}
+
+.fi-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fi-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.fi-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.fi-state {
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--chip);
+  font-weight: 600;
+}
+
+.fi-state.state-offline {
+  color: var(--warn);
+}
+
+.fi-state.state-missing {
+  color: var(--danger);
+}
+
+.fi-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fi-fields {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fi-fields dt {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+
+.fi-fields dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13.5px;
+}
+
+.fi-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.fi-path {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.fi-path .mono {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* Several files selected */
+.fi-bulk-names {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.fi-bulk-names li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }

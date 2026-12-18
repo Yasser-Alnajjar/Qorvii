@@ -9,7 +9,8 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { api, type Category, type FileFilter, type FileRow, type FileSort } from "./api";
+import { useSyncExternalStore } from "react";
+import { api, type Category, type FileFilter, type FilePage, type FileRow, type FileSort } from "./api";
 import { queryKeys } from "./queries";
 
 export const CATEGORY_LABELS: Record<Category, string> = {
@@ -161,6 +162,12 @@ export const useSetPinned = () =>
     pinned ? api.pinAdd(id) : api.pinRemove(id),
   );
 
+/** Pins or unpins several files at once. */
+export const useSetPinnedMany = () =>
+  useFilesMutation(async ({ ids, pinned }: { ids: number[]; pinned: boolean }) => {
+    await Promise.all(ids.map((id) => (pinned ? api.pinAdd(id) : api.pinRemove(id))));
+  });
+
 /** Ignores a file or folder by path; the rescan drops its rows. */
 export function useIgnorePath() {
   const qc = useQueryClient();
@@ -186,4 +193,42 @@ export function parentPath(path: string) {
 /** Short badge text: the extension, or a dash. */
 export function extBadge(f: Pick<FileRow, "ext">) {
   return f.ext ? f.ext.slice(0, 4).toUpperCase() : "—";
+}
+
+export type FileState = "normal" | "offline" | "missing";
+
+export const FILE_STATE_LABELS: Record<FileState, string> = {
+  normal: "Normal",
+  offline: "Offline",
+  missing: "Missing",
+};
+
+/** Missing wins over Offline: a file that can't be found may just be on a disk that's away. */
+export function fileState(f: Pick<FileRow, "missing_since" | "online">): FileState {
+  return f.missing_since ? "missing" : f.online ? "normal" : "offline";
+}
+
+/**
+ * The newest copy of a file the table has loaded, so an open panel shows a
+ * pin, tag or workspace change as soon as the lists refetch. Falls back to
+ * the copy it was given when no loaded page holds the file any more.
+ */
+export function useFreshFile(file: FileRow): FileRow {
+  const qc = useQueryClient();
+  const cache = qc.getQueryCache();
+  const found = useSyncExternalStore(
+    (notify) => cache.subscribe(notify),
+    () => {
+      for (const [, data] of qc.getQueriesData<FilePage>({ queryKey: [...queryKeys.files, "page"] })) {
+        const hit = data?.rows.find((r) => r.id === file.id);
+        if (hit) return hit;
+      }
+      for (const [, data] of qc.getQueriesData<FileRow[]>({ queryKey: k.pins })) {
+        const hit = data?.find((r) => r.id === file.id);
+        if (hit) return hit;
+      }
+      return undefined;
+    },
+  );
+  return found ?? file;
 }

@@ -2,7 +2,9 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type OrganizeScope, type PlanItem, type RuleInput } from "./api";
+import { plural } from "./format";
 import { queryKeys } from "./queries";
+import { toast } from "./toast";
 
 export function useRules() {
   return useQuery({ queryKey: [...queryKeys.organize, "rules"], queryFn: api.ruleList });
@@ -55,6 +57,31 @@ export function useApply() {
 export function useUndo() {
   const refresh = useRefreshAfterMoves();
   return useMutation({ mutationFn: api.organizeUndo, onSettled: refresh });
+}
+
+/**
+ * Undoes one or more batches and says how it went in a toast. Resolves to
+ * whether the call went through, so callers can clear what they were showing.
+ */
+export function useUndoBatches() {
+  const undo = useUndo();
+  const run = (batches: number[]) =>
+    Promise.all(batches.map((b) => undo.mutateAsync(b)))
+      .then((reports) => {
+        const left = reports.flatMap((r) => r.skipped);
+        toast(
+          left.length
+            ? `Put back ${plural(reports.reduce((n, r) => n + r.restored, 0), "file")}; ${left.length} changed since and stayed`
+            : "Everything is back where it was",
+          { error: left.length > 0 },
+        );
+        return true;
+      })
+      .catch((e: Error) => {
+        toast(e.message, { error: true });
+        return false;
+      });
+  return { run, pending: undo.isPending };
 }
 
 function useRuleMutation<A, R>(fn: (a: A) => Promise<R>) {

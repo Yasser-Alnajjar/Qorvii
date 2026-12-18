@@ -1,39 +1,41 @@
 import { useState } from "react";
-import type { LinkedFolder, Workspace } from "../../lib/api";
+import { Link } from "react-router";
+import type { LinkedFolder, Root, Workspace } from "../../lib/api";
 import { useLinkedFolders, usePins, useUnlinkFolder } from "../../lib/files";
+import { isBusy, useIndexStatus } from "../../lib/indexer";
+import { useRoots } from "../../lib/queries";
 import { plural } from "../../lib/format";
 import { toast } from "../../lib/toast";
 import { FilesView } from "../../components/files/FilesView";
 import { PinnedCards } from "../../components/files/PinnedCards";
 import { useFileMenu } from "../../components/files/useFileMenu";
 import { Modal } from "../../components/Modal";
-import { FolderIcon, XIcon } from "../../components/icons";
+import { FolderIcon, FolderPlusIcon, XIcon } from "../../components/icons";
 
 /** The Files tab: linked folders, pinned files, then every file. */
 export function WorkspaceFiles({ ws, onAddFolder }: { ws: Workspace; onAddFolder: () => void }) {
   const menu = useFileMenu();
   const pins = usePins();
   const linked = useLinkedFolders(ws.id);
+  const roots = useRoots().data;
   const [unlinking, setUnlinking] = useState<LinkedFolder | null>(null);
   const pinned = (pins.data ?? []).filter((f) => f.workspace_id === ws.id);
 
   return (
     <div className="files-tab">
       {linked.data && linked.data.length > 0 && (
-        <div className="linked-folders" aria-label="Linked folders">
+        <div className="folder-cards" role="list" aria-label="Linked folders">
           {linked.data.map((l) => (
-            <span key={l.id} className="linked-folder" title={`${l.path} · ${plural(l.file_count, "file")}`}>
-              <FolderIcon size={13} />
-              <span className="mono ellipsis">{l.display_path}</span>
-              <button
-                className="tag-chip-x"
-                aria-label={`Unlink ${l.display_path}`}
-                onClick={() => setUnlinking(l)}
-              >
-                <XIcon size={11} />
-              </button>
-            </span>
+            <FolderCard
+              key={l.id}
+              link={l}
+              root={roots?.find((r) => r.id === l.root_id)}
+              onUnlink={() => setUnlinking(l)}
+            />
           ))}
+          <button className="folder-card folder-card-add" onClick={onAddFolder}>
+            <FolderPlusIcon size={15} /> Link folder
+          </button>
         </div>
       )}
 
@@ -57,6 +59,40 @@ export function WorkspaceFiles({ ws, onAddFolder }: { ws: Workspace; onAddFolder
 
       {menu.node}
       {unlinking && <UnlinkDialog link={unlinking} ws={ws} onClose={() => setUnlinking(null)} />}
+    </div>
+  );
+}
+
+/** One linked folder: where it is, how it's used, and whether it can be reached. */
+function FolderCard({ link, root, onUnlink }: { link: LinkedFolder; root: Root | undefined; onUnlink: () => void }) {
+  const status = useIndexStatus(link.root_id);
+  const badge = isBusy(status) ? (
+    <span className="mode-badge busy" aria-label="Indexing">
+      <span className="spinner" />
+    </span>
+  ) : root && !root.online ? (
+    <span className="mode-badge offline">Offline</span>
+  ) : root?.mode === "managed" ? (
+    <span className="mode-badge managed">Managed</span>
+  ) : root ? (
+    <span className="mode-badge">Index only</span>
+  ) : null;
+
+  return (
+    <div className="folder-card" role="listitem">
+      <Link to={`/folders/${link.root_id}`} className="folder-card-main" title={`Open ${link.path}`}>
+        <span className="folder-card-top">
+          <FolderIcon size={14} />
+          <span className="mono ellipsis">{link.display_path}</span>
+        </span>
+        <span className="folder-card-sub">
+          {plural(link.file_count, "file")}
+          {badge}
+        </span>
+      </Link>
+      <button className="tag-chip-x" aria-label={`Unlink ${link.display_path}`} title="Unlink from this workspace" onClick={onUnlink}>
+        <XIcon size={11} />
+      </button>
     </div>
   );
 }

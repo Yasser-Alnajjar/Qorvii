@@ -31,8 +31,9 @@ export function Welcome({ onDone }: { onDone: () => void }) {
         <Logo />
         <h1>Welcome to Qorvii</h1>
         <p>
-          Add a folder you work in. Qorvii reads the names of its files, never their contents, and
-          changes nothing on disk unless you switch the folder to Managed and approve a plan.
+          Add a folder you work in. Qorvii leaves your files where they are and indexes their names,
+          sizes and dates. It reads a small part of each file only to recognize it after a move or
+          rename. Nothing on disk changes unless you switch the folder to Managed and approve a plan.
         </p>
         <ol className="welcome-steps">
           <li>Add a folder. Its files can be searched in seconds.</li>

@@ -1,5 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import type { NoteKind, NoteSummary } from "../lib/api";
+import type { NoteKind, NoteSummary, Workspace } from "../lib/api";
+import { useWorkspaces } from "../lib/queries";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { plural, timeAgo } from "../lib/format";
 import { KIND_LABELS, useDeleteNote, useNotes } from "../lib/notes";
 import { toast } from "../lib/toast";
@@ -27,9 +29,24 @@ function loadListOpen() {
   }
 }
 
-/** Markdown notes and diagrams: a list on the left, the open note on the right. */
+/** "all", "none" (no workspace), or a workspace id as text; Radix selects can't hold an empty value. */
+type WsFilter = string;
+
+/** Every note: Markdown notes and diagrams, filed in a workspace or not. */
 export function NotesPage() {
+  return <NotesView />;
+}
+
+/**
+ * Markdown notes and diagrams: a list on the left, the open note on the right.
+ * With `workspace` it is the workspace's own Notes tab: only its notes, and new
+ * ones start in it. Without, it is the page of every note.
+ */
+export function NotesView({ workspace }: { workspace?: Workspace }) {
   const notes = useNotes();
+  const workspaces = useWorkspaces().data;
+  const wsById = useMemo(() => new Map((workspaces ?? []).map((w) => [w.id, w])), [workspaces]);
+  const [wsFilter, setWsFilter] = useState<WsFilter>("all");
   const del = useDeleteNote();
   const [selected, setSelected] = useState<number | null>(null);
   const [filter, setFilter] = useState<KindFilter>("all");
@@ -102,41 +119,47 @@ export function NotesPage() {
     return () => window.removeEventListener("keydown", h);
   }, []);
 
-  const all = useMemo(() => notes.data ?? [], [notes.data]);
+  // The tab sees only its workspace's notes; the page sees all, narrowed by the picker.
+  const all = useMemo(
+    () => (notes.data ?? []).filter((n) => !workspace || n.workspace_id === workspace.id),
+    [notes.data, workspace],
+  );
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return all.filter(
       (n) =>
         (filter === "all" || n.kind === filter) &&
+        (workspace ||
+          wsFilter === "all" ||
+          (wsFilter === "none" ? n.workspace_id === null : n.workspace_id === Number(wsFilter))) &&
         (!q || n.title.toLowerCase().includes(q) || n.preview.toLowerCase().includes(q)),
     );
-  }, [all, filter, query]);
+  }, [all, filter, query, wsFilter, workspace]);
 
   // The open note, or the newest one, unless it was just deleted.
   const openId = all.some((n) => n.id === selected) ? selected : (all[0]?.id ?? null);
   const toDelete = all.find((n) => n.id === deleting);
 
-  return (
+  const embedded = !!workspace;
+  const body = (
     <>
-      <header className="page-header">
-        <div className="page-header-row">
-          <div className="page-header-text">
-            <h1>Notes</h1>
-            <p>{notes.data ? `${plural(all.length, "note")}: Markdown text and diagrams` : "…"}</p>
-          </div>
+      {embedded && (
+        <div className="notes-embed-bar">
+          <span className="muted">{notes.data ? plural(all.length, "note") : "…"}</span>
           <button className="btn primary" onClick={() => setCreating(true)}>
             <PlusIcon size={14} />
             New note
           </button>
         </div>
-      </header>
-
-      <div className="page-body fill flush">
+      )}
+      <div className={embedded ? "notes-embed" : "page-body fill flush"}>
         {notes.isError ? (
           <div className="empty-state inset">{notes.error.message}</div>
         ) : notes.isPending ? null : all.length === 0 ? (
           <div className="empty-state inset">
-            No notes yet. Make a Markdown note, import <code>.md</code> files, or draw a diagram.
+            {workspace
+              ? `No notes in ${workspace.name} yet. Make one here, or open a note in Notes and choose this workspace.`
+              : "No notes yet. Make a Markdown note, import .md files, or draw a diagram."}
             <div style={{ marginTop: 14 }}>
               <button className="btn primary" onClick={() => setCreating(true)}>
                 <PlusIcon size={14} />
@@ -155,6 +178,24 @@ export function NotesPage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
+              {!workspace && (
+                <Select value={wsFilter} onValueChange={setWsFilter}>
+                  <SelectTrigger aria-label="Workspace" title="Show notes from one workspace">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Any workspace</SelectItem>
+                    <SelectItem value="none">No workspace</SelectItem>
+                    {(workspaces ?? [])
+                      .filter((w) => !w.archived)
+                      .map((w) => (
+                        <SelectItem key={w.id} value={String(w.id)}>
+                          {w.name}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              )}
               <div className="segmented" role="tablist" aria-label="Type">
                 {FILTERS.map((f) => (
                   <button
@@ -171,7 +212,13 @@ export function NotesPage() {
               <div className="note-items" role="listbox" aria-label="Notes">
                 {shown.length === 0 && <p className="muted small note-none">No note matches.</p>}
                 {shown.map((n) => (
-                  <NoteItem key={n.id} note={n} active={n.id === openId} onOpen={() => setSelected(n.id)} />
+                  <NoteItem
+                    key={n.id}
+                    note={n}
+                    ws={workspace ? undefined : n.workspace_id === null ? undefined : wsById.get(n.workspace_id)}
+                    active={n.id === openId}
+                    onOpen={() => setSelected(n.id)}
+                  />
                 ))}
               </div>
             </aside>
@@ -195,6 +242,7 @@ export function NotesPage() {
 
       {creating && (
         <NewNoteDialog
+          workspaceId={workspace?.id ?? null}
           onClose={() => setCreating(false)}
           onCreated={(n) => {
             setSelected(n.id);
@@ -229,9 +277,37 @@ export function NotesPage() {
       )}
     </>
   );
+  if (embedded) return body;
+  return (
+    <>
+      <header className="page-header">
+        <div className="page-header-row">
+          <div className="page-header-text">
+            <h1>Notes</h1>
+            <p>{notes.data ? `${plural(all.length, "note")}: Markdown text and diagrams` : "…"}</p>
+          </div>
+          <button className="btn primary" onClick={() => setCreating(true)}>
+            <PlusIcon size={14} />
+            New note
+          </button>
+        </div>
+      </header>
+      {body}
+    </>
+  );
 }
 
-function NoteItem({ note, active, onOpen }: { note: NoteSummary; active: boolean; onOpen: () => void }) {
+function NoteItem({
+  note,
+  ws,
+  active,
+  onOpen,
+}: {
+  note: NoteSummary;
+  ws: Workspace | undefined;
+  active: boolean;
+  onOpen: () => void;
+}) {
   const Icon = note.kind === "markdown" ? NoteIcon : DiagramIcon;
   return (
     <button role="option" aria-selected={active} className={active ? "note-item active" : "note-item"} onClick={onOpen}>
@@ -239,7 +315,11 @@ function NoteItem({ note, active, onOpen }: { note: NoteSummary; active: boolean
       <span className="note-item-text">
         <strong>{note.title}</strong>
         <span>{note.preview || (note.kind === "diagram" ? "Diagram" : "Empty note")}</span>
-        <em>{timeAgo(note.updated_at)}</em>
+        <em>
+          {ws && <span className="ws-dot" style={{ background: ws.color ?? "var(--muted)" }} />}
+          {ws ? `${ws.name} · ` : ""}
+          {timeAgo(note.updated_at)}
+        </em>
       </span>
     </button>
   );
