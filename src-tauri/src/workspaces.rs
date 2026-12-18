@@ -38,6 +38,8 @@ pub struct Workspace {
     /// Folders linked to the workspace.
     pub folder_count: i64,
     pub created_at: String,
+    /// The saved template its files follow, if it has one.
+    pub template_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -65,7 +67,8 @@ const SELECT: &str = "
            (SELECT count(*) FROM files f
              WHERE f.workspace_id = w.id AND f.missing_since IS NULL),
            (SELECT count(*) FROM scripts s WHERE s.workspace_id = w.id),
-           (SELECT count(*) FROM workspace_folders wf WHERE wf.workspace_id = w.id)
+           (SELECT count(*) FROM workspace_folders wf WHERE wf.workspace_id = w.id),
+           w.template_id
     FROM workspaces w";
 
 fn from_row(r: &Row) -> rusqlite::Result<(Workspace, String)> {
@@ -81,6 +84,7 @@ fn from_row(r: &Row) -> rusqlite::Result<(Workspace, String)> {
             file_count: r.get(6)?,
             script_count: r.get(7)?,
             folder_count: r.get(8)?,
+            template_id: r.get(9)?,
         },
         r.get(4)?,
     ))
@@ -149,6 +153,19 @@ pub fn update(conn: &mut Connection, id: i64, patch: WorkspacePatch) -> AppResul
         )?;
     }
     tx.commit()?;
+    get(conn, id)
+}
+
+/// Picks (or, with `None`, clears) the saved template a workspace uses.
+pub fn set_template(conn: &Connection, id: i64, template_id: Option<i64>) -> AppResult<Workspace> {
+    ensure_exists(conn, id)?;
+    if let Some(t) = template_id {
+        crate::organizer::templates::ensure_exists(conn, t)?;
+    }
+    conn.execute(
+        "UPDATE workspaces SET template_id = ?1 WHERE id = ?2",
+        params![template_id, id],
+    )?;
     get(conn, id)
 }
 

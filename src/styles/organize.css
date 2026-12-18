@@ -303,7 +303,7 @@
 
 .rule-form {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 80px auto auto;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 80px auto auto;
   gap: 8px;
   align-items: center;
 }
@@ -497,4 +497,49 @@
 
 .tree-chev .chev.open {
   transform: rotate(90deg);
+}
+
+.template-library {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.template-library h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.template-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.template-form .input {
+  height: 36px;
+}
+
+.template-name {
+  min-width: 140px;
+}
+
+.workspace-template-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  max-width: 460px;
+}
+
+.workspace-template-pick label {
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.organize-template .organize-template-saved {
+  width: 180px;
+  flex: none;
 }

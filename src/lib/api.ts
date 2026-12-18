@@ -62,6 +62,8 @@ export type Workspace = {
   /** Folders linked to the workspace. */
   folder_count: number;
   created_at: string;
+  /** The saved template its files follow. */
+  template_id: number | null;
 };
 
 export type NewWorkspace = { name: string; color?: string | null; env?: EnvVar[] };
@@ -369,8 +371,14 @@ export type Rule = {
   workspace_id: number | null;
   category: Category | null;
   priority: number;
+  /** A saved template used for the files this rule matches. */
+  template_id: number | null;
 };
 export type RuleInput = Omit<Rule, "id">;
+
+/** A named template, kept in the library so rules and workspaces can share it. */
+export type SavedTemplate = { id: number; name: string; pattern: string; used_by: number };
+export type TemplateInput = { name: string; pattern: string };
 
 export type OrganizeScope = { root_id?: number | null; workspace_id?: number | null };
 export type Change = "move" | "rename" | "move_rename";
@@ -437,6 +445,8 @@ export const api = {
   workspaceCreate: (input: NewWorkspace) => call<Workspace>("workspace_create", { input }),
   workspaceUpdate: (id: number, patch: WorkspacePatch) =>
     call<Workspace>("workspace_update", { id, patch }),
+  workspaceSetTemplate: (id: number, templateId: number | null) =>
+    call<Workspace>("workspace_set_template", { id, templateId }),
   workspaceArchive: (id: number) => call<Workspace>("workspace_archive", { id }),
   workspaceUnarchive: (id: number) => call<Workspace>("workspace_unarchive", { id }),
   /** Removes the workspace; its files, scripts and tasks stay without one. */
@@ -537,6 +547,11 @@ export const api = {
   ruleCreate: (input: RuleInput) => call<Rule>("rule_create", { input }),
   ruleUpdate: (id: number, input: RuleInput) => call<Rule>("rule_update", { id, input }),
   ruleDelete: (id: number) => call<void>("rule_delete", { id }),
+  templateList: () => call<SavedTemplate[]>("template_list"),
+  templateCreate: (input: TemplateInput) => call<SavedTemplate>("template_create", { input }),
+  templateUpdate: (id: number, input: TemplateInput) =>
+    call<SavedTemplate>("template_update", { id, input }),
+  templateDelete: (id: number) => call<void>("template_delete", { id }),
   organizeTemplate: () => call<string>("organize_template"),
   /** Where each file would go. Nothing on disk changes. */
   organizePlan: (scope: OrganizeScope, template: string | null) =>

@@ -3,8 +3,9 @@ import { useNavigate } from "react-router";
 import type { ApplyReport, OrganizeScope, PlanItem } from "../../lib/api";
 import { useRoots, useWorkspaces } from "../../lib/queries";
 import { plural } from "../../lib/format";
-import { useApply, usePlan, useUndoBatches } from "../../lib/organize";
-import { setLastBatch } from "../../lib/lastBatch";
+import { useApply, usePlan, useTemplates, useUndoBatches } from "../../lib/organize";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { setLastBatch, useUndone } from "../../lib/lastBatch";
 import { toast } from "../../lib/toast";
 import { ArrowIcon, ChevronRightIcon, FolderIcon, XIcon } from "../icons";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -50,6 +51,7 @@ export function OrganizePanel({
   variant,
   onClose,
   onBusyChange,
+  hideTemplate = false,
 }: {
   scope: OrganizeScope;
   /** What is organized: a folder path or a workspace name. */
@@ -58,6 +60,8 @@ export function OrganizePanel({
   /** Dialog: close it. Tab: back to the plan after a result. */
   onClose: () => void;
   onBusyChange?: (busy: boolean) => void;
+  /** The page picks the template itself (a workspace's own), so no template box here. */
+  hideTemplate?: boolean;
 }) {
   const navigate = useNavigate();
   const isTab = variant === "tab";
@@ -69,12 +73,18 @@ export function OrganizePanel({
   const plan = usePlan(scope, template, result === null);
   const apply = useApply();
   const undo = useUndoBatches();
+  const undone = useUndone();
   const roots = useRoots().data;
   const workspaces = useWorkspaces().data;
+  const saved = useTemplates().data ?? [];
 
   useEffect(() => {
     onBusyChange?.(apply.isPending);
   }, [apply.isPending, onBusyChange]);
+
+  // The Undo bar can put this result's batches back while it is on screen;
+  // then the result is stale, so go back to a fresh plan.
+  if (result && result.batches.length > 0 && result.batches.every((b) => undone.has(b))) setResult(null);
 
   // The template box starts with what the plan used.
   if (draft === null && plan.data) setDraft(plan.data.template);
@@ -265,23 +275,47 @@ export function OrganizePanel({
       {head}
 
       <div className="organize-template">
-        <label htmlFor="organize-template">Template</label>
-        <input
-          id="organize-template"
-          className="input mono"
-          value={draft ?? ""}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commitTemplate}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              commitTemplate();
-            }
-          }}
-          spellCheck={false}
-          autoComplete="off"
-          title="Placeholders: {workspace}, {category}, {year}, {name}"
-        />
+        {!hideTemplate && (
+          <>
+            <label htmlFor="organize-template">Template</label>
+            <input
+              id="organize-template"
+              className="input mono"
+              value={draft ?? ""}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={commitTemplate}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  commitTemplate();
+                }
+              }}
+              spellCheck={false}
+              autoComplete="off"
+              title="Placeholders: {workspace}, {category}, {year}, {name}"
+            />
+            {saved.length > 0 && (
+              <Select
+                value={saved.find((t) => t.pattern === (draft ?? "").trim())?.pattern ?? ""}
+                onValueChange={(pattern) => {
+                  setDraft(pattern);
+                  setTemplate(pattern);
+                }}
+              >
+                <SelectTrigger aria-label="Saved templates" className="organize-template-saved">
+                  <SelectValue placeholder="Saved templates" />
+                </SelectTrigger>
+                <SelectContent>
+                  {saved.map((t) => (
+                    <SelectItem key={t.id} value={t.pattern}>
+                      {t.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </>
+        )}
         <button
           className="btn"
           onClick={() => {
@@ -380,13 +414,19 @@ function TreeItem({
         >
           {has && <ChevronRightIcon size={12} className={open ? "chev open" : "chev"} />}
         </button>
-        <button className="tree-node" aria-pressed={active === node.key} onClick={() => onPick(node.key)} title={node.key}>
+        <button
+          className="tree-node"
+          aria-pressed={active === node.key}
+          onClick={() => onPick(node.key)}
+          title={node.key}
+        >
           <FolderIcon size={13} />
           <span className="ellipsis">{node.name}</span>
           <span className="count">{node.count}</span>
         </button>
       </div>
-      {open && node.children.map((c) => <TreeItem key={c.key} node={c} depth={depth + 1} active={active} onPick={onPick} />)}
+      {open &&
+        node.children.map((c) => <TreeItem key={c.key} node={c} depth={depth + 1} active={active} onPick={onPick} />)}
     </>
   );
 }

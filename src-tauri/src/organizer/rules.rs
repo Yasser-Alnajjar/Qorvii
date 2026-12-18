@@ -7,7 +7,7 @@
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 
-use super::PlanFile;
+use super::{PlanFile, Template, templates};
 use crate::error::{AppError, AppResult};
 use crate::files::Category;
 
@@ -18,6 +18,11 @@ pub struct Rule {
     pub workspace_id: Option<i64>,
     pub category: Option<Category>,
     pub priority: i64,
+    /// A saved template for the files this rule matches.
+    pub template_id: Option<i64>,
+    /// That template, parsed, for the planner.
+    #[serde(skip)]
+    pub template: Option<Template>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -29,12 +34,15 @@ pub struct RuleInput {
     pub category: Option<Category>,
     #[serde(default)]
     pub priority: i64,
+    #[serde(default)]
+    pub template_id: Option<i64>,
 }
 
 pub fn list(conn: &Connection) -> AppResult<Vec<Rule>> {
     let mut stmt = conn.prepare(
-        "SELECT id, pattern, workspace_id, category, priority FROM rules
-          ORDER BY priority DESC, id",
+        "SELECT r.id, r.pattern, r.workspace_id, r.category, r.priority, r.template_id, t.pattern
+           FROM rules r LEFT JOIN templates t ON t.id = r.template_id
+          ORDER BY r.priority DESC, r.id",
     )?;
     let rows = stmt.query_map([], |r| {
         let category: Option<String> = r.get(3)?;
@@ -44,6 +52,10 @@ pub fn list(conn: &Connection) -> AppResult<Vec<Rule>> {
             workspace_id: r.get(2)?,
             category: category.as_deref().and_then(Category::parse),
             priority: r.get(4)?,
+            template_id: r.get(5)?,
+            template: r
+                .get::<_, Option<String>>(6)?
+                .and_then(|t| Template::parse(&t).ok()),
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -66,9 +78,9 @@ fn clean(conn: &Connection, input: &RuleInput) -> AppResult<String> {
     if pattern.chars().count() > 200 {
         return Err(AppError::Invalid("The pattern is too long".into()));
     }
-    if input.workspace_id.is_none() && input.category.is_none() {
+    if input.workspace_id.is_none() && input.category.is_none() && input.template_id.is_none() {
         return Err(AppError::Invalid(
-            "Choose a workspace, a category or both".into(),
+            "Choose a workspace, a category, a template or any mix".into(),
         ));
     }
     if let Some(ws) = input.workspace_id {
@@ -81,18 +93,22 @@ fn clean(conn: &Connection, input: &RuleInput) -> AppResult<String> {
             return Err(AppError::NotFound(format!("Workspace {ws} not found")));
         }
     }
+    if let Some(t) = input.template_id {
+        templates::ensure_exists(conn, t)?;
+    }
     Ok(pattern)
 }
 
 pub fn create(conn: &Connection, input: RuleInput) -> AppResult<Rule> {
     let pattern = clean(conn, &input)?;
     conn.execute(
-        "INSERT INTO rules (pattern, workspace_id, category, priority) VALUES (?1, ?2, ?3, ?4)",
+        "INSERT INTO rules (pattern, workspace_id, category, priority, template_id) VALUES (?1, ?2, ?3, ?4, ?5)",
         params![
             pattern,
             input.workspace_id,
             input.category.map(Category::as_str),
-            input.priority
+            input.priority,
+            input.template_id
         ],
     )?;
     get(conn, conn.last_insert_rowid())
@@ -101,13 +117,14 @@ pub fn create(conn: &Connection, input: RuleInput) -> AppResult<Rule> {
 pub fn update(conn: &Connection, id: i64, input: RuleInput) -> AppResult<Rule> {
     let pattern = clean(conn, &input)?;
     let n = conn.execute(
-        "UPDATE rules SET pattern = ?2, workspace_id = ?3, category = ?4, priority = ?5 WHERE id = ?1",
+        "UPDATE rules SET pattern = ?2, workspace_id = ?3, category = ?4, priority = ?5, template_id = ?6 WHERE id = ?1",
         params![
             id,
             pattern,
             input.workspace_id,
             input.category.map(Category::as_str),
-            input.priority
+            input.priority,
+            input.template_id
         ],
     )?;
     if n == 0 {

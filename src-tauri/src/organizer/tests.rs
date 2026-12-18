@@ -221,6 +221,8 @@ fn rules_give_workspace_and_category() {
             workspace_id: Some(2),
             category: Some(Category::Finance),
             priority: 5,
+            template_id: None,
+            template: None,
         },
         Rule {
             id: 2,
@@ -228,6 +230,8 @@ fn rules_give_workspace_and_category() {
             workspace_id: Some(2),
             category: Some(Category::Finance),
             priority: 1,
+            template_id: None,
+            template: None,
         },
         Rule {
             id: 3,
@@ -235,6 +239,8 @@ fn rules_give_workspace_and_category() {
             workspace_id: None,
             category: Some(Category::Other),
             priority: 0,
+            template_id: None,
+            template: None,
         },
     ];
     let t = Template::parse(DEFAULT_TEMPLATE).unwrap();
@@ -356,6 +362,7 @@ fn fixture(mode: Mode) -> Fixture {
                     workspace_id: Some(orbit),
                     category: Some(Category::Finance),
                     priority: 0,
+                    template_id: None,
                 },
             )?;
             roots::set_mode(c, root, mode)?;
@@ -625,6 +632,7 @@ fn workspace_scope_and_rule_crud() {
                     workspace_id: Some(fx.orbit),
                     category: None,
                     priority: 0,
+                    template_id: None,
                 },
             )
         })
@@ -640,6 +648,7 @@ fn workspace_scope_and_rule_crud() {
                     workspace_id: None,
                     category: None,
                     priority: 0,
+                    template_id: None,
                 },
             )
         })
@@ -655,6 +664,7 @@ fn workspace_scope_and_rule_crud() {
                     workspace_id: Some(fx.orbit),
                     category: None,
                     priority: 9,
+                    template_id: None,
                 },
             )
         })
@@ -672,4 +682,39 @@ fn workspace_scope_and_rule_crud() {
         .blocking(|c| plan_for(c, scope, Some("{workspace}")))
         .unwrap_err();
     assert!(err.to_string().contains("{name}"));
+}
+
+#[test]
+fn template_precedence_is_rule_then_workspace_then_general() {
+    let files = vec![
+        pf(1, "invoice-1.pdf", Some(1)), // rule template
+        pf(2, "notes.txt", Some(1)),     // workspace template
+        pf(3, "plain.txt", Some(2)),     // general template
+    ];
+    let mut workspaces: HashMap<_, _> = [ws(1, "Falcon", None), ws(2, "Orbit", None)]
+        .into_iter()
+        .collect();
+    workspaces.get_mut(&1).unwrap().template =
+        Some(Template::parse("{workspace}/ByWs/{name}").unwrap());
+    let rules = vec![Rule {
+        id: 1,
+        pattern: "invoice*".into(),
+        workspace_id: None,
+        category: Some(Category::Finance),
+        priority: 0,
+        template_id: Some(7),
+        template: Some(Template::parse("Billing/{year}/{name}").unwrap()),
+    }];
+    let general = Template::parse("{workspace}/{category}/{name}").unwrap();
+    let p = plan(
+        &files,
+        &general,
+        &workspaces,
+        &rules,
+        &taken_of(&files, &[]),
+    );
+    let got = targets(&p);
+    assert_eq!(got["invoice-1.pdf"], "Billing/2026/invoice-1.pdf");
+    assert_eq!(got["notes.txt"], "Falcon/ByWs/notes.txt");
+    assert_eq!(got["plain.txt"], "Orbit/Documents/plain.txt");
 }

@@ -76,6 +76,11 @@ export const useUpdateWorkspace = () =>
     api.workspaceUpdate(id, patch),
   );
 
+export const useSetWorkspaceTemplate = () =>
+  useWorkspaceMutation(({ id, templateId }: { id: number; templateId: number | null }) =>
+    api.workspaceSetTemplate(id, templateId),
+  );
+
 export const useSetArchived = () =>
   useWorkspaceMutation(({ id, archived }: { id: number; archived: boolean }) =>
     archived ? api.workspaceArchive(id) : api.workspaceUnarchive(id),

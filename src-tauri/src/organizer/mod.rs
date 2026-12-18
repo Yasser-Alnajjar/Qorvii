@@ -10,6 +10,7 @@
 
 mod apply;
 pub mod rules;
+pub mod templates;
 #[cfg(test)]
 mod tests;
 
@@ -23,6 +24,7 @@ use crate::files::Category;
 
 pub use apply::{ApplyReport, Batch, UndoReport, apply, batches, undo};
 pub use rules::{Rule, RuleInput};
+pub use templates::{SavedTemplate, TemplateInput};
 
 pub const DEFAULT_TEMPLATE: &str = "{workspace}/{category}/{year}/{name}";
 const TEMPLATE_KEY: &str = "organize_template";
@@ -351,7 +353,11 @@ pub fn plan(
             .cloned()
             .unwrap_or_else(|| clean_segment(&ws.name).trim().to_string());
         let name = tidy_name(&f.name);
-        let tpl = ws.template.as_ref().unwrap_or(template);
+        // Rule template, then workspace template, then the general one.
+        let tpl = rule
+            .and_then(|r| r.template.as_ref())
+            .or(ws.template.as_ref())
+            .unwrap_or(template);
         let (dir, new_name) = tpl.render(&Values {
             workspace: &ws_folder,
             category: category_label(category),
@@ -547,7 +553,10 @@ fn recount(p: &mut Plan) {
 
 fn load_workspaces(conn: &Connection) -> AppResult<HashMap<i64, PlanWorkspace>> {
     let mut out = HashMap::new();
-    let mut stmt = conn.prepare("SELECT id, name, organize_template FROM workspaces")?;
+    let mut stmt = conn.prepare(
+        "SELECT w.id, w.name, COALESCE(t.pattern, w.organize_template)
+           FROM workspaces w LEFT JOIN templates t ON t.id = w.template_id",
+    )?;
     let mut rows = stmt.query([])?;
     while let Some(r) = rows.next()? {
         let id: i64 = r.get(0)?;

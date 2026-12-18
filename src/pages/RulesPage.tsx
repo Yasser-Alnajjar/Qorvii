@@ -2,12 +2,20 @@ import { useState, type FormEvent } from "react";
 import type { Category, Rule, RuleInput } from "../lib/api";
 import { CATEGORY_LABELS } from "../lib/files";
 import { useWorkspaces } from "../lib/queries";
-import { useCreateRule, useDeleteRule, useRules, useUpdateRule } from "../lib/organize";
+import { useCreateRule, useDeleteRule, useRules, useTemplates, useUpdateRule } from "../lib/organize";
 import { PencilIcon, TrashIcon } from "../components/icons";
+import { TemplateLibrary } from "../components/organize/TemplateLibrary";
+import { TemplateSelect } from "../components/organize/TemplateSelect";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const CATEGORIES = Object.keys(CATEGORY_LABELS) as Category[];
-const EMPTY: RuleInput = { pattern: "", workspace_id: null, category: null, priority: 0 };
+const EMPTY: RuleInput = {
+  pattern: "",
+  workspace_id: null,
+  category: null,
+  priority: 0,
+  template_id: null,
+};
 
 /** Rules give files a workspace and a category for Organize, by name. */
 export function RulesPage() {
@@ -19,16 +27,16 @@ export function RulesPage() {
       <header className="page-header">
         <h1>Organize rules</h1>
         <p>
-          A rule gives matching files a workspace, a category or both when Organize plans. A file's own
+          A rule gives matching files a workspace, a category, a template or any mix when Organize plans. A file's own
           workspace always wins; the highest priority rule that matches is used.
         </p>
       </header>
       <div className="page-body rules-body">
         <RuleForm key="new" initial={EMPTY} submitLabel="Add rule" />
         <p className="field-hint">
-          Patterns ignore case: <code>*</code> is any text and <code>?</code> one character. With a{" "}
-          <code>/</code>, the pattern matches the path inside the folder, otherwise the file name. Examples:{" "}
-          <code>*invoice*</code>, <code>orbit-*.csv</code>, <code>Clients/Falcon/*</code>.
+          Patterns ignore case: <code>*</code> is any text and <code>?</code> one character. With a <code>/</code>, the
+          pattern matches the path inside the folder, otherwise the file name. Examples: <code>*invoice*</code>,{" "}
+          <code>orbit-*.csv</code>, <code>Clients/Falcon/*</code>.
         </p>
 
         {rules.isError ? (
@@ -40,12 +48,7 @@ export function RulesPage() {
             {(rules.data ?? []).map((r) =>
               editing === r.id ? (
                 <li key={r.id}>
-                  <RuleForm
-                    initial={r}
-                    id={r.id}
-                    submitLabel="Save"
-                    onDone={() => setEditing(null)}
-                  />
+                  <RuleForm initial={r} id={r.id} submitLabel="Save" onDone={() => setEditing(null)} />
                 </li>
               ) : (
                 <RuleRow key={r.id} rule={r} onEdit={() => setEditing(r.id)} />
@@ -53,6 +56,7 @@ export function RulesPage() {
             )}
           </ul>
         )}
+        <TemplateLibrary />
       </div>
     </>
   );
@@ -61,6 +65,7 @@ export function RulesPage() {
 function RuleRow({ rule: r, onEdit }: { rule: Rule; onEdit: () => void }) {
   const ws = useWorkspaces().data?.find((w) => w.id === r.workspace_id);
   const del = useDeleteRule();
+  const template = useTemplates().data?.find((t) => t.id === r.template_id);
   return (
     <li className="rule-row">
       <code className="rule-pattern">{r.pattern}</code>
@@ -73,6 +78,11 @@ function RuleRow({ rule: r, onEdit }: { rule: Rule; onEdit: () => void }) {
           </span>
         )}
         {r.category && <span className="rule-chip">{CATEGORY_LABELS[r.category]}</span>}
+        {template && (
+          <span className="rule-chip" title={template.pattern}>
+            {template.name}
+          </span>
+        )}
       </span>
       <span className="muted rule-priority" title="Higher runs first">
         Priority {r.priority}
@@ -163,6 +173,11 @@ function RuleForm({
           ))}
         </SelectContent>
       </Select>
+      <TemplateSelect
+        value={v.template_id}
+        onChange={(id) => setV({ ...v, template_id: id })}
+        noneLabel="Workspace's template"
+      />
       <input
         className="input rule-priority-input"
         type="number"
@@ -179,7 +194,9 @@ function RuleForm({
       <button
         type="submit"
         className="btn primary"
-        disabled={!v.pattern.trim() || (v.workspace_id === null && v.category === null) || pending}
+        disabled={
+          !v.pattern.trim() || (v.workspace_id === null && v.category === null && v.template_id === null) || pending
+        }
       >
         {submitLabel}
       </button>

@@ -1,17 +1,31 @@
 // Organizer: rules, plans, apply and undo.
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type OrganizeScope, type PlanItem, type RuleInput } from "./api";
+import { api, type OrganizeScope, type PlanItem, type RuleInput, type TemplateInput } from "./api";
 import { plural } from "./format";
 import { queryKeys } from "./queries";
+import { markUndone } from "./lastBatch";
 import { toast } from "./toast";
 
 export function useRules() {
-  return useQuery({ queryKey: [...queryKeys.organize, "rules"], queryFn: api.ruleList });
+  return useQuery({
+    queryKey: [...queryKeys.organize, "rules"],
+    queryFn: api.ruleList,
+  });
+}
+
+export function useTemplates() {
+  return useQuery({
+    queryKey: [...queryKeys.organize, "templates"],
+    queryFn: api.templateList,
+  });
 }
 
 export function useSavedTemplate() {
-  return useQuery({ queryKey: [...queryKeys.organize, "template"], queryFn: api.organizeTemplate });
+  return useQuery({
+    queryKey: [...queryKeys.organize, "template"],
+    queryFn: api.organizeTemplate,
+  });
 }
 
 /** A fresh plan every time it's asked for: the disk may have changed. */
@@ -48,8 +62,7 @@ function useRefreshAfterMoves() {
 export function useApply() {
   const refresh = useRefreshAfterMoves();
   return useMutation({
-    mutationFn: ({ items, template }: { items: PlanItem[]; template: string }) =>
-      api.organizeApply(items, template),
+    mutationFn: ({ items, template }: { items: PlanItem[]; template: string }) => api.organizeApply(items, template),
     onSettled: refresh,
   });
 }
@@ -71,10 +84,14 @@ export function useUndoBatches() {
         const left = reports.flatMap((r) => r.skipped);
         toast(
           left.length
-            ? `Put back ${plural(reports.reduce((n, r) => n + r.restored, 0), "file")}; ${left.length} changed since and stayed`
+            ? `Put back ${plural(
+                reports.reduce((n, r) => n + r.restored, 0),
+                "file",
+              )}; ${left.length} changed since and stayed`
             : "Everything is back where it was",
           { error: left.length > 0 },
         );
+        markUndone(batches);
         return true;
       })
       .catch((e: Error) => {
@@ -96,3 +113,21 @@ export const useCreateRule = () => useRuleMutation((input: RuleInput) => api.rul
 export const useUpdateRule = () =>
   useRuleMutation(({ id, input }: { id: number; input: RuleInput }) => api.ruleUpdate(id, input));
 export const useDeleteRule = () => useRuleMutation((id: number) => api.ruleDelete(id));
+
+// Deleting or renaming a template changes which one a workspace shows.
+function useTemplateMutation<A, R>(fn: (a: A) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.organize }),
+        qc.invalidateQueries({ queryKey: queryKeys.workspaces }),
+      ]),
+  });
+}
+
+export const useCreateTemplate = () => useTemplateMutation((input: TemplateInput) => api.templateCreate(input));
+export const useUpdateTemplate = () =>
+  useTemplateMutation(({ id, input }: { id: number; input: TemplateInput }) => api.templateUpdate(id, input));
+export const useDeleteTemplate = () => useTemplateMutation((id: number) => api.templateDelete(id));

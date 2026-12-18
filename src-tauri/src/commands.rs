@@ -14,7 +14,10 @@ use crate::files::{self, Facets, FileRow, Filter, Page, Sort, pins};
 use crate::indexer::roots::{self, Mode, Root};
 use crate::indexer::{Indexer, Status, ignore};
 use crate::notes::{self, NewNote, Note, NotePatch, NoteSummary};
-use crate::organizer::{self, ApplyReport, Batch, Plan, PlanItem, Rule, RuleInput, UndoReport};
+use crate::organizer::{
+    self, ApplyReport, Batch, Plan, PlanItem, Rule, RuleInput, SavedTemplate, TemplateInput,
+    UndoReport,
+};
 use crate::scripts::runner::{self, ActiveRun, RunEvent, Runner};
 use crate::scripts::{self, CommandInput, RunSummary, Script, ScriptFolder, SyncStats, secrets};
 use crate::search::{self, Results};
@@ -74,6 +77,16 @@ pub async fn workspace_update(
     patch: WorkspacePatch,
 ) -> AppResult<Workspace> {
     db.call(move |c| workspaces::update(c, id, patch)).await
+}
+
+#[tauri::command]
+pub async fn workspace_set_template(
+    db: State<'_, Db>,
+    id: i64,
+    template_id: Option<i64>,
+) -> AppResult<Workspace> {
+    db.call(move |c| workspaces::set_template(c, id, template_id))
+        .await
 }
 
 #[tauri::command]
@@ -673,6 +686,32 @@ pub async fn rule_update(db: State<'_, Db>, id: i64, input: RuleInput) -> AppRes
 #[tauri::command]
 pub async fn rule_delete(db: State<'_, Db>, id: i64) -> AppResult<()> {
     db.call(move |c| organizer::rules::delete(c, id)).await
+}
+
+#[tauri::command]
+pub async fn template_list(db: State<'_, Db>) -> AppResult<Vec<SavedTemplate>> {
+    db.call(|c| organizer::templates::list(c)).await
+}
+
+#[tauri::command]
+pub async fn template_create(db: State<'_, Db>, input: TemplateInput) -> AppResult<SavedTemplate> {
+    db.call(move |c| organizer::templates::create(c, input))
+        .await
+}
+
+#[tauri::command]
+pub async fn template_update(
+    db: State<'_, Db>,
+    id: i64,
+    input: TemplateInput,
+) -> AppResult<SavedTemplate> {
+    db.call(move |c| organizer::templates::update(c, id, input))
+        .await
+}
+
+#[tauri::command]
+pub async fn template_delete(db: State<'_, Db>, id: i64) -> AppResult<()> {
+    db.call(move |c| organizer::templates::delete(c, id)).await
 }
 
 /// The saved template, or the default one.
