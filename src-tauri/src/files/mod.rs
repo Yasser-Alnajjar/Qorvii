@@ -13,7 +13,7 @@ mod tests;
 use std::path::{Path, PathBuf};
 
 use rusqlite::types::Value;
-use rusqlite::{Connection, OptionalExtension, Row, params_from_iter};
+use rusqlite::{Connection, OptionalExtension, Row, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{AppError, AppResult};
@@ -102,6 +102,8 @@ pub struct Facets {
     pub total: i64,
     /// Only categories that have files, in `Category::ALL` order.
     pub categories: Vec<CategoryCount>,
+    /// Of those, how many can't be found right now.
+    pub missing: i64,
 }
 
 const SELECT: &str = "
@@ -254,6 +256,8 @@ pub struct DirCount {
     /// `/`-separated, relative to the root. Empty for the root itself.
     pub rel_dir: String,
     pub count: i64,
+    /// Of those, how many are missing.
+    pub missing: i64,
 }
 
 /// Every folder that holds files matching `filter`, with its direct file
@@ -261,23 +265,30 @@ pub struct DirCount {
 pub fn dirs(conn: &Connection, filter: &Filter) -> AppResult<Vec<DirCount>> {
     let (where_sql, params) = where_clause(filter, true);
     let mut stmt = conn.prepare(&format!(
-        "SELECT f.root_id, f.rel_path FROM files f{where_sql}"
+        "SELECT f.root_id, f.rel_path, f.missing_since IS NOT NULL FROM files f{where_sql}"
     ))?;
-    let mut counts: std::collections::BTreeMap<(i64, String), i64> = Default::default();
+    let mut counts: std::collections::BTreeMap<(i64, String), (i64, i64)> = Default::default();
     let rows = stmt.query_map(params_from_iter(params.iter()), |r| {
-        Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+        Ok((
+            r.get::<_, i64>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, bool>(2)?,
+        ))
     })?;
     for row in rows {
-        let (root_id, rel) = row?;
+        let (root_id, rel, missing) = row?;
         let dir = rel.rsplit_once('/').map(|(d, _)| d).unwrap_or("");
-        *counts.entry((root_id, dir.to_string())).or_default() += 1;
+        let entry = counts.entry((root_id, dir.to_string())).or_default();
+        entry.0 += 1;
+        entry.1 += i64::from(missing);
     }
     Ok(counts
         .into_iter()
-        .map(|((root_id, rel_dir), count)| DirCount {
+        .map(|((root_id, rel_dir), (count, missing))| DirCount {
             root_id,
             rel_dir,
             count,
+            missing,
         })
         .collect())
 }
@@ -286,13 +297,24 @@ pub fn dirs(conn: &Connection, filter: &Filter) -> AppResult<Vec<DirCount>> {
 pub fn facets(conn: &Connection, filter: &Filter) -> AppResult<Facets> {
     let (where_sql, params) = where_clause(filter, false);
     let mut stmt = conn.prepare(&format!(
-        "SELECT f.category, count(*) FROM files f{where_sql} GROUP BY f.category"
+        "SELECT f.category, count(*), coalesce(sum(f.missing_since IS NOT NULL), 0)
+           FROM files f{where_sql} GROUP BY f.category"
     ))?;
+    let mut missing = 0;
     let mut counts: Vec<(Category, i64)> = stmt
         .query_map(params_from_iter(params.iter()), |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, i64>(2)?,
+            ))
         })?
-        .map(|r| r.map(|(c, n)| (Category::parse(&c).unwrap_or(Category::Other), n)))
+        .map(|r| {
+            r.map(|(c, n, m)| {
+                missing += m;
+                (Category::parse(&c).unwrap_or(Category::Other), n)
+            })
+        })
         .collect::<Result<_, _>>()?;
     counts.sort_by_key(|(c, _)| Category::ALL.iter().position(|a| a == c));
     // Unknown text maps to Other, so merge any duplicates.
@@ -306,6 +328,7 @@ pub fn facets(conn: &Connection, filter: &Filter) -> AppResult<Facets> {
     Ok(Facets {
         total: categories.iter().map(|c| c.count).sum(),
         categories,
+        missing,
     })
 }
 
@@ -369,6 +392,59 @@ pub fn existing_dir(conn: &Connection, root_id: i64, rel_dir: &str) -> AppResult
         )));
     }
     Ok(path)
+}
+
+/// Drops the rows of files that are missing, with their tags, pin and
+/// workspace. Only missing files: a file that is still there is never
+/// forgotten (it would come straight back on the next scan). Nothing on
+/// disk is touched. Returns how many rows went.
+pub fn forget(conn: &mut Connection, ids: &[i64]) -> AppResult<usize> {
+    let tx = conn.transaction()?;
+    let mut n = 0;
+    {
+        let mut stmt =
+            tx.prepare_cached("DELETE FROM files WHERE id = ?1 AND missing_since IS NOT NULL")?;
+        for &id in ids {
+            n += stmt.execute([id])?;
+        }
+    }
+    tx.commit()?;
+    Ok(n)
+}
+
+/// Forgets every missing file, in one folder or in all of them.
+pub fn forget_missing(conn: &Connection, root_id: Option<i64>) -> AppResult<usize> {
+    Ok(conn.execute(
+        "DELETE FROM files WHERE missing_since IS NOT NULL AND (?1 IS NULL OR root_id = ?1)",
+        [root_id],
+    )?)
+}
+
+/// Forgets every missing file that `filter` matches (its category is
+/// ignored, like the counts beside the chips). Returns how many.
+pub fn forget_matching(conn: &Connection, filter: &Filter) -> AppResult<usize> {
+    let (where_sql, params) = where_clause(filter, false);
+    let cond = if where_sql.is_empty() {
+        " WHERE f.missing_since IS NOT NULL".to_string()
+    } else {
+        format!("{where_sql} AND f.missing_since IS NOT NULL")
+    };
+    Ok(conn.execute(
+        &format!("DELETE FROM files WHERE id IN (SELECT f.id FROM files f{cond})"),
+        params_from_iter(params.iter()),
+    )?)
+}
+
+/// Forgets the missing files in one folder and everything under it
+/// (`rel_dir` empty means the whole root). Files that are still there stay.
+pub fn forget_in_dir(conn: &Connection, root_id: i64, rel_dir: &str) -> AppResult<usize> {
+    let dir = assign::clean_rel_dir(rel_dir)?;
+    Ok(conn.execute(
+        "DELETE FROM files
+          WHERE root_id = ?1 AND missing_since IS NOT NULL
+            AND (?2 = '' OR substr(rel_path, 1, length(?2) + 1) = ?2 || '/')",
+        params![root_id, dir],
+    )?)
 }
 
 pub(crate) fn ensure_files_exist(conn: &Connection, ids: &[i64]) -> AppResult<()> {

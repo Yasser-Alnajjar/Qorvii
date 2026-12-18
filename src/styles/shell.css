@@ -175,6 +175,32 @@
   overflow: auto;
 }
 
+.history-nav {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.history-btn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+}
+
+.history-btn:hover:not(:disabled) {
+  background: var(--chip);
+  color: var(--ink);
+}
+
+.history-btn:disabled {
+  opacity: 0.35;
+}
+
 .page-header {
   padding: 24px 32px 20px;
   border-bottom: 1px solid var(--rule);

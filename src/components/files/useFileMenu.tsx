@@ -4,6 +4,7 @@ import { AssignDialog } from "./AssignDialog";
 import { FileMenu, type DialogState, type MenuState } from "./FileMenu";
 import { TagsDialog } from "./TagsDialog";
 import { IgnoreDialog } from "./IgnoreDialog";
+import { ForgetDialog } from "./ForgetDialog";
 
 /**
  * The per-file actions: a menu at a point, plus the dialogs it opens.
@@ -24,6 +25,7 @@ export function useFileMenu() {
       )}
       {dialog?.kind === "assign" && <AssignDialog file={dialog.file} onClose={() => setDialog(null)} />}
       {dialog?.kind === "tags" && <TagsDialog file={dialog.file} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "forget" && <ForgetDialog file={dialog.file} onClose={() => setDialog(null)} />}
       {(dialog?.kind === "ignore-file" || dialog?.kind === "ignore-folder") && (
         <IgnoreDialog
           file={dialog.file}

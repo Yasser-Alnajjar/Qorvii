@@ -3,6 +3,8 @@ mod db;
 mod error;
 mod files;
 mod indexer;
+pub mod mcp;
+mod notes;
 mod organizer;
 mod scripts;
 mod search;
@@ -51,6 +53,9 @@ pub fn run() {
                     eprintln!("Global shortcut unavailable: {e}");
                 }
             }
+            let watcher_db = db.clone();
+            let watcher_app = app.handle().clone();
+            std::thread::spawn(move || db::watch_external_changes(watcher_db, watcher_app));
             app.manage(db);
             Ok(())
         })
@@ -91,6 +96,10 @@ pub fn run() {
             commands::pin_add,
             commands::pin_remove,
             commands::pin_list,
+            commands::file_forget,
+            commands::files_forget_missing,
+            commands::files_forget_folder,
+            commands::files_forget_matching,
             commands::search,
             commands::task_list,
             commands::task_create,
@@ -98,6 +107,11 @@ pub fn run() {
             commands::task_delete,
             commands::task_clear_done,
             commands::task_reorder,
+            commands::note_list,
+            commands::note_get,
+            commands::note_create,
+            commands::note_update,
+            commands::note_delete,
             commands::script_list,
             commands::script_runs,
             commands::script_run_log,

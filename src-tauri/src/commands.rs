@@ -13,6 +13,7 @@ use crate::files::tags::{self, TagCount};
 use crate::files::{self, Facets, FileRow, Filter, Page, Sort, pins};
 use crate::indexer::roots::{self, Mode, Root};
 use crate::indexer::{Indexer, Status, ignore};
+use crate::notes::{self, NewNote, Note, NotePatch, NoteSummary};
 use crate::organizer::{self, ApplyReport, Batch, Plan, PlanItem, Rule, RuleInput, UndoReport};
 use crate::scripts::runner::{self, ActiveRun, RunEvent, Runner};
 use crate::scripts::{self, CommandInput, RunSummary, Script, ScriptFolder, SyncStats, secrets};
@@ -26,6 +27,9 @@ pub struct AppInfo {
     version: String,
     db_path: String,
     schema_version: u32,
+    /// This program, so Settings can show the command that starts the MCP
+    /// server (`<exe_path> --mcp`).
+    exe_path: String,
 }
 
 #[tauri::command]
@@ -35,6 +39,9 @@ pub async fn app_info(app: tauri::AppHandle, db: State<'_, Db>) -> AppResult<App
         version: app.package_info().version.to_string(),
         db_path: db.path().display().to_string(),
         schema_version,
+        exe_path: std::env::current_exe()
+            .map(|p| p.display().to_string())
+            .unwrap_or_default(),
     })
 }
 
@@ -236,7 +243,12 @@ fn open_terminal_in(dir: &std::path::Path) -> std::io::Result<()> {
     use std::os::windows::process::CommandExt;
     const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
     // Windows Terminal if it's installed, else a plain console.
-    if std::process::Command::new("wt").arg("-d").arg(dir).spawn().is_ok() {
+    if std::process::Command::new("wt")
+        .arg("-d")
+        .arg(dir)
+        .spawn()
+        .is_ok()
+    {
         return Ok(());
     }
     std::process::Command::new("cmd")
@@ -370,6 +382,36 @@ pub async fn pin_list(db: State<'_, Db>) -> AppResult<Vec<FileRow>> {
     db.call(|c| pins::list(c)).await
 }
 
+/// Drops missing files from Qorvii; returns how many. Nothing on disk changes.
+#[tauri::command]
+pub async fn file_forget(db: State<'_, Db>, ids: Vec<i64>) -> AppResult<usize> {
+    db.call(move |c| files::forget(c, &ids)).await
+}
+
+/// Drops every missing file, in one folder or in all.
+#[tauri::command]
+pub async fn files_forget_missing(db: State<'_, Db>, root_id: Option<i64>) -> AppResult<usize> {
+    db.call(move |c| files::forget_missing(c, root_id)).await
+}
+
+/// Drops every missing file a filter matches (a workspace, a folder, the
+/// pinned files, a tag); returns how many.
+#[tauri::command]
+pub async fn files_forget_matching(db: State<'_, Db>, filter: Filter) -> AppResult<usize> {
+    db.call(move |c| files::forget_matching(c, &filter)).await
+}
+
+/// Drops the missing files in one folder and below; returns how many.
+#[tauri::command]
+pub async fn files_forget_folder(
+    db: State<'_, Db>,
+    root_id: i64,
+    rel_dir: String,
+) -> AppResult<usize> {
+    db.call(move |c| files::forget_in_dir(c, root_id, &rel_dir))
+        .await
+}
+
 // Search
 
 #[tauri::command]
@@ -411,6 +453,33 @@ pub async fn task_reorder(
     ids: Vec<i64>,
 ) -> AppResult<()> {
     db.call(move |c| tasks::reorder(c, status, &ids)).await
+}
+
+// Notes
+
+#[tauri::command]
+pub async fn note_list(db: State<'_, Db>) -> AppResult<Vec<NoteSummary>> {
+    db.call(|c| notes::list(c)).await
+}
+
+#[tauri::command]
+pub async fn note_get(db: State<'_, Db>, id: i64) -> AppResult<Note> {
+    db.call(move |c| notes::get(c, id)).await
+}
+
+#[tauri::command]
+pub async fn note_create(db: State<'_, Db>, input: NewNote) -> AppResult<Note> {
+    db.call(move |c| notes::create(c, input)).await
+}
+
+#[tauri::command]
+pub async fn note_update(db: State<'_, Db>, id: i64, patch: NotePatch) -> AppResult<Note> {
+    db.call(move |c| notes::update(c, id, patch)).await
+}
+
+#[tauri::command]
+pub async fn note_delete(db: State<'_, Db>, id: i64) -> AppResult<()> {
+    db.call(move |c| notes::delete(c, id)).await
 }
 
 // Scripts

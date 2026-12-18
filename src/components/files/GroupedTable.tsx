@@ -5,6 +5,7 @@ import { plural } from "../../lib/format";
 import { useRoots, useWorkspaces } from "../../lib/queries";
 import { ChevronRightIcon, FolderIcon } from "../icons";
 import { Row, TableHead } from "./FileTable";
+import { ForgetFolderDialog } from "./ForgetFolderDialog";
 
 const INDENT = 20;
 
@@ -18,6 +19,8 @@ type Node = {
   total: number;
   /** Files directly in this folder. */
   direct: number;
+  /** Missing files in this folder and everything under it. */
+  missing: number;
   children: Node[];
 };
 
@@ -29,7 +32,7 @@ function buildTree(dirs: DirCount[], roots: Root[]): Node[] {
   for (const root of roots) {
     const mine = dirs.filter((d) => d.root_id === root.id);
     if (mine.length === 0) continue;
-    const top: Node = { key: `${root.id}:`, rootId: root.id, dir: "", name: root.name, total: 0, direct: 0, children: [] };
+    const top: Node = { key: `${root.id}:`, rootId: root.id, dir: "", name: root.name, total: 0, direct: 0, missing: 0, children: [] };
     const index = new Map<string, Node>([["", top]]);
     for (const d of mine) {
       const path: Node[] = [top];
@@ -38,14 +41,17 @@ function buildTree(dirs: DirCount[], roots: Root[]): Node[] {
         acc = acc ? `${acc}/${seg}` : seg;
         let n = index.get(acc);
         if (!n) {
-          n = { key: `${root.id}:${acc}`, rootId: root.id, dir: acc, name: seg, total: 0, direct: 0, children: [] };
+          n = { key: `${root.id}:${acc}`, rootId: root.id, dir: acc, name: seg, total: 0, direct: 0, missing: 0, children: [] };
           index.set(acc, n);
           path[path.length - 1].children.push(n);
         }
         path.push(n);
       }
       path[path.length - 1].direct += d.count;
-      for (const n of path) n.total += d.count;
+      for (const n of path) {
+        n.total += d.count;
+        n.missing += d.missing;
+      }
     }
     for (const n of index.values()) n.children.sort(byName);
     out.push(top);
@@ -62,6 +68,7 @@ type Shared = {
   wsById: Map<number, Workspace>;
   toggled: Set<string>;
   toggle: (key: string) => void;
+  onForget: (node: Node) => void;
 };
 
 /**
@@ -90,6 +97,7 @@ export function GroupedTable({
   const roots = useRoots().data;
   const workspaces = useWorkspaces().data;
   const [toggled, setToggled] = useState<Set<string>>(new Set());
+  const [forgetting, setForgetting] = useState<Node | null>(null);
 
   const tree = useMemo(() => buildTree(dirs.data ?? [], roots ?? []), [dirs.data, roots]);
   const wsById = useMemo(() => new Map(workspaces?.map((w) => [w.id, w])), [workspaces]);
@@ -100,7 +108,7 @@ export function GroupedTable({
       return next;
     });
 
-  const shared: Shared = { filter, sort, showWorkspace, onTag, openMenu, wsById, toggled, toggle };
+  const shared: Shared = { filter, sort, showWorkspace, onTag, openMenu, wsById, toggled, toggle, onForget: setForgetting };
   const nothing = dirs.data && !dirs.isPlaceholderData && tree.length === 0;
 
   return (
@@ -128,6 +136,15 @@ export function GroupedTable({
           ))}
         </div>
       </div>
+      {forgetting && (
+        <ForgetFolderDialog
+          rootId={forgetting.rootId}
+          relDir={forgetting.dir}
+          name={forgetting.name}
+          missing={forgetting.missing}
+          onClose={() => setForgetting(null)}
+        />
+      )}
     </div>
   );
 }
@@ -148,6 +165,15 @@ function DirNode({ node, depth, s }: { node: Node; depth: number; s: Shared }) {
           <span className="folder-name ellipsis">{node.name}</span>
           <span className="folder-count">{plural(node.total, "file")}</span>
         </button>
+        {node.missing > 0 && (
+          <button
+            className="folder-forget-btn"
+            onClick={() => s.onForget(node)}
+            title="Drop this folder's missing files from Qorvii"
+          >
+            Forget {node.missing.toLocaleString()} missing…
+          </button>
+        )}
       </div>
       {open && (
         <>

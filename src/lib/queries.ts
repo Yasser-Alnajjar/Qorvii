@@ -16,6 +16,7 @@ export const queryKeys = {
   /** Everything about files: pages, facets, pins, tags, links. */
   files: ["files"] as const,
   tasks: ["tasks"] as const,
+  notes: ["notes"] as const,
   scripts: ["scripts"] as const,
   organize: ["organize"] as const,
   settings: ["settings"] as const,

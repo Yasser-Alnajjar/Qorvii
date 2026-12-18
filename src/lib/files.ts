@@ -147,6 +147,15 @@ export const useTagAdd = () =>
 export const useTagRemove = () =>
   useFilesMutation(({ ids, name }: { ids: number[]; name: string }) => api.tagRemove(ids, name));
 
+export const useForgetFiles = () => useFilesMutation((ids: number[]) => api.fileForget(ids));
+
+export const useForgetMissing = () => useFilesMutation((rootId: number | null) => api.filesForgetMissing(rootId));
+
+export const useForgetMatching = () => useFilesMutation((filter: FileFilter) => api.filesForgetMatching(filter));
+
+export const useForgetFolder = () =>
+  useFilesMutation(({ rootId, relDir }: { rootId: number; relDir: string }) => api.filesForgetFolder(rootId, relDir));
+
 export const useSetPinned = () =>
   useFilesMutation(({ id, pinned }: { id: number; pinned: boolean }) =>
     pinned ? api.pinAdd(id) : api.pinRemove(id),

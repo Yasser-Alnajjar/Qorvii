@@ -651,3 +651,109 @@ fn rel_dir_lists_direct_files_and_dirs_counts_folders() {
     assert_eq!(count("Finance/2024"), Some(1));
     assert_eq!(count("Finance2"), Some(1));
 }
+
+#[test]
+fn forget_drops_only_missing_files_with_their_tags_and_pin() {
+    let mut c = conn();
+    root(&c, 1, "/r");
+    let gone = file(&c, 1, "gone.txt", 1, 1);
+    let here = file(&c, 1, "here.txt", 1, 1);
+    c.execute(
+        "UPDATE files SET missing_since = datetime('now') WHERE id = ?1",
+        [gone],
+    )
+    .unwrap();
+    tags::add(&mut c, &[gone, here], "keep").unwrap();
+    pins::add(&mut c, gone).unwrap();
+
+    // A file that is still there is left alone, even if asked for.
+    assert_eq!(forget(&mut c, &[gone, here]).unwrap(), 1);
+    assert!(get_many(&c, &[gone]).unwrap().is_empty());
+    assert_eq!(get_many(&c, &[here]).unwrap().len(), 1);
+    let tagged: i64 = c
+        .query_row("SELECT count(*) FROM file_tags", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(tagged, 1);
+    assert!(pins::list(&c).unwrap().is_empty());
+    // Forgetting again is not an error.
+    assert_eq!(forget(&mut c, &[gone]).unwrap(), 0);
+}
+
+#[test]
+fn forget_missing_can_be_limited_to_one_folder() {
+    let c = conn();
+    root(&c, 1, "/a");
+    root(&c, 2, "/b");
+    let a = file(&c, 1, "a.txt", 1, 1);
+    let b = file(&c, 2, "b.txt", 1, 1);
+    let keep = file(&c, 1, "keep.txt", 1, 1);
+    c.execute(
+        "UPDATE files SET missing_since = datetime('now') WHERE id IN (?1, ?2)",
+        [a, b],
+    )
+    .unwrap();
+    assert_eq!(forget_missing(&c, Some(1)).unwrap(), 1);
+    assert_eq!(get_many(&c, &[b, keep]).unwrap().len(), 2);
+    assert_eq!(forget_missing(&c, None).unwrap(), 1);
+    assert_eq!(get_many(&c, &[keep]).unwrap().len(), 1);
+}
+
+#[test]
+fn forget_in_dir_takes_the_folder_and_below_but_not_look_alikes_or_present_files() {
+    let c = conn();
+    root(&c, 1, "/r");
+    let a = file(&c, 1, "Old/a.txt", 1, 1);
+    let deep = file(&c, 1, "Old/sub/b.txt", 1, 1);
+    let still = file(&c, 1, "Old/still.txt", 1, 1);
+    let twin = file(&c, 1, "Old2/c.txt", 1, 1);
+    let top = file(&c, 1, "top.txt", 1, 1);
+    c.execute(
+        "UPDATE files SET missing_since = datetime('now') WHERE id IN (?1, ?2, ?3, ?4)",
+        [a, deep, twin, top],
+    )
+    .unwrap();
+
+    let d = dirs(&c, &Filter::default()).unwrap();
+    let old = d.iter().find(|x| x.rel_dir == "Old").unwrap();
+    assert_eq!((old.count, old.missing), (2, 1));
+
+    assert_eq!(forget_in_dir(&c, 1, "Old/").unwrap(), 2);
+    let left: Vec<i64> = get_many(&c, &[a, deep, still, twin, top])
+        .unwrap()
+        .iter()
+        .map(|r| r.id)
+        .collect();
+    assert_eq!(left.len(), 3);
+    assert!(left.contains(&still) && left.contains(&twin) && left.contains(&top));
+    assert!(forget_in_dir(&c, 1, "../x").is_err());
+}
+
+#[test]
+fn forget_matching_follows_the_scope_and_facets_count_missing() {
+    let mut c = conn();
+    root(&c, 1, "/r");
+    let w = ws(&mut c, "W");
+    let a = file(&c, 1, "a.txt", 1, 1);
+    let b = file(&c, 1, "b.txt", 1, 1);
+    let outside = file(&c, 1, "c.txt", 1, 1);
+    let here = file(&c, 1, "d.txt", 1, 1);
+    assign_files(&mut c, &[a, b, here], Some(w)).unwrap();
+    c.execute(
+        "UPDATE files SET missing_since = datetime('now') WHERE id IN (?1, ?2, ?3)",
+        [a, b, outside],
+    )
+    .unwrap();
+
+    let scope = Filter {
+        workspace_id: Some(w),
+        ..Default::default()
+    };
+    assert_eq!(facets(&c, &scope).unwrap().missing, 2);
+    assert_eq!(facets(&c, &Filter::default()).unwrap().missing, 3);
+
+    assert_eq!(forget_matching(&c, &scope).unwrap(), 2);
+    assert_eq!(get_many(&c, &[a, b, outside, here]).unwrap().len(), 2);
+    assert_eq!(facets(&c, &scope).unwrap().missing, 0);
+    // No filter at all: every missing file in every folder.
+    assert_eq!(forget_matching(&c, &Filter::default()).unwrap(), 1);
+}

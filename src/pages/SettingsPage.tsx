@@ -5,11 +5,12 @@ import { api, type Settings } from "../lib/api";
 import { queryKeys, useAppInfo } from "../lib/queries";
 import { isMac } from "../lib/search";
 import { toast } from "../lib/toast";
-import { ACCENTS, useAccent, useThemePref, type ThemePref } from "../app/theme";
+import { activeTheme, useThemePref, useThemes, type ThemePref } from "../app/theme";
 import { LEAD_MINUTE_OPTIONS, leadMinutesLabel, MAX_LEAD_DAYS, useAlertPrefs } from "../lib/deadlines";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { IgnoreEditor } from "../components/IgnoreEditor";
+import { AiToolsCard } from "../components/AiToolsCard";
 
 const DEFAULT_SHORTCUT = "CommandOrControl+Shift+K";
 
@@ -102,6 +103,7 @@ export function SettingsPage() {
             />
           </>
         ) : null}
+        <AiToolsCard />
         <section className="card">
           <h2>Organize</h2>
           <p className="card-intro">
@@ -131,13 +133,13 @@ const THEMES: { value: ThemePref; label: string }[] = [
 
 function Appearance() {
   const [theme, setTheme] = useThemePref();
-  const [accent, setAccent] = useAccent();
+  const current = activeTheme(useThemes());
   return (
     <section className="card">
       <h2>Appearance</h2>
       <div className="settings-row">
-        <span className="settings-label">Theme</span>
-        <div className="segmented" role="radiogroup" aria-label="Theme">
+        <span className="settings-label">Mode</span>
+        <div className="segmented" role="radiogroup" aria-label="Mode">
           {THEMES.map((t) => (
             <button
               key={t.value}
@@ -152,21 +154,16 @@ function Appearance() {
         </div>
       </div>
       <div className="settings-row">
-        <span className="settings-label">Accent</span>
-        <div className="swatches" role="radiogroup" aria-label="Accent colour">
-          {ACCENTS.map((a) => (
-            <button
-              key={a.value}
-              role="radio"
-              aria-checked={accent === a.value}
-              aria-label={a.label}
-              title={a.label}
-              className="swatch"
-              style={{ background: a.value }}
-              onClick={() => setAccent(a.value)}
-            />
+        <span className="settings-label">Theme</span>
+        <span className="theme-chip">
+          {[current.colors.bg, current.colors.side, current.colors.accent].map((c) => (
+            <i key={c} style={{ background: c }} />
           ))}
-        </div>
+          {current.name}
+        </span>
+        <Link className="btn" to="/settings/theme">
+          Choose or edit themes
+        </Link>
       </div>
     </section>
   );

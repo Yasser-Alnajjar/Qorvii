@@ -1,0 +1,478 @@
+/* Notes: the list, the title bar, the Markdown panes and the whiteboard. */
+
+.notes-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.note-list {
+  width: 290px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 12px;
+  border-right: 1px solid var(--rule);
+  min-height: 0;
+}
+
+.note-list .segmented button {
+  flex: 1;
+  padding: 0 8px;
+}
+
+.note-items {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.note-none {
+  padding: 8px;
+}
+
+.note-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+
+.note-item:hover {
+  background: var(--chip);
+}
+
+.note-item.active {
+  background: var(--hi);
+}
+
+.note-item > svg {
+  margin-top: 2px;
+  color: var(--muted);
+  flex: none;
+}
+
+.note-item.active > svg {
+  color: var(--acc);
+}
+
+.note-item-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.note-item-text strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-item-text span {
+  color: var(--muted);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-item-text em {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-style: normal;
+}
+
+/* The open note */
+.note-editor {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.note-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.note-title {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.note-title:hover {
+  border-color: var(--rule);
+}
+
+.note-title:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: -1px;
+}
+
+.note-kind {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.save-state {
+  min-width: 70px;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: right;
+}
+
+.save-state.error {
+  color: var(--danger);
+}
+
+.note-canvas {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.note-loading {
+  padding: 32px;
+  color: var(--muted);
+}
+
+/* Markdown */
+.md-editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.md-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.md-panes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+.md-panes.split {
+  grid-template-columns: 1fr 1fr;
+}
+
+.md-source {
+  min-height: 0;
+  resize: none;
+  padding: 18px 20px;
+  border: 0;
+  border-right: 1px solid var(--rule);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.65;
+  tab-size: 2;
+}
+
+.md-panes:not(.split) .md-source {
+  border-right: 0;
+}
+
+.md-source:focus-visible {
+  outline: none;
+}
+
+.md-preview {
+  min-height: 0;
+  overflow: auto;
+  padding: 18px 28px 40px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.md-preview > * {
+  max-width: 760px;
+}
+
+.md-preview h1,
+.md-preview h2,
+.md-preview h3,
+.md-preview h4 {
+  margin: 1.4em 0 0.5em;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.md-preview > :first-child {
+  margin-top: 0;
+}
+
+.md-preview h1 {
+  font-size: 26px;
+}
+
+.md-preview h2 {
+  font-size: 21px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.md-preview h3 {
+  font-size: 17px;
+}
+
+.md-preview p,
+.md-preview ul,
+.md-preview ol,
+.md-preview pre,
+.md-preview table,
+.md-preview blockquote {
+  margin: 0 0 14px;
+}
+
+.md-preview a {
+  color: var(--acc);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.md-preview code {
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  background: var(--chip);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.md-preview pre {
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--chip);
+  overflow: auto;
+}
+
+.md-preview pre code {
+  padding: 0;
+  background: none;
+}
+
+.md-preview blockquote {
+  padding-left: 14px;
+  border-left: 3px solid var(--rule);
+  color: var(--muted);
+}
+
+/* Tables are not held to the 760px reading column: they take the width their
+   content needs, up to the pane, and scroll sideways beyond it. */
+.md-preview > table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.md-preview th,
+.md-preview td {
+  padding: 6px 12px;
+  border: 1px solid var(--rule);
+  overflow-wrap: normal;
+}
+
+.md-preview th {
+  background: var(--chip);
+}
+
+.md-preview img {
+  max-width: 100%;
+}
+
+.md-preview hr {
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.md-preview li > input[type="checkbox"] {
+  margin-right: 6px;
+}
+
+/* Diagram */
+.diagram-canvas {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+/* Excalidraw's Help button and shape-library panel only lead to its websites. */
+.diagram-canvas .excalidraw .help-icon,
+.diagram-canvas .excalidraw .sidebar-trigger__label-element {
+  display: none;
+}
+
+.diagram-help-btn {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 5;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.diagram-help-btn:hover {
+  color: var(--ink);
+}
+
+.diagram-help {
+  width: min(860px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+}
+
+.help-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  margin-top: 14px;
+}
+
+.help-grid h3 {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.help-grid dl {
+  margin: 0;
+}
+
+.help-grid dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+}
+
+.help-grid dd {
+  margin: 0;
+  text-align: right;
+}
+
+.help-grid kbd {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* New note dialog */
+.new-note-dialog {
+  width: min(560px, calc(100vw - 48px));
+}
+
+.kind-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.kind-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--ink);
+  text-align: left;
+  font-size: 12.5px;
+}
+
+.kind-card span:last-child {
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.kind-card strong {
+  font-size: 14px;
+}
+
+.kind-card:hover {
+  border-color: color-mix(in srgb, var(--ink) 25%, var(--rule));
+}
+
+.kind-card[aria-checked="true"] {
+  border-color: var(--acc);
+  background: var(--hi);
+  box-shadow: 0 0 0 1px var(--acc);
+}
+
+.kind-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 4px;
+  border-radius: 9px;
+  background: var(--chip);
+  color: var(--acc);
+}
+
+.icon-btn {
+  width: 34px;
+  padding: 0;
+  justify-content: center;
+  flex: none;
+}
+
+.icon-btn[aria-pressed="true"] {
+  background: var(--hi);
+  color: var(--acc);
+}
+
+/* Full screen: only the note. The app's sidebar and the page title go. */
+:root[data-focus="notes"] .sidebar,
+:root[data-focus="notes"] .page-header {
+  display: none;
+}

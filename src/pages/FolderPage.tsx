@@ -17,6 +17,9 @@ import { OrganizeDialog } from "../components/organize/OrganizeDialog";
 import { OrganizeHistory } from "../components/organize/OrganizeHistory";
 import { FilesView } from "../components/files/FilesView";
 import { useFileMenu } from "../components/files/useFileMenu";
+import { Modal } from "../components/Modal";
+import { toast } from "../lib/toast";
+import { useForgetMissing } from "../lib/files";
 import { FolderWorkspaceDialog } from "../components/FolderWorkspaceDialog";
 
 const TABS = ["files", "history", "index"] as const;
@@ -212,6 +215,8 @@ function BusyLine({ root, status }: { root: Root; status: IndexStatus | undefine
 }
 
 function StatusCard({ root, status }: { root: Root; status: IndexStatus | undefined }) {
+  const forget = useForgetMissing();
+  const [confirming, setConfirming] = useState(false);
   const stats = (
     <dl className="folder-stats">
       <div>
@@ -265,7 +270,45 @@ function StatusCard({ root, status }: { root: Root; status: IndexStatus | undefi
 
   return (
     <section className="card" aria-label="Index status">
+      {confirming && (
+        <Modal title={`Forget ${plural(root.missing_count, "missing file")}?`} onClose={() => setConfirming(false)}>
+          <p className="dialog-text">
+            Qorvii drops them from this folder now, with their workspace, tags and pins, instead of keeping them in
+            case they come back. Nothing on disk changes.
+          </p>
+          {forget.error && <p className="form-error">{forget.error.message}</p>}
+          <div className="dialog-actions">
+            <button className="btn" onClick={() => setConfirming(false)} data-autofocus>
+              Cancel
+            </button>
+            <button
+              className="btn danger"
+              disabled={forget.isPending}
+              onClick={() =>
+                forget.mutate(root.id, {
+                  onSuccess: (n) => {
+                    toast(`Forgot ${plural(n, "file")}`);
+                    setConfirming(false);
+                  },
+                })
+              }
+            >
+              Forget
+            </button>
+          </div>
+        </Modal>
+      )}
       {stats}
+      {root.missing_count > 0 && (
+        <p className="folder-forget">
+          <span className="muted">
+            {plural(root.missing_count, "file")} can&rsquo;t be found. They are kept for a while in case they come back.
+          </span>
+          <button className="btn" onClick={() => setConfirming(true)}>
+            Forget missing
+          </button>
+        </p>
+      )}
       <p className="folder-status" role="status">
         {line}
       </p>

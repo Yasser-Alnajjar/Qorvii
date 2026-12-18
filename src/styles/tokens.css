@@ -11,6 +11,7 @@
   --chip: #eef2f2;
   --hi: color-mix(in srgb, var(--accent) 11%, transparent);
   --acc: var(--accent);
+  --on-accent: #ffffff;
   --danger: #c0392b;
   --on-danger: #ffffff;
   --warn: #b4410c;

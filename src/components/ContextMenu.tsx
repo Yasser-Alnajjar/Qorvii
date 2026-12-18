@@ -383,8 +383,6 @@ function Menu({
         </>
       )}
       <div className="menu-sep" role="separator" />
-      <Item onClick={run(() => window.history.back())}>Back</Item>
-      <Item onClick={run(() => window.history.forward())}>Forward</Item>
       <Item onClick={run(() => window.location.reload())}>Reload</Item>
     </div>
   );

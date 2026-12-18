@@ -94,6 +94,14 @@
   font-size: 13px;
 }
 
+.chip.chip-danger {
+  color: var(--danger);
+}
+
+.chip.chip-danger:hover {
+  border-color: var(--danger);
+}
+
 /* Table */
 .ftable {
   --cols: minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 1.3fr) 110px 80px 28px;
@@ -571,7 +579,7 @@ button.tag-chip:hover {
 
 .toast.error {
   background: var(--danger);
-  color: #fff;
+  color: var(--on-danger);
 }
 
 @keyframes toast-in {
@@ -607,13 +615,15 @@ button.tag-chip:hover {
 }
 
 .folder-row {
-  display: block;
+  display: flex;
+  align-items: center;
   background: color-mix(in srgb, var(--side) 60%, transparent);
   padding: 0;
 }
 
 .folder-toggle {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   height: 100%;
   display: flex;
   align-items: center;
@@ -638,6 +648,23 @@ button.tag-chip:hover {
 
 .folder-toggle .chev.open {
   transform: rotate(90deg);
+}
+
+.folder-forget-btn {
+  flex: none;
+  margin-right: 16px;
+  padding: 2px 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--danger);
+  font-size: 12px;
+  opacity: 0;
+}
+
+.folder-row:hover .folder-forget-btn,
+.folder-forget-btn:focus-visible {
+  opacity: 1;
 }
 
 .folder-name {

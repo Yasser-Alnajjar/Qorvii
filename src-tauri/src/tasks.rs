@@ -12,7 +12,7 @@ use crate::error::{AppError, AppResult};
 pub const TITLE_MAX: usize = 300;
 pub const NOTES_MAX: usize = 10_000;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, rmcp::schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
     Todo,

@@ -4,7 +4,7 @@ import { dirOf, useSetPinned } from "../../lib/files";
 import { REVEAL_LABEL, copyName, copyPath, fail, openFile, openTerminal, revealFile } from "../../lib/fileActions";
 
 export type MenuState = { file: FileRow; x: number; y: number };
-export type DialogState = { kind: "assign" | "tags" | "ignore-file" | "ignore-folder"; file: FileRow };
+export type DialogState = { kind: "assign" | "tags" | "ignore-file" | "ignore-folder" | "forget"; file: FileRow };
 
 export function FileMenu({
   file,
@@ -99,6 +99,7 @@ export function FileMenu({
       <Item onClick={run(() => onDialog("assign"))}>Workspace…</Item>
       <Item onClick={run(() => onDialog("tags"))}>Tags…</Item>
       <div className="menu-sep" role="separator" />
+      {file.missing_since && <Item onClick={run(() => onDialog("forget"))}>Forget this file…</Item>}
       <Item onClick={run(() => onDialog("ignore-file"))}>Ignore this file…</Item>
       {folderName && (
         <Item onClick={run(() => onDialog("ignore-folder"))}>Ignore folder “{folderName}”…</Item>

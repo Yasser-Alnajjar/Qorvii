@@ -1,6 +1,9 @@
 import { useCallback, useState, type ReactNode } from "react";
 import type { Category, FileFilter, FileRow, FileSort } from "../../lib/api";
-import { CATEGORY_LABELS, useFacets } from "../../lib/files";
+import { CATEGORY_LABELS, useFacets, useForgetMatching } from "../../lib/files";
+import { plural } from "../../lib/format";
+import { toast } from "../../lib/toast";
+import { Modal } from "../Modal";
 import { FolderIcon, XIcon } from "../icons";
 import { FileTable } from "./FileTable";
 import { GroupedTable } from "./GroupedTable";
@@ -55,6 +58,9 @@ export function FilesView({
   const base: FileFilter = { ...scope, ...(tag ? { tag } : {}) };
   const filter: FileFilter = { ...base, ...(category ? { category } : {}) };
   const facets = useFacets(base);
+  const forget = useForgetMatching();
+  const [confirming, setConfirming] = useState(false);
+  const missing = facets.data?.missing ?? 0;
 
   const onTag = useCallback((t: string) => setTag(t), []);
 
@@ -114,6 +120,15 @@ export function FilesView({
           </span>
         )}
         <span className="chip-bar-note">{sortLabel(sort)}</span>
+        {missing > 0 && (
+          <button
+            className="chip chip-danger"
+            onClick={() => setConfirming(true)}
+            title="Drop every file listed here that can't be found, instead of waiting for it to age out"
+          >
+            Forget all missing ({missing.toLocaleString()})
+          </button>
+        )}
         {groupable && (
           <button
             className={grouped ? "chip active" : "chip"}
@@ -125,6 +140,40 @@ export function FilesView({
           </button>
         )}
       </div>
+
+      {confirming && (
+        <Modal title={`Forget ${plural(missing, "missing file")}?`} onClose={() => setConfirming(false)}>
+          <p className="dialog-text">
+            Qorvii drops the files it can&rsquo;t find{tag ? ` with the tag “${tag}”` : ""} from this list now, with
+            their workspace, tags and pins, instead of keeping them in case they come back. Files that are still
+            there stay, and nothing on disk changes.
+          </p>
+          {forget.error && (
+            <p className="form-error" role="alert">
+              {forget.error.message}
+            </p>
+          )}
+          <div className="dialog-actions">
+            <button className="btn" onClick={() => setConfirming(false)} data-autofocus>
+              Cancel
+            </button>
+            <button
+              className="btn danger"
+              disabled={forget.isPending}
+              onClick={() =>
+                forget.mutate(base, {
+                  onSuccess: (n) => {
+                    toast(`Forgot ${plural(n, "file")}`);
+                    setConfirming(false);
+                  },
+                })
+              }
+            >
+              Forget
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {byFolder ? (
         <GroupedTable

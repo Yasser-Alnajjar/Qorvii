@@ -20,6 +20,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0005_scripts.sql"),
     include_str!("migrations/0006_organizer.sql"),
     include_str!("migrations/0007_task_due_time.sql"),
+    include_str!("migrations/0008_notes.sql"),
 ];
 
 pub const FILE_NAME: &str = "qorvii.db";
@@ -88,6 +89,32 @@ impl Db {
         })
         .await
         .map_err(AppError::from)?
+    }
+}
+
+/// Event the window listens for when another process (the MCP server an AI
+/// tool launched) has written to the database.
+pub const EVENT_EXTERNAL_CHANGE: &str = "db://external-change";
+
+/// Tells the window when another process commits to the database file.
+///
+/// SQLite's `data_version` changes on a connection only when a *different*
+/// connection commits. All of the app's own writes share this one connection,
+/// so a change here is always someone else's, and the app's own work (the
+/// indexer's batches, say) never triggers it. Runs until the app exits.
+pub fn watch_external_changes(db: Db, app: tauri::AppHandle) {
+    use tauri::Emitter;
+    let read = |db: &Db| {
+        db.blocking(|c| Ok(c.pragma_query_value(None, "data_version", |r| r.get::<_, i64>(0))?))
+    };
+    let mut last = read(&db).ok();
+    loop {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        let Ok(now) = read(&db) else { continue };
+        if last != Some(now) {
+            last = Some(now);
+            let _ = app.emit(EVENT_EXTERNAL_CHANGE, ());
+        }
     }
 }
 

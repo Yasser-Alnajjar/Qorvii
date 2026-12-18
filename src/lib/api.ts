@@ -36,6 +36,8 @@ export type AppInfo = {
   version: string;
   db_path: string;
   schema_version: number;
+  /** This program; `<exe_path> --mcp` starts the MCP server. */
+  exe_path: string;
 };
 
 export type EnvVar = { key: string; value: string };
@@ -140,12 +142,14 @@ export type SortKey = "name" | "modified" | "size" | "location";
 export type FileSort = { key: SortKey; desc: boolean };
 
 /** A folder and how many files sit directly in it. */
-export type DirCount = { root_id: number; rel_dir: string; count: number };
+export type DirCount = { root_id: number; rel_dir: string; count: number; /** Of those, how many are missing. */ missing: number };
 
 export type FilePage = { total: number; rows: FileRow[] };
 
 export type Facets = {
   total: number;
+  /** Of those, how many can't be found right now. */
+  missing: number;
   categories: { category: Category; count: number }[];
 };
 
@@ -213,6 +217,24 @@ export type NewTask = {
 
 /** Only the fields present change; `null` clears a nullable one. */
 export type TaskPatch = Partial<Omit<NewTask, "title">> & { title?: string; status?: TaskStatus };
+
+export type NoteKind = "markdown" | "diagram";
+
+/** A diagram's `body` is an Excalidraw scene as JSON. */
+export type Note = {
+  id: number;
+  title: string;
+  kind: NoteKind;
+  body: string;
+  created_at: string;
+  updated_at: string;
+};
+
+/** A note without its body; `preview` is the first words of a Markdown note. */
+export type NoteSummary = Omit<Note, "body"> & { preview: string };
+
+export type NewNote = { title: string; kind: NoteKind; body?: string };
+export type NotePatch = { title?: string; body?: string };
 
 export type TaskHit = {
   id: number;
@@ -451,6 +473,14 @@ export const api = {
 
   pinAdd: (fileId: number) => call<void>("pin_add", { fileId }),
   pinRemove: (fileId: number) => call<void>("pin_remove", { fileId }),
+  /** Drops missing files from Qorvii (their tags, pin and workspace too); returns how many. Nothing on disk changes. */
+  fileForget: (ids: number[]) => call<number>("file_forget", { ids }),
+  /** Forgets every missing file, in one folder or, without `rootId`, in all. */
+  filesForgetMissing: (rootId: number | null = null) => call<number>("files_forget_missing", { rootId }),
+  /** Forgets the missing files in a folder and below (`relDir` empty: the whole added folder). */
+  filesForgetFolder: (rootId: number, relDir: string) => call<number>("files_forget_folder", { rootId, relDir }),
+  /** Forgets every missing file a filter matches (category ignored); returns how many. */
+  filesForgetMatching: (filter: FileFilter) => call<number>("files_forget_matching", { filter }),
   pinList: () => call<FileRow[]>("pin_list"),
 
   search: (q: string, scope: SearchScope) => call<SearchResults>("search", { q, scope }),
@@ -462,6 +492,12 @@ export const api = {
   /** Deletes every Done task; returns how many. */
   taskClearDone: () => call<number>("task_clear_done"),
   taskReorder: (status: TaskStatus, ids: number[]) => call<void>("task_reorder", { status, ids }),
+  noteList: () => call<NoteSummary[]>("note_list"),
+  noteGet: (id: number) => call<Note>("note_get", { id }),
+  noteCreate: (input: NewNote) => call<Note>("note_create", { input }),
+  noteUpdate: (id: number, patch: NotePatch) => call<Note>("note_update", { id, patch }),
+  noteDelete: (id: number) => call<void>("note_delete", { id }),
+
   scriptList: (workspaceId: number | null = null) => call<Script[]>("script_list", { workspaceId }),
   scriptRuns: (id: number) => call<RunSummary[]>("script_runs", { id }),
   /** A run's saved output. Lines starting `[stderr] ` came on stderr. */

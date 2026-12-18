@@ -19,9 +19,11 @@ import "./styles/folders.css";
 import "./styles/files.css";
 import "./styles/search.css";
 import "./styles/tasks.css";
+import "./styles/notes.css";
 import "./styles/scripts.css";
 import "./styles/organize.css";
 import "./styles/settings.css";
+import "./styles/theme.css";
 import "./styles/home.css";
 import "./styles/motion.css";
 
@@ -29,8 +31,10 @@ import { initTheme } from "./app/theme";
 import { queryClient } from "./app/queryClient";
 import { router } from "./app/router";
 import { startIndexEvents } from "./lib/indexer";
+import { initNavHistory } from "./lib/navHistory";
 
 initTheme();
+initNavHistory(router);
 startIndexEvents(queryClient).catch((e) => console.error("Index events unavailable:", e));
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(

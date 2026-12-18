@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { Outlet } from "react-router";
 import { listen } from "@tauri-apps/api/event";
+import { useQueryClient } from "@tanstack/react-query";
 import { Sidebar } from "./Sidebar";
 import { SearchPalette } from "./search/SearchPalette";
 import { dismissToast, useToast } from "../lib/toast";
 import { modKey, openSearch, toggleSearch } from "../lib/search";
-import { useRoots, useWorkspaces } from "../lib/queries";
+import { queryKeys, useRoots, useWorkspaces } from "../lib/queries";
 import { ContextMenuHost } from "./ContextMenu";
 import { useDeadlineAlerts } from "../lib/deadlines";
 import { Welcome, WELCOMED_KEY } from "./Welcome";
+import { goBack, goForward } from "../lib/navHistory";
 
 export function Shell() {
   useDeadlineAlerts();
@@ -18,11 +20,34 @@ export function Shell() {
       if (e.key.toLowerCase() === "k" && modKey(e) && !e.shiftKey && !e.altKey) {
         e.preventDefault();
         toggleSearch();
+      } else if ((e.key === "[" || e.key === "]") && modKey(e) && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        if (e.key === "[") goBack();
+        else goForward();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // Something else (an AI tool through the MCP server) can add notes and
+  // tasks while the window is in the background, so look again on return.
+  // Only the lists: an open note keeps what is being typed in it.
+  const qc = useQueryClient();
+  useEffect(() => {
+    const refresh = () => {
+      void qc.invalidateQueries({ queryKey: [...queryKeys.notes, "list"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.tasks });
+    };
+    window.addEventListener("focus", refresh);
+    // The backend notices another process writing to the database and says so,
+    // so the lists update while the window is open and in front.
+    const stop = listen("db://external-change", refresh).catch(() => undefined);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      void stop.then((un) => un?.());
+    };
+  }, [qc]);
 
   // The global shortcut, pressed in another app, brings the window forward.
   useEffect(() => {
