@@ -21,6 +21,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0006_organizer.sql"),
     include_str!("migrations/0007_task_due_time.sql"),
     include_str!("migrations/0008_notes.sql"),
+    include_str!("migrations/0009_notes_workspace.sql"),
 ];
 
 pub const FILE_NAME: &str = "qorvii.db";
@@ -142,6 +143,15 @@ fn repair(conn: &Connection) -> rusqlite::Result<()> {
         .exists([])?;
     if !has_due_time {
         conn.execute_batch("ALTER TABLE tasks ADD COLUMN due_time TEXT")?;
+    }
+    let has_note_workspace = conn
+        .prepare("SELECT 1 FROM pragma_table_info('notes') WHERE name = 'workspace_id'")?
+        .exists([])?;
+    if !has_note_workspace {
+        conn.execute_batch(
+            "ALTER TABLE notes ADD COLUMN workspace_id INTEGER REFERENCES workspaces(id) ON DELETE SET NULL;
+             CREATE INDEX IF NOT EXISTS notes_by_workspace ON notes (workspace_id);",
+        )?;
     }
     Ok(())
 }

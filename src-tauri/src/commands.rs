@@ -32,6 +32,16 @@ pub struct AppInfo {
     exe_path: String,
 }
 
+/// The MCP servers (AI tools) connected right now. Read from the files each
+/// running server touches, so a tool that has quit or crashed drops out.
+#[tauri::command]
+pub async fn mcp_status(db: State<'_, Db>) -> AppResult<Vec<crate::mcp::presence::Client>> {
+    let dir = db.path().parent().map(std::path::Path::to_path_buf);
+    Ok(dir
+        .map(|d| crate::mcp::presence::active(&d, std::time::SystemTime::now()))
+        .unwrap_or_default())
+}
+
 #[tauri::command]
 pub async fn app_info(app: tauri::AppHandle, db: State<'_, Db>) -> AppResult<AppInfo> {
     let schema_version = db.call(|c| Ok(db::schema_version(c)?)).await?;

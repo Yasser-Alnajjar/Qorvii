@@ -61,6 +61,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
+            commands::mcp_status,
             commands::workspace_list,
             commands::workspace_create,
             commands::workspace_update,

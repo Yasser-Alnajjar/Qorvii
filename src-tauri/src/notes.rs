@@ -5,7 +5,7 @@
 //! list returns summaries (no body) so a long list stays light.
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::error::{AppError, AppResult};
 
@@ -55,6 +55,8 @@ pub struct Note {
     pub title: String,
     pub kind: Kind,
     pub body: String,
+    /// The workspace it belongs to, if any.
+    pub workspace_id: Option<i64>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -66,6 +68,7 @@ pub struct NoteSummary {
     pub title: String,
     pub kind: Kind,
     pub preview: String,
+    pub workspace_id: Option<i64>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -76,6 +79,8 @@ pub struct NewNote {
     pub kind: Kind,
     #[serde(default)]
     pub body: Option<String>,
+    #[serde(default)]
+    pub workspace_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -84,9 +89,20 @@ pub struct NotePatch {
     pub title: Option<String>,
     #[serde(default)]
     pub body: Option<String>,
+    /// `Some(None)` takes the note out of its workspace; absent leaves it.
+    #[serde(default, deserialize_with = "present")]
+    pub workspace_id: Option<Option<i64>>,
 }
 
-const SELECT: &str = "SELECT id, title, kind, body, created_at, updated_at FROM notes";
+/// A field that is there, even as `null`, becomes `Some(..)`.
+fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Option<T>>, D::Error> {
+    Option::<T>::deserialize(d).map(Some)
+}
+
+const SELECT: &str =
+    "SELECT id, title, kind, body, workspace_id, created_at, updated_at FROM notes";
 
 fn from_row(r: &Row) -> rusqlite::Result<Note> {
     Ok(Note {
@@ -94,8 +110,9 @@ fn from_row(r: &Row) -> rusqlite::Result<Note> {
         title: r.get(1)?,
         kind: Kind::parse(&r.get::<_, String>(2)?)?,
         body: r.get(3)?,
-        created_at: r.get(4)?,
-        updated_at: r.get(5)?,
+        workspace_id: r.get(4)?,
+        created_at: r.get(5)?,
+        updated_at: r.get(6)?,
     })
 }
 
@@ -104,7 +121,7 @@ pub fn list(conn: &Connection) -> AppResult<Vec<NoteSummary>> {
     let mut stmt = conn.prepare(
         "SELECT id, title, kind,
                 CASE kind WHEN 'markdown' THEN substr(body, 1, 600) ELSE '' END,
-                created_at, updated_at
+                created_at, updated_at, workspace_id
            FROM notes ORDER BY updated_at DESC, id DESC",
     )?;
     let rows = stmt.query_map([], |r| {
@@ -115,6 +132,7 @@ pub fn list(conn: &Connection) -> AppResult<Vec<NoteSummary>> {
             preview: preview(&r.get::<_, String>(3)?),
             created_at: r.get(4)?,
             updated_at: r.get(5)?,
+            workspace_id: r.get(6)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -139,7 +157,7 @@ pub fn search(
     let mut stmt = conn.prepare(
         "SELECT id, title, kind,
                 CASE kind WHEN 'markdown' THEN substr(body, 1, 600) ELSE '' END,
-                created_at, updated_at
+                created_at, updated_at, workspace_id
            FROM notes
           WHERE (?1 IS NULL OR title LIKE ?1 ESCAPE '\\'
                  OR (kind = 'markdown' AND body LIKE ?1 ESCAPE '\\'))
@@ -155,6 +173,7 @@ pub fn search(
             preview: preview(&r.get::<_, String>(3)?),
             created_at: r.get(4)?,
             updated_at: r.get(5)?,
+            workspace_id: r.get(6)?,
         })
     })?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -169,9 +188,12 @@ pub fn get(conn: &Connection, id: i64) -> AppResult<Note> {
 pub fn create(conn: &mut Connection, input: NewNote) -> AppResult<Note> {
     let title = clean_title(&input.title)?;
     let body = clean_body(input.kind, input.body.unwrap_or_default())?;
+    if let Some(ws) = input.workspace_id {
+        check_workspace(conn, ws)?;
+    }
     conn.execute(
-        "INSERT INTO notes (title, kind, body) VALUES (?1, ?2, ?3)",
-        params![title, input.kind.as_str(), body],
+        "INSERT INTO notes (title, kind, body, workspace_id) VALUES (?1, ?2, ?3, ?4)",
+        params![title, input.kind.as_str(), body, input.workspace_id],
     )?;
     get(conn, conn.last_insert_rowid())
 }
@@ -184,6 +206,11 @@ pub fn update(conn: &mut Connection, id: i64, patch: NotePatch) -> AppResult<Not
         .body
         .map(|b| clean_body(current.kind, b))
         .transpose()?;
+    if let Some(Some(ws)) = patch.workspace_id {
+        check_workspace(&tx, ws)?;
+    }
+    // Moving a note between workspaces is filing, not editing: it keeps its
+    // place in the "recently changed" order.
     if title.is_some() || body.is_some() {
         tx.execute(
             "UPDATE notes SET title = ?1, body = ?2, updated_at = datetime('now') WHERE id = ?3",
@@ -194,8 +221,21 @@ pub fn update(conn: &mut Connection, id: i64, patch: NotePatch) -> AppResult<Not
             ],
         )?;
     }
+    if let Some(ws) = patch.workspace_id {
+        tx.execute(
+            "UPDATE notes SET workspace_id = ?1 WHERE id = ?2",
+            params![ws, id],
+        )?;
+    }
     tx.commit()?;
     get(conn, id)
+}
+
+fn check_workspace(conn: &Connection, id: i64) -> AppResult<()> {
+    let found = conn
+        .query_row("SELECT 1 FROM workspaces WHERE id = ?1", [id], |_| Ok(()))
+        .optional()?;
+    found.ok_or_else(|| AppError::NotFound(format!("Workspace {id} not found")))
 }
 
 pub fn delete(conn: &Connection, id: i64) -> AppResult<()> {
@@ -259,6 +299,7 @@ mod tests {
             title: title.into(),
             kind,
             body: body.map(Into::into),
+            workspace_id: None,
         }
     }
 
@@ -322,6 +363,7 @@ mod tests {
             NotePatch {
                 title: Some("b".into()),
                 body: None,
+                workspace_id: None,
             },
         )
         .unwrap();
@@ -332,6 +374,7 @@ mod tests {
             NotePatch {
                 title: None,
                 body: Some("two".into()),
+                workspace_id: None,
             },
         )
         .unwrap();
@@ -368,6 +411,98 @@ mod tests {
         let n = create(&mut c, new("a", Kind::Markdown, None)).unwrap();
         delete(&c, n.id).unwrap();
         assert_eq!(delete(&c, n.id).unwrap_err().kind(), "not_found");
+    }
+
+    fn workspace(c: &Connection, name: &str) -> i64 {
+        c.execute("INSERT INTO workspaces (name) VALUES (?1)", [name])
+            .unwrap();
+        c.last_insert_rowid()
+    }
+
+    #[test]
+    fn a_note_can_join_a_workspace_and_leave_it() {
+        let mut c = conn();
+        let ws = workspace(&c, "Orbit");
+        let n = create(&mut c, new("a", Kind::Markdown, Some("one"))).unwrap();
+        assert_eq!(n.workspace_id, None);
+
+        let joined = update(
+            &mut c,
+            n.id,
+            NotePatch {
+                workspace_id: Some(Some(ws)),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(joined.workspace_id, Some(ws));
+        assert_eq!(joined.updated_at, n.updated_at, "filing is not editing");
+        assert_eq!(list(&c).unwrap()[0].workspace_id, Some(ws));
+
+        // A patch that doesn't mention it leaves it alone.
+        let kept = update(
+            &mut c,
+            n.id,
+            NotePatch {
+                title: Some("b".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(kept.workspace_id, Some(ws));
+
+        let left = update(
+            &mut c,
+            n.id,
+            NotePatch {
+                workspace_id: Some(None),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(left.workspace_id, None);
+    }
+
+    #[test]
+    fn patch_tells_null_from_absent() {
+        let absent: NotePatch = serde_json::from_str(r#"{"title":"x"}"#).unwrap();
+        assert_eq!(absent.workspace_id, None);
+        let null: NotePatch = serde_json::from_str(r#"{"workspace_id":null}"#).unwrap();
+        assert_eq!(null.workspace_id, Some(None));
+        let set: NotePatch = serde_json::from_str(r#"{"workspace_id":4}"#).unwrap();
+        assert_eq!(set.workspace_id, Some(Some(4)));
+    }
+
+    #[test]
+    fn an_unknown_workspace_is_refused() {
+        let mut c = conn();
+        let n = create(&mut c, new("a", Kind::Markdown, None)).unwrap();
+        let e = update(
+            &mut c,
+            n.id,
+            NotePatch {
+                workspace_id: Some(Some(999)),
+                ..Default::default()
+            },
+        )
+        .unwrap_err();
+        assert_eq!(e.kind(), "not_found");
+        let mut input = new("b", Kind::Markdown, None);
+        input.workspace_id = Some(999);
+        assert_eq!(create(&mut c, input).unwrap_err().kind(), "not_found");
+    }
+
+    #[test]
+    fn deleting_a_workspace_keeps_its_notes() {
+        let mut c = conn();
+        let ws = workspace(&c, "Orbit");
+        let mut input = new("a", Kind::Markdown, None);
+        input.workspace_id = Some(ws);
+        let n = create(&mut c, input).unwrap();
+        assert_eq!(n.workspace_id, Some(ws));
+        c.execute("DELETE FROM workspaces WHERE id = ?1", [ws])
+            .unwrap();
+        assert_eq!(get(&c, n.id).unwrap().workspace_id, None);
     }
 
     #[test]

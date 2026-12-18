@@ -11,6 +11,7 @@
 //! stdout carries the protocol: anything else must go to stderr.
 
 pub mod diagram;
+pub mod presence;
 
 use std::path::PathBuf;
 
@@ -122,6 +123,8 @@ pub fn run_with(args: Vec<String>) -> i32 {
             return 1;
         }
     };
+    // Held until this function returns, so a clean exit takes the file away.
+    let _presence = presence::Presence::start(&dir, opts.read_only);
     let server = Qorvii {
         db,
         read_only: opts.read_only,
@@ -330,6 +333,7 @@ impl Qorvii {
             title: p.title,
             kind: Kind::Markdown,
             body: Some(p.markdown),
+            workspace_id: None,
         };
         match self.db.call(move |c| notes::create(c, input)).await {
             Ok(n) => json(&serde_json::json!({ "id": n.id, "title": n.title, "kind": n.kind })),
@@ -359,6 +363,7 @@ impl Qorvii {
                     NotePatch {
                         title: p.title,
                         body: p.markdown,
+                        workspace_id: None,
                     },
                 )
             })
@@ -399,6 +404,7 @@ impl Qorvii {
                     NotePatch {
                         title: None,
                         body: Some(body),
+                        workspace_id: None,
                     },
                 )
             })
@@ -427,6 +433,7 @@ impl Qorvii {
             title: p.title,
             kind: Kind::Diagram,
             body: Some(body),
+            workspace_id: None,
         };
         match self.db.call(move |c| notes::create(c, input)).await {
             Ok(n) => json(&serde_json::json!({
