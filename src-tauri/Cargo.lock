@@ -3275,7 +3275,7 @@ dependencies = [
 
 [[package]]
 name = "qorvii"
-version = "0.2.0"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "file-id",
