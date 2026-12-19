@@ -11,7 +11,10 @@ mod search;
 mod settings;
 #[cfg(desktop)]
 mod shortcut;
+mod sync;
 mod tasks;
+#[cfg(desktop)]
+mod window;
 mod workspaces;
 
 use tauri::Manager;
@@ -28,7 +31,12 @@ pub fn run() {
     let builder = builder
         .plugin(shortcut::plugin())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init());
+        .plugin(tauri_plugin_process::init())
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(window::flags())
+                .build(),
+        );
     builder
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
@@ -48,6 +56,14 @@ pub fn run() {
             app.manage(runner);
             app.manage(indexer::Indexer::start(db.clone(), app.handle().clone()));
             #[cfg(desktop)]
+            if let Some(main) = app.get_webview_window("main") {
+                // Starts hidden (tauri.conf.json) so it never shows at the wrong size.
+                if let Err(e) = window::fit_and_show(&main) {
+                    eprintln!("Sizing the window failed: {e}");
+                    let _ = main.show();
+                }
+            }
+            #[cfg(desktop)]
             {
                 let keys = db.blocking(|c| settings::shortcut(c))?;
                 // Another app may hold it; the app still starts, and
@@ -59,6 +75,9 @@ pub fn run() {
             let watcher_db = db.clone();
             let watcher_app = app.handle().clone();
             std::thread::spawn(move || db::watch_external_changes(watcher_db, watcher_app));
+            let sync_db = db.clone();
+            let sync_app = app.handle().clone();
+            std::thread::spawn(move || sync::background(sync_db, sync_app));
             app.manage(db);
             Ok(())
         })
@@ -147,6 +166,9 @@ pub fn run() {
             commands::organize_batches,
             commands::organize_undo,
             commands::settings_get,
+            commands::sync_status,
+            commands::sync_set_folder,
+            commands::sync_now,
             commands::settings_set,
         ])
         .build(tauri::generate_context!())

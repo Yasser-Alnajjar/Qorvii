@@ -160,7 +160,7 @@ function TourInner() {
   }, [step.target]);
   const rect = spot && spot.target === step.target ? spot.rect : null;
 
-  const next = useCallback(() => (last ? endTour() : setI((n) => n + 1)), [last]);
+  const next = useCallback(() => (last ? endTour(true) : setI((n) => n + 1)), [last]);
   const back = useCallback(() => setI((n) => Math.max(0, n - 1)), []);
 
   useEffect(() => {
@@ -182,7 +182,7 @@ function TourInner() {
     setPaused(false);
     if (!done) return; // cancelled: stay on this step to try again or move on
     if (last) {
-      endTour();
+      endTour(true);
       return;
     }
     setNote({ step: i + 1, text: action.done });
@@ -237,7 +237,7 @@ function TourInner() {
           </button>
         )}
         <div className="tour-nav">
-          <button className="tour-skip" onClick={endTour}>
+          <button className="tour-skip" onClick={() => endTour(last)}>
             {last ? t("Close") : t("Skip tour")}
           </button>
           <span className="tour-count">

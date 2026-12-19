@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { Link, NavLink, Navigate, useNavigate, useParams } from "react-router";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import type { IndexStatus, Root, RootMode } from "../lib/api";
@@ -12,7 +12,7 @@ import {
 import { isBusy, markQueued, useIndexStatus } from "../lib/indexer";
 import { formatBytes, plural, timeAgo } from "../lib/format";
 import { FolderIcon, FolderPlusIcon, RefreshIcon, RevealIcon, SparkleIcon, UnplugIcon, XIcon } from "../components/icons";
-import { IgnoreEditor } from "../components/IgnoreEditor";
+import { IgnoreSummary } from "../components/IgnoreEditor";
 import { OrganizeDialog } from "../components/organize/OrganizeDialog";
 import { OrganizeHistory } from "../components/organize/OrganizeHistory";
 import { FilesView } from "../components/files/FilesView";
@@ -168,7 +168,7 @@ function FolderView({ root, tab }: { root: Root; tab: Tab }) {
         <div className="page-body folder-body">
           <StatusCard root={root} status={status} />
           <ModePicker root={root} />
-          <IgnoreEditor />
+          <IgnoreSummary />
         </div>
       )}
 
@@ -360,27 +360,11 @@ function ModePicker({ root }: { root: Root }) {
 }
 
 function RemoveDialog({ root, onClose }: { root: Root; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const remove = useRemoveRoot();
   const navigate = useNavigate();
-  const id = useId();
-
-  useEffect(() => {
-    const d = ref.current;
-    if (d && !d.open) d.showModal();
-  }, []);
 
   return (
-    <dialog
-      ref={ref}
-      className="dialog"
-      aria-labelledby={`${id}-title`}
-      onClose={onClose}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <h2 id={`${id}-title`}>{t("Remove {path}?", { path: root.display_path })}</h2>
+    <Modal title={t("Remove {path}?", { path: root.display_path })} onClose={onClose} busy={remove.isPending}>
       <p className="dialog-text">
         {t("Qorvii forgets this folder and what it knows about its {files}, such as workspace labels and tags. Nothing on disk is touched. You can add the folder again later.", { files: plural(root.file_count + root.missing_count, "file") })}
       </p>
@@ -390,7 +374,7 @@ function RemoveDialog({ root, onClose }: { root: Root; onClose: () => void }) {
         </p>
       )}
       <div className="dialog-actions">
-        <button type="button" className="btn" onClick={onClose} autoFocus>
+        <button type="button" className="btn" onClick={onClose} data-autofocus>
           {t("Cancel")}</button>
         <button
           type="button"
@@ -407,7 +391,7 @@ function RemoveDialog({ root, onClose }: { root: Root; onClose: () => void }) {
         >
           {t("Remove folder")}</button>
       </div>
-    </dialog>
+    </Modal>
   );
 }
 

@@ -1,5 +1,11 @@
 /* Settings and the first-launch welcome. */
 
+/* On a wide screen the cards would stretch the whole width and their lines
+   get too long to read; they stop at a comfortable width instead. */
+.settings-body {
+  max-width: 980px;
+}
+
 .settings-body .card .btn {
   display: inline-flex;
   text-decoration: none;
@@ -129,9 +135,31 @@
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  -webkit-user-select: text;
   user-select: text;
 }
 
 .ai-hint {
   font-size: 13px;
+}
+
+.settings-tabs {
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* The sync folder: a long path, cut at the end, whole on hover. */
+.sync-folder {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
 }

@@ -12,8 +12,8 @@
 //!   ever substituted into the script's text.
 //!
 //! Runtimes: Python and Node for scripts shared by macOS and Windows; `.sh`
-//! through `zsh -l` on macOS only; PowerShell 7 (`pwsh`), or Windows
-//! PowerShell 5.1 on Windows. No Git Bash or WSL in the first release.
+//! through `zsh -l` on macOS and Git Bash or WSL on Windows; PowerShell 7
+//! (`pwsh`), or Windows PowerShell 5.1 on Windows.
 
 pub mod header;
 pub mod runner;
@@ -82,10 +82,8 @@ impl Runtime {
 
     /// Where it runs when the header doesn't say.
     pub fn default_platforms(self) -> Vec<Platform> {
-        match self {
-            Runtime::Shell => vec![Platform::Mac],
-            _ => vec![Platform::Mac, Platform::Windows],
-        }
+        // `.sh` runs on Windows too, with Git Bash or WSL.
+        vec![Platform::Mac, Platform::Windows]
     }
 
     /// Which file of a script to prefer on this platform: lower is better.
@@ -96,6 +94,8 @@ impl Runtime {
             (_, Runtime::Python) => 1,
             (_, Runtime::Node) => 2,
             (Platform::Mac, Runtime::Powershell) => 3,
+            // Git Bash or WSL may be missing, so a native file goes first.
+            (Platform::Windows, Runtime::Shell) => 3,
             _ => 9,
         }
     }

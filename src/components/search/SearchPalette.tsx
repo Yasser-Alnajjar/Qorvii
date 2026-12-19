@@ -4,6 +4,7 @@ import {
   api,
   type FileRow,
   type FolderHit,
+  type NoteHit,
   type ScriptHit,
   type SearchKind,
   type SearchScope,
@@ -15,9 +16,9 @@ import { closeSearch, openSearch, isMac, modKey, MOD, useSearch, useSearchOpen }
 import { copyPath, fail, openFile, openFileFolder, revealFile } from "../../lib/fileActions";
 import { extBadge } from "../../lib/files";
 import { formatDue, formatDueAt } from "../../lib/dates";
-import { plural } from "../../lib/format";
+import { plural, timeAgo } from "../../lib/format";
 import { toast } from "../../lib/toast";
-import { CodeIcon, FolderIcon, SearchIcon } from "../icons";
+import { CodeIcon, DiagramIcon, FolderIcon, NoteIcon, SearchIcon } from "../icons";
 import { StatusIcon } from "../tasks/StatusIcon";
 import { STATUS_LABELS } from "../../lib/tasks";
 
@@ -26,7 +27,8 @@ type Item =
   | { type: "file"; key: string; file: FileRow }
   | { type: "folder"; key: string; folder: FolderHit }
   | { type: "script"; key: string; script: ScriptHit }
-  | { type: "task"; key: string; task: TaskHit };
+  | { type: "task"; key: string; task: TaskHit }
+  | { type: "note"; key: string; note: NoteHit };
 
 const KINDS: { kind: SearchKind | undefined; label: string }[] = [
   { kind: undefined, label: t("Everything") },
@@ -34,6 +36,7 @@ const KINDS: { kind: SearchKind | undefined; label: string }[] = [
   { kind: "folders", label: t("Folders") },
   { kind: "scripts", label: t("Scripts") },
   { kind: "tasks", label: t("Tasks") },
+  { kind: "notes", label: t("Notes") },
 ];
 
 /** The ⌘K palette. Rendered once in the shell; open state lives in lib/search. */
@@ -89,6 +92,7 @@ function Palette() {
       ...data.folders.map((folder) => ({ type: "folder" as const, key: folderKey(folder), folder })),
       ...data.scripts.map((script) => ({ type: "script" as const, key: `s${script.id}`, script })),
       ...data.tasks.map((task) => ({ type: "task" as const, key: `t${task.id}`, task })),
+      ...data.notes.map((note) => ({ type: "note" as const, key: `n${note.id}`, note })),
     ];
   }, [data]);
 
@@ -153,6 +157,8 @@ function Palette() {
     closeSearch();
     if (item.type === "script") {
       navigate("/scripts", { state: { scriptId: item.script.id } });
+    } else if (item.type === "note") {
+      navigate("/notes", { state: { openNote: item.note.id } });
     } else {
       navigate("/tasks", { state: { focusTask: item.task.id } });
     }
@@ -215,7 +221,7 @@ function Palette() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder={t("Search files, scripts and tasks")}
+          placeholder={t("Search files, scripts, tasks and notes")}
           aria-label={t("Search")}
           role="combobox"
           aria-expanded={items.length > 0}
@@ -269,7 +275,7 @@ function Palette() {
 
       <div className="palette-results" id="search-results" role="listbox" ref={list}>
         {!hasQuery && (
-          <p className="palette-note">{t("Type to search file names, paths, tags, scripts and tasks.")}</p>
+          <p className="palette-note">{t("Type to search file names, paths, tags, scripts, tasks and notes.")}</p>
         )}
         {results.isError && hasQuery && (
           <p className="palette-note err">{results.error.message}</p>
@@ -347,6 +353,25 @@ function Palette() {
                     {STATUS_LABELS[t.status]}
                     {t.due && ` · ${t.due_time ? formatDueAt(t.due, t.due_time) : formatDue(t.due)}`}
                   </span>
+                </>,
+              ),
+            )}
+          </Group>
+        )}
+        {data && data.notes.length > 0 && (
+          <Group title={t("Notes")}>
+            {data.notes.map((n) =>
+              row(
+                { type: "note", key: `n${n.id}`, note: n },
+                <>
+                  {n.kind === "diagram" ? (
+                    <DiagramIcon size={16} className="search-icon" />
+                  ) : (
+                    <NoteIcon size={16} className="search-icon" />
+                  )}
+                  <span className="search-name">{n.title}</span>
+                  <span className="search-meta">{timeAgo(n.updated_at)}</span>
+                  <WsLabel ws={n.workspace_id ? wsById.get(n.workspace_id) : undefined} />
                 </>,
               ),
             )}

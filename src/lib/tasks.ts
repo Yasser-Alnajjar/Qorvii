@@ -89,3 +89,28 @@ export const useClearDone = () =>
     () => api.taskClearDone(),
     (list) => list.filter((t) => t.status !== "done"),
   );
+
+/** Board order: the place a task was put in its column, oldest first when none was chosen. */
+export function compareBySort(a: Task, b: Task) {
+  return a.sort - b.sort || a.id - b.id;
+}
+
+/**
+ * Puts a task in a column at a place: `order` is that column's whole order
+ * afterwards, the task included. A move to another column changes its status first.
+ */
+export const useMoveTask = () =>
+  useTaskMutation(
+    async ({ id, status, order, from }: { id: number; status: TaskStatus; order: number[]; from: TaskStatus }) => {
+      if (status !== from) await api.taskUpdate(id, { status });
+      await api.taskReorder(status, order);
+    },
+    (list, { id, status, order }) => {
+      const place = new Map(order.map((tid, i) => [tid, i + 1]));
+      return list.map((t) => {
+        const sort = place.get(t.id);
+        if (t.id === id) return { ...t, status, sort: sort ?? t.sort };
+        return sort !== undefined && t.status === status ? { ...t, sort } : t;
+      });
+    },
+  );

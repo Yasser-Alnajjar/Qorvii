@@ -1,6 +1,6 @@
 [package]
 name = "qorvii"
-version = "0.1.9"
+version = "0.2.0"
 description = "Qorvii: offline file, script and task organizer per workspace"
 authors = ["Yasser Alnajjar"]
 edition = "2024"
@@ -55,6 +55,7 @@ file-id = "0.2.3"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-process = "2"
 tauri-plugin-updater = "2"
+tauri-plugin-window-state = "2"
 
 [dev-dependencies]
 tempfile = "3.27.0"

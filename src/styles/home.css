@@ -205,3 +205,67 @@ a.home-row:hover {
   color: var(--danger);
   font-weight: 500;
 }
+
+/* Quick actions: a task in one line, then a new note, a folder or a search. */
+.home-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.home-quick-task {
+  flex: 1;
+  min-width: 240px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 12px 4px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+}
+
+.home-quick-task:focus-within {
+  border-color: color-mix(in srgb, var(--acc) 60%, var(--rule));
+}
+
+.home-quick-task .input {
+  flex: 1;
+  min-width: 0;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+.home-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.home-actions kbd {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.home-getting-started {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-color: color-mix(in srgb, var(--accent, var(--ink)) 35%, var(--rule));
+}
+
+.home-getting-started h2 {
+  margin-bottom: 6px;
+}
+
+.home-getting-started .card-intro {
+  margin: 0;
+}
+
+.home-getting-started > div {
+  flex: 1 1 320px;
+  min-width: 0;
+}

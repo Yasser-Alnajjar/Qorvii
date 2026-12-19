@@ -178,6 +178,35 @@ fn scripts_and_tasks_match_anywhere_in_the_text() {
 }
 
 #[test]
+fn notes_match_title_or_text_and_titles_come_first() {
+    let (c, falcon, delta) = fixture();
+    c.execute(
+        "INSERT INTO notes (title, kind, body, workspace_id, updated_at) VALUES
+           ('Weekly sync', 'markdown', 'Ask legal about the contract renewal', ?1, '2026-12-19'),
+           ('Contract checklist', 'markdown', 'Signatures, dates', NULL, '2026-12-01'),
+           ('Delta handover', 'markdown', 'contract notes', ?2, '2026-12-18'),
+           ('Groceries', 'markdown', 'milk', NULL, '2026-12-19'),
+           ('Flow', 'diagram', '{\"label\":\"contract\"}', NULL, '2026-12-19')",
+        params![falcon, delta],
+    )
+    .unwrap();
+    let r = search(&c, "contract", &Scope::default()).unwrap();
+    let titles: Vec<&str> = r.notes.iter().map(|n| n.title.as_str()).collect();
+    // A title match ranks above a newer text match; the archived one is hidden,
+    // and a diagram's JSON is not searched.
+    assert_eq!(titles, ["Contract checklist", "Weekly sync"]);
+    assert!(r.archived_matches >= 1);
+
+    let only = Scope {
+        kind: Some(Kind::Notes),
+        ..Scope::default()
+    };
+    let r = search(&c, "legal renewal", &only).unwrap();
+    assert_eq!(r.notes.len(), 1);
+    assert!(r.files.is_empty() && r.tasks.is_empty());
+}
+
+#[test]
 fn odd_input_never_fails() {
     let (c, _, _) = fixture();
     for q in [

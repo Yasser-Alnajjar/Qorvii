@@ -38,7 +38,7 @@ pub fn read(conn: &Connection, key: &str) -> AppResult<Option<String>> {
         .optional()?)
 }
 
-fn write(conn: &Connection, key: &str, value: &str) -> AppResult<()> {
+pub fn write(conn: &Connection, key: &str, value: &str) -> AppResult<()> {
     conn.execute(
         "INSERT INTO settings (key, value) VALUES (?1, ?2)
          ON CONFLICT (key) DO UPDATE SET value = excluded.value",

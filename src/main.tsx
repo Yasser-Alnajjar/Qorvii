@@ -36,11 +36,13 @@ import { startIndexEvents } from "./lib/indexer";
 import { initNavHistory } from "./lib/navHistory";
 import { getLang } from "./i18n";
 import { startUpdateChecks } from "./lib/updater";
+import { blockPageSelectAll } from "./lib/noSelectAll";
 
 initTheme();
 initNavHistory(router);
 startIndexEvents(queryClient).catch((e) => console.error("Index events unavailable:", e));
 startUpdateChecks();
+blockPageSelectAll();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

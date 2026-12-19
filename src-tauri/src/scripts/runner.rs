@@ -3,7 +3,10 @@
 //! - **macOS:** PATH is read once from `zsh -l`, because apps opened from
 //!   Finder don't get the user's PATH. `.sh` runs with `/bin/zsh -l`.
 //! - **Windows:** `pwsh`, or `powershell.exe -NoProfile -ExecutionPolicy
-//!   Bypass -File` without it. `.sh` isn't available.
+//!   Bypass -File` without it. `.sh` runs with Git Bash when Git for Windows
+//!   is installed, otherwise in WSL (`wsl.exe -e bash -l`), with the file's
+//!   path turned into `/mnt/c/...` and the script's variables passed through
+//!   `WSLENV`.
 //! - **Python / Node:** `python3` on macOS, `py -3` then `python` on Windows;
 //!   `node` on both. A missing interpreter gets a message that says what to
 //!   install.
@@ -562,6 +565,8 @@ pub fn prepare(
         secret_values.push(value);
     }
 
+    // The script's own variables, for WSL to pass through.
+    let script_vars: Vec<String> = env.iter().map(|(k, _)| k.clone()).collect();
     env.push(("PATH".into(), path_env.to_string()));
     // Python buffers output when it isn't a terminal; live output needs this.
     env.push(("PYTHONUNBUFFERED".into(), "1".into()));
@@ -589,6 +594,17 @@ pub fn prepare(
         }
         (None, None) => return Err(AppError::NotFound("This script has no file".into())),
     };
+    if runtime == Runtime::Shell && Platform::current() == Platform::Windows {
+        // Git Bash's login profile would otherwise start in the home folder.
+        env.push(("CHERE_INVOKING".into(), "1".into()));
+        let is_wsl = program
+            .file_name()
+            .is_some_and(|n| n.eq_ignore_ascii_case("wsl.exe"));
+        if is_wsl {
+            let existing = std::env::var("WSLENV").ok();
+            env.push(("WSLENV".into(), wslenv(&script_vars, existing.as_deref())));
+        }
+    }
     Ok(Prepared {
         runtime,
         program,
@@ -658,9 +674,20 @@ pub fn interpreter(
                 )
             }),
         (Runtime::Shell, Platform::Mac) => Ok((zsh(path_env)?, vec!["-l".into(), file_arg()])),
-        (Runtime::Shell, Platform::Windows) => Err(AppError::Invalid(
-            ".sh scripts aren't available on Windows. Add a .ps1 or .py version next to it.".into(),
-        )),
+        (Runtime::Shell, Platform::Windows) => {
+            let file = file.unwrap_or(Path::new(""));
+            match windows_bash(path_env) {
+                Some(WindowsBash::Git(bash)) => Ok((bash, vec!["-l".into(), git_bash_path(file)])),
+                Some(WindowsBash::Wsl(wsl)) => Ok((
+                    wsl,
+                    vec!["-e".into(), "bash".into(), "-l".into(), wsl_path(file)?],
+                )),
+                None => Err(missing(
+                    "Bash",
+                    "Install Git for Windows (git-scm.com), which brings Git Bash, or turn on WSL with: wsl --install",
+                )),
+            }
+        }
         (Runtime::Powershell, Platform::Mac) => which("pwsh", path_env)
             .map(|p| (p, vec!["-NoProfile".into(), "-File".into(), file_arg()]))
             .ok_or_else(|| {
@@ -708,6 +735,82 @@ fn zsh(path_env: &str) -> AppResult<PathBuf> {
     which("zsh", path_env)
         .or_else(|| which("bash", path_env))
         .ok_or_else(|| AppError::Invalid("zsh isn't installed".into()))
+}
+
+/// What runs `.sh` on Windows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WindowsBash {
+    /// Git for Windows' `bash.exe`.
+    Git(PathBuf),
+    /// `wsl.exe`, which runs bash in the default Linux distribution.
+    Wsl(PathBuf),
+}
+
+/// Git Bash first, then WSL. `System32\bash.exe` is WSL's old launcher, so
+/// Git's bash is looked for where Git puts it, not on PATH.
+fn windows_bash(path_env: &str) -> Option<WindowsBash> {
+    let env_dir = |k: &str| std::env::var_os(k).map(PathBuf::from);
+    // git.exe sits in <Git>\cmd or <Git>\bin; bash.exe in <Git>\bin.
+    let next_to_git = which("git", path_env)
+        .and_then(|g| g.parent()?.parent().map(|d| d.join("bin").join("bash.exe")));
+    let installed = ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"]
+        .iter()
+        .filter_map(|k| env_dir(k).map(|d| d.join("Git").join("bin").join("bash.exe")))
+        .chain(
+            env_dir("LOCALAPPDATA")
+                .map(|d| d.join("Programs").join("Git").join("bin").join("bash.exe")),
+        );
+    if let Some(bash) = next_to_git
+        .into_iter()
+        .chain(installed)
+        .find(|p| p.is_file())
+    {
+        return Some(WindowsBash::Git(bash));
+    }
+    let wsl = env_dir("SystemRoot")?.join("System32").join("wsl.exe");
+    wsl.is_file().then_some(WindowsBash::Wsl(wsl))
+}
+
+/// Git Bash takes Windows paths with forward slashes: `C:/Users/me/x.sh`.
+pub fn git_bash_path(file: &Path) -> String {
+    file.to_string_lossy().replace('\\', "/")
+}
+
+/// A Windows path as WSL sees it: `C:\Users\me\x.sh` is `/mnt/c/Users/me/x.sh`.
+pub fn wsl_path(file: &Path) -> AppResult<String> {
+    let s = file.to_string_lossy().replace('\\', "/");
+    let mut chars = s.chars();
+    match (chars.next(), chars.next()) {
+        (Some(drive), Some(':')) if drive.is_ascii_alphabetic() => {
+            Ok(format!("/mnt/{}{}", drive.to_ascii_lowercase(), &s[2..]))
+        }
+        _ => Err(AppError::Invalid(format!(
+            "WSL can only run a script on a drive like C:, not {}. Install Git for Windows to run it with Git Bash.",
+            file.display()
+        ))),
+    }
+}
+
+/// `WSLENV` that hands these variables to WSL, added to what was there.
+pub fn wslenv(names: &[String], existing: Option<&str>) -> String {
+    let mut parts: Vec<String> = existing
+        .unwrap_or("")
+        .split(':')
+        .filter(|p| !p.is_empty())
+        .map(str::to_string)
+        .collect();
+    for n in names {
+        let have = parts.iter().any(|p| {
+            p.split('/')
+                .next()
+                .is_some_and(|k| k.eq_ignore_ascii_case(n))
+        });
+        if !have {
+            // /u: from Windows into WSL only.
+            parts.push(format!("{n}/u"));
+        }
+    }
+    parts.join(":")
 }
 
 /// PowerShell 7 when it's there, Windows PowerShell 5.1 otherwise.

@@ -68,7 +68,8 @@ Parameters are passed as environment variables, secret values are kept in the OS
 ### Tasks, search and pins
 
 - **Tasks**: a list with Todo / In Progress / Done, priority and due date.
-- **Search** (`Cmd+K` on macOS, `Ctrl+K` on Windows): one palette for file names, tags, scripts and tasks. Archived workspaces appear only if you enable that filter.
+- **Search** (`Cmd+K` on macOS, `Ctrl+K` on Windows): one palette for file names, tags, scripts, tasks and notes. Archived workspaces appear only if you enable that filter.
+- **Sync between your devices** (Settings): pick a folder in a cloud you already use (iCloud Drive, Dropbox, OneDrive, Google Drive) on each device. Workspaces, tasks and notes stay the same everywhere; the later change wins. Each device writes only its own file in `Qorvii Sync/devices/`, so the cloud never sees two devices write one file. Env values, secrets, folders, files and scripts stay on each device. There is no Qorvii server and no account.
 - **Pins**: keep important files and scripts one click away.
 
 More detail: [docs/Qorvii-Plan.md](docs/Qorvii-Plan.md) (design) and [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) (milestones).
@@ -116,6 +117,7 @@ DB and disk work always runs through `Db::call`, which uses `spawn_blocking`.
 
 ## Decisions (v1)
 
-- Windows shell scripts: PowerShell only (PowerShell 7, fallback Windows PowerShell 5.1). No Git Bash / WSL.
+- Windows shell scripts: PowerShell 7, falling back to Windows PowerShell 5.1. `.sh` runs with Git Bash when Git for Windows is installed, otherwise in WSL.
 - Cross-platform scripts: Python and Node.js.
-- Tasks: list view with Todo / In Progress / Done, priority, due date. Kanban later on the same `tasks` table. Reminders after MVP.
+- No Qorvii server, no accounts and no web version: sync goes through a folder the user picks in their own cloud.
+- Tasks: a list or a Kanban board (drag cards, or Alt + arrows) on the same `tasks` table, with Todo / In Progress / Done, priority and due date. Deadline alerts notify before a task is due.

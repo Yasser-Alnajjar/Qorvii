@@ -48,6 +48,7 @@
 
 .task-add {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding-block: 6px 6px;
@@ -60,8 +61,9 @@
   border-color: color-mix(in srgb, var(--acc) 60%, var(--rule));
 }
 
+/* In a narrow window the fields move under the title instead of squeezing it. */
 .task-add-title {
-  flex: 1;
+  flex: 1 1 220px;
   min-width: 0;
   border-color: transparent;
   background: none;
@@ -88,8 +90,12 @@
 
 .task-row {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) minmax(0, 150px) 100px 130px 32px;
-  gap: 14px;
+  /* The workspace, priority and due columns grow with the window, so on a
+     small laptop the title keeps most of the row. */
+  grid-template-columns:
+    24px minmax(0, 1fr) minmax(0, clamp(112px, 13vw, 180px)) clamp(84px, 8vw, 104px)
+    clamp(100px, 10vw, 136px) 32px;
+  gap: clamp(8px, 1vw, 14px);
   align-items: center;
   height: 46px;
   padding-block: 0 0;
@@ -335,4 +341,185 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+/* List or board */
+.tasks-view button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Board: a column per status. */
+.task-board {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.task-board.dragging,
+.task-board.dragging * {
+  cursor: grabbing;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.task-column {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--side);
+  transition: border-color 0.15s;
+}
+
+.task-column.over {
+  border-color: color-mix(in srgb, var(--acc) 60%, var(--rule));
+}
+
+.task-column-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.task-column-head svg {
+  color: var(--muted);
+}
+
+.task-column-head .segmented-count {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.task-column-cards {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+
+.task-column-empty {
+  padding: 24px 8px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.task-card-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.task-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--rule);
+  border-inline-start: 3px solid var(--pri);
+  border-radius: var(--radius-md, 8px);
+  background: var(--bg);
+  cursor: grab;
+  touch-action: none;
+  /* A press that turns into a drag must not select text on the way. */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* A picked card shows it, whether it was clicked or reached with Tab:
+   that is the card Alt and the arrow keys will move. */
+.task-card:focus,
+.task-card:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 1px;
+  background-image: linear-gradient(var(--hi), var(--hi));
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--acc) 22%, transparent);
+}
+
+.task-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.task-card-title {
+  flex: 1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  padding-top: 2px;
+}
+
+.task-card.done .task-card-title {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.task-card .task-delete {
+  width: 24px;
+  height: 24px;
+  opacity: 0;
+}
+
+.task-card:hover .task-delete,
+.task-card .task-delete:focus-visible {
+  opacity: 1;
+}
+
+.task-card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.task-card-meta .task-priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.task-card-due {
+  margin-inline-start: auto;
+  padding: 1px 8px;
+  border-radius: 99px;
+  font-size: 12px;
+}
+
+.task-card-due.late,
+.task-card-due.soon {
+  background: color-mix(in srgb, var(--due) 14%, transparent);
+}
+
+.task-drop {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--acc);
+}
+
+.task-card-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  pointer-events: none;
+  opacity: 0.9;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  border-radius: var(--radius-md, 8px);
 }

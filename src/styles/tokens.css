@@ -27,7 +27,8 @@
   --radius-sm: 5px;
   --radius: 8px;
   --radius-lg: 10px;
-  --sidebar-width: 248px;
+  /* Grows with the window: narrow on a 13" laptop, as before on a 15" one. */
+  --sidebar-width: clamp(212px, 19vw, 264px);
 
   color-scheme: light;
 }

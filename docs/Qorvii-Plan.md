@@ -117,7 +117,7 @@ print(f"Deploying {os.environ['BRANCH']} to {os.environ['HOST']}")
 
 | النوع | Mac | Windows |
 | --- | --- | --- |
-| Shell | `/bin/zsh -l -c` | مش مدعوم في الإصدار الأول، ومفيش Git Bash ولا WSL |
+| Shell | `/bin/zsh -l -c` | Git Bash لو Git for Windows متثبّت، وإلا WSL |
 | PowerShell | `pwsh -NoProfile -File` | PowerShell 7 (`pwsh`)، ولو مش موجود Windows PowerShell 5.1 (`powershell.exe -NoProfile -ExecutionPolicy Bypass -File`) |
 | Python | `python3` | `py -3` وبعده `python` |
 | Node | `node` | `node` |
@@ -185,13 +185,13 @@ qorvii/ ├── src-tauri/src/ │ ├── **indexer/** *scan, watcher, file
 3. Plan، و Preview، و Apply، و Undo
 4. Global shortcut يفتح البحث من أي مكان
 
-بعد الـ MVP: الـ Kanban view للتاسكات، والـ Reminders.
+بعد الـ MVP: الـ Kanban view للتاسكات، والـ Reminders. (الاتنين اتعملوا.)
 
 ## القرارات المعتمدة
 
 - **اسم التطبيق:** Qorvii.
-- **Shell scripts على الـ Windows:** PowerShell بس في الإصدار الأول. الأساسي PowerShell 7، ولو مش موجود Windows PowerShell 5.1. مفيش دعم لـ Git Bash ولا WSL دلوقتي.
+- **Shell scripts على الـ Windows:** الأساسي PowerShell 7، ولو مش موجود Windows PowerShell 5.1. ملفات `.sh` بتشتغل بـ Git Bash لو Git for Windows متثبّت، وإلا في WSL.
 - **السكربتات المشتركة بين الـ Mac والـ Windows:** Python و Node.js هما الاختيار الأساسي.
 - **واجهة التاسكات:** List View بسيطة، بحالات Todo و In Progress و Done، وأولوية، و Due date.
-- **Kanban:** مؤجّل لمرحلة بعدين. جدول `tasks` متصمم بحيث الـ Kanban يتضاف من غير ما هيكل قاعدة البيانات يتغيّر.
+- **Kanban:** موجود كـ view تاني في صفحة المهام، على نفس جدول `tasks` من غير ما هيكل قاعدة البيانات يتغيّر.
 - **Reminders:** مؤجّلة لبعد الـ MVP.

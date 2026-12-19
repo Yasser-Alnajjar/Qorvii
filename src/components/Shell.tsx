@@ -41,10 +41,13 @@ export function Shell() {
     const refresh = () => {
       void qc.invalidateQueries({ queryKey: [...queryKeys.notes, "list"] });
       void qc.invalidateQueries({ queryKey: queryKeys.tasks });
+      // Sync brings workspaces from your other devices too.
+      void qc.invalidateQueries({ queryKey: queryKeys.workspaces });
     };
     window.addEventListener("focus", refresh);
-    // The backend notices another process writing to the database and says so,
-    // so the lists update while the window is open and in front.
+    // The backend notices another process writing to the database, or sync
+    // bringing changes from another device, and says so, so the lists update
+    // while the window is open and in front.
     const stop = listen("db://external-change", refresh).catch(() => undefined);
     return () => {
       window.removeEventListener("focus", refresh);

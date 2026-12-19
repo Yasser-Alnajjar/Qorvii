@@ -1,4 +1,5 @@
-import { Link } from "react-router";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router";
 import type { RunStatus, Script, Task } from "../lib/api";
 import { usePins } from "../lib/files";
 import { formatDueAt } from "../lib/dates";
@@ -6,7 +7,11 @@ import { isLate } from "../lib/deadlines";
 import { formatBytes, parseSqlTime, plural, timeAgo } from "../lib/format";
 import { useRoots, useWorkspaces } from "../lib/queries";
 import { useScripts } from "../lib/scripts";
-import { compareTasks, PRIORITY_LABELS, STATUS_LABELS, useTasks } from "../lib/tasks";
+import { compareTasks, PRIORITY_LABELS, STATUS_LABELS, useCreateTask, useTasks } from "../lib/tasks";
+import { MOD, openSearch } from "../lib/search";
+import { runTourFlow, startTour, useTourDone, useTourOpen } from "../lib/tour";
+import { toast } from "../lib/toast";
+import { FolderPlusIcon, NoteIcon, PlusIcon, SearchIcon } from "../components/icons";
 
 import { t, locale } from "../i18n";
 function greeting(h = new Date().getHours()) {
@@ -38,7 +43,25 @@ const RUN_LABELS: Record<RunStatus, string> = {
   interrupted: t("Interrupted"),
 };
 
-/** A read-only overview: what's open, what's indexed, what ran lately. */
+/** Offers the tour on Home until the person has gone through it to the end. */
+function GettingStarted() {
+  const done = useTourDone();
+  const showing = useTourOpen();
+  if (done || showing) return null;
+  return (
+    <section className="card home-getting-started" aria-labelledby="home-getting-started-title">
+      <div>
+        <h2 id="home-getting-started-title">{t("Getting started")}</h2>
+        <p className="card-intro">
+          {t("A short tour of the window, step by step: adding a folder, workspaces, search, tasks and notes.")}</p>
+      </div>
+      <button className="btn primary" onClick={startTour}>
+        {t("Start the tour")}</button>
+    </section>
+  );
+}
+
+/** An overview (what's open, what's indexed, what ran lately), with quick ways to add. */
 export function HomePage() {
   const tasks = useTasks().data ?? [];
   const workspaces = useWorkspaces().data ?? [];
@@ -75,6 +98,9 @@ export function HomePage() {
       </header>
 
       <div className="page-body home">
+        <GettingStarted />
+        <QuickActions />
+
         <dl className="home-stats">
           <Stat label={t("Open tasks")} value={open.length} note={overdue ? t("{overdue} overdue", { overdue }) : undefined} warn={!!overdue} />
           <Stat label={t("Workspaces")} value={active.length} note={workspaces.length > active.length ? t("{v} archived", { v: workspaces.length - active.length }) : undefined} />
@@ -181,6 +207,53 @@ export function HomePage() {
         </div>
       </div>
     </>
+  );
+}
+
+/** Add a task without leaving Home, or start a note, a folder or a search. */
+function QuickActions() {
+  const navigate = useNavigate();
+  const create = useCreateTask();
+  const [title, setTitle] = useState("");
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return;
+    create.mutate(
+      { title, priority: 2, workspace_id: null, due: null, due_time: null },
+      {
+        onSuccess: () => {
+          setTitle("");
+          toast(t("Task added"));
+        },
+        onError: (err) => toast(err.message, { error: true }),
+      },
+    );
+  }
+
+  return (
+    <div className="home-actions">
+      <form className="home-quick-task" onSubmit={submit}>
+        <PlusIcon size={16} className="muted" />
+        <input
+          className="input"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder={t("Add a task, press Enter")}
+          aria-label={t("New task")}
+          maxLength={300}
+        />
+      </form>
+      <button className="btn" onClick={() => navigate("/notes", { state: { newNote: true } })}>
+        <NoteIcon size={15} /> {t("New note")}
+      </button>
+      <button className="btn" onClick={() => void runTourFlow("add-folder")}>
+        <FolderPlusIcon size={15} /> {t("Add folder")}
+      </button>
+      <button className="btn" onClick={openSearch} title={t("Search everything")}>
+        <SearchIcon size={15} /> {t("Search")} <kbd>{MOD}K</kbd>
+      </button>
+    </div>
   );
 }
 

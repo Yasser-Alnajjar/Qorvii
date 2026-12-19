@@ -18,6 +18,8 @@ body {
   color: var(--ink);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 button {
@@ -73,4 +75,13 @@ pre,
 [dir="rtl"] .tree-chev .chev.open,
 [dir="rtl"] .archived-toggle[aria-expanded="true"] .chevron {
   transform: rotate(-90deg);
+}
+
+/* Text can still be picked inside fields, even though the page itself can't be selected. */
+input,
+textarea,
+[contenteditable="true"],
+[contenteditable=""] {
+  -webkit-user-select: text;
+  user-select: text;
 }

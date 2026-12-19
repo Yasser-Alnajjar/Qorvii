@@ -547,6 +547,29 @@
   align-items: center;
 }
 
+.placeholder-list {
+  grid-column: 1 / -1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 10px;
+  align-items: center;
+  font-size: 12px;
+}
+
+.placeholder-list li {
+  display: contents;
+}
+
+.placeholder-list .chip {
+  height: 26px;
+  font-size: 12px;
+  justify-self: start;
+  direction: ltr;
+}
+
 .template-form .input {
   height: 36px;
 }

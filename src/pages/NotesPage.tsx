@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import type { NoteKind, NoteSummary, Workspace } from "../lib/api";
 import { useWorkspaces } from "../lib/queries";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -56,6 +57,33 @@ export function NotesView({ workspace }: { workspace?: Workspace }) {
   const [deleting, setDeleting] = useState<number | null>(null);
   const [listOpen, setListOpen] = useState(loadListOpen);
   const [fullscreen, setFullscreen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  // A note opened from search: show it, whatever the filters hid.
+  const state = location.state as { openNote?: number; newNote?: boolean } | null;
+  const openNote = state?.openNote;
+  // "New note" from Home opens the new-note dialog once.
+  const newNote = state?.newNote === true;
+  const [handledNew, setHandledNew] = useState(false);
+  if (newNote && !handledNew) {
+    setHandledNew(true);
+    setCreating(true);
+  }
+  const [handledNote, setHandledNote] = useState<number | undefined>(undefined);
+  if (openNote !== handledNote) {
+    setHandledNote(openNote);
+    if (openNote !== undefined) {
+      setSelected(openNote);
+      setFilter("all");
+      setWsFilter("all");
+      setQuery("");
+    }
+  }
+  // Clear it, so opening the same note from search again works.
+  useEffect(() => {
+    if (openNote !== undefined || newNote) navigate(location.pathname, { replace: true, state: null });
+  }, [openNote, newNote, location.pathname, navigate]);
 
   function toggleList() {
     const next = !listOpen;

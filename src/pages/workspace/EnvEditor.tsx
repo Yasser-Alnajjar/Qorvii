@@ -104,7 +104,7 @@ export function EnvEditor({ ws }: { ws: Workspace }) {
       <div className="env-intro">
         <h2 id="env-title">{t("Environment variables")}</h2>
         <p className="muted">
-          {tx("Scripts in this workspace get these as environment variables. Values are stored as plain text, so keep passwords and tokens for secrets in the keychain (M6). Paste a {env} file into a name field to add many at once.", { env: <span className="mono">.env</span> })}
+          {tx("Scripts in this workspace get these as environment variables. Values are stored as plain text, so keep passwords and tokens for secrets in the keychain. Paste a {env} file into a name field to add many at once.", { env: <span className="mono">.env</span> })}
         </p>
       </div>
 

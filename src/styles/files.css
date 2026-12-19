@@ -124,7 +124,7 @@
 .ftable {
   --cols: 20px minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 1.3fr) 72px 100px 80px 28px;
   /* Below this width the table scrolls sideways instead of squeezing columns. */
-  --table-min: 860px;
+  --table-min: 820px;
   flex: 1;
   min-height: 180px;
   border: 1px solid var(--rule);
@@ -832,10 +832,26 @@ button.tag-chip:hover {
 }
 
 /* In a narrow files area the path is the first thing to go: the name, tags
-   and state matter more, and the path is in the details panel anyway. */
+   and state matter more, and the path is in the details panel anyway. Each
+   step also lowers the table's minimum width to what its columns need, so the
+   table fits the window instead of scrolling sideways. The workspace column
+   makes the table wider, so with it the path goes sooner. */
+@container files (max-width: 979px) {
+  .ftable.with-ws {
+    --cols: 20px minmax(0, 2fr) minmax(0, 1.1fr) minmax(88px, 1fr) 72px 92px 72px 28px;
+    --table-min: 0px;
+  }
+
+  .ftable.with-ws .col-loc,
+  .ftable.with-ws .fcell-loc {
+    display: none;
+  }
+}
+
 @container files (max-width: 819px) {
   .ftable {
     --cols: 20px minmax(0, 2fr) minmax(0, 1.2fr) 72px 92px 72px 28px;
+    --table-min: 0px;
   }
 
   .ftable.with-ws {

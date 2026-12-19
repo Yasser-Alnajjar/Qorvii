@@ -305,6 +305,7 @@
   font-size: 12px;
   line-height: 1.4;
   cursor: pointer;
+  -webkit-user-select: none;
   user-select: none;
 }
 

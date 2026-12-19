@@ -13,9 +13,10 @@ import {
   useTasks,
   useUpdateTask,
 } from "../lib/tasks";
-import { daysUntil, todayIso } from "../lib/dates";
+import { todayIso } from "../lib/dates";
 import { toast } from "../lib/toast";
-import { PlusIcon, TrashIcon } from "../components/icons";
+import { BoardIcon, ListIcon, PlusIcon, TrashIcon } from "../components/icons";
+import { TaskBoard } from "../components/tasks/TaskBoard";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
@@ -26,7 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { isLate, isNearing, useAlertPrefs } from "../lib/deadlines";
+import { dueClass, useAlertPrefs } from "../lib/deadlines";
 import { StatusIcon } from "../components/tasks/StatusIcon";
 
 import { t, tc } from "../i18n";
@@ -73,6 +74,7 @@ export function TasksPage() {
   const [status, setStatus] = useState<StatusFilter>("all");
   const [wsFilter, setWsFilter] = useState<WsFilter>("all");
   const [focus, setFocus] = useState<number | null>(null);
+  const [view, setView] = useTasksView();
 
   const all = useMemo(() => tasks.data ?? [], [tasks.data]);
   const wsById = useMemo(
@@ -90,6 +92,7 @@ export function TasksPage() {
     if (focusTask !== undefined) {
       setStatus("all");
       setWsFilter("all");
+      setView("list");
       setFocus(focusTask);
     }
   }
@@ -114,6 +117,27 @@ export function TasksPage() {
       </header>
       <div className="page-body fill tasks-body">
         <div className="tasks-toolbar">
+          <div className="segmented tasks-view" role="radiogroup" aria-label={t("View")}>
+            <button
+              role="radio"
+              aria-checked={view === "list"}
+              className={view === "list" ? "active" : undefined}
+              onClick={() => setView("list")}
+              title={t("List")}
+            >
+              <ListIcon size={14} /> {t("List")}
+            </button>
+            <button
+              role="radio"
+              aria-checked={view === "board"}
+              className={view === "board" ? "active" : undefined}
+              onClick={() => setView("board")}
+              title={t("Board")}
+            >
+              <BoardIcon size={14} /> {t("Board")}
+            </button>
+          </div>
+          {view === "list" && (
           <div className="segmented" role="tablist" aria-label={t("Status")}>
             {STATUS_TABS.map((t) => (
               <button
@@ -127,6 +151,7 @@ export function TasksPage() {
               </button>
             ))}
           </div>
+          )}
           <div
             className="chip-bar tasks-ws-filter"
             role="group"
@@ -164,6 +189,9 @@ export function TasksPage() {
           }}
         />
 
+        {view === "board" ? (
+          <TaskBoard tasks={inWs} all={all} wsById={wsById} />
+        ) : (
         <div className="task-list" role="list" aria-label={t("Tasks")}>
           {tasks.isError && (
             <p className="form-error task-empty">{tasks.error.message}</p>
@@ -186,9 +214,14 @@ export function TasksPage() {
             />
           ))}
         </div>
+        )}
 
         <div className="tasks-footer">
-          <span>{t("Click the circle to move a task: Todo, In progress, Done.")}</span>
+          <span>
+            {view === "board"
+              ? t("Drag a card to another column or place. With a card focused, Alt and the arrow keys move it.")
+              : t("Click the circle to move a task: Todo, In progress, Done.")}
+          </span>
           <Button
             variant="outline"
             disabled={doneCount === 0 || clearDone.isPending}
@@ -205,6 +238,23 @@ export function TasksPage() {
       </div>
     </>
   );
+}
+
+type TasksView = "list" | "board";
+const VIEW_KEY = "qorvii.tasks.view";
+
+/** List or board, remembered between visits. */
+function useTasksView(): [TasksView, (v: TasksView) => void] {
+  const [view, setView] = useState<TasksView>(() =>
+    localStorage.getItem(VIEW_KEY) === "board" ? "board" : "list",
+  );
+  return [
+    view,
+    (v) => {
+      localStorage.setItem(VIEW_KEY, v);
+      setView(v);
+    },
+  ];
 }
 
 export function WsChip({
@@ -356,13 +406,6 @@ export function TaskRow({
   const [editing, setEditing] = useState(false);
   const done = task.status === "done";
   const [prefs] = useAlertPrefs();
-  const late = isLate(task);
-  // Due today (or within the hour you chose, for a timed task): red like High.
-  const urgent =
-    !!task.due &&
-    !done &&
-    (task.due_time ? isNearing(task, prefs) : daysUntil(task.due) === 0);
-  const soon = prefs.enabled && !late && !urgent && isNearing(task, prefs);
   const next = NEXT_STATUS[task.status];
 
   useEffect(() => {
@@ -475,9 +518,7 @@ export function TaskRow({
       </Select>
 
       <div
-        className={
-          late || urgent ? "task-due late" : soon ? "task-due soon" : "task-due"
-        }
+        className={dueClass(task, prefs)}
         title={t("Due date")}
       >
         <DatePicker
@@ -515,7 +556,7 @@ export function TaskRow({
   );
 }
 
-function TitleEditor({
+export function TitleEditor({
   title,
   onDone,
 }: {
@@ -544,7 +585,7 @@ function TitleEditor({
   );
 }
 
-function PriorityBars({ priority }: { priority: Priority }) {
+export function PriorityBars({ priority }: { priority: Priority }) {
   return (
     <span className="pri-bars" aria-hidden="true">
       <span className="on" style={{ height: 6 }} />

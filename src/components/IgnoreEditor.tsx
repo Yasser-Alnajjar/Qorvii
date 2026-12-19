@@ -1,14 +1,46 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Link, useLocation } from "react-router";
 import { api } from "../lib/api";
 import { useIgnoreList, useSetIgnoreList } from "../lib/queries";
+import { plural } from "../lib/format";
 
 import { t, tx } from "../i18n";
+const IGNORE_ANCHOR = "ignore-list";
+
+/**
+ * The ignore list is one for every folder, so it is edited in one place,
+ * Settings. A folder's Index tab shows this instead: what it is, and the way there.
+ */
+export function IgnoreSummary() {
+  const { data } = useIgnoreList();
+  if (!data) return null;
+  const n = data.filter((l) => l.trim() && !l.trim().startsWith("#")).length;
+  return (
+    <section className="card">
+      <h2>{t("Ignore list")}</h2>
+      <p className="card-intro">
+        {t("One list for every folder: {patterns}. Saving it rescans all folders.", { patterns: plural(n, "pattern") })}
+      </p>
+      <Link className="btn" to={`/settings#${IGNORE_ANCHOR}`}>
+        {t("Edit in Settings")}
+      </Link>
+    </section>
+  );
+}
+
 /** The ignore list shared by every folder. Saving rescans them all. */
 export function IgnoreEditor() {
   const { data } = useIgnoreList();
   const save = useSetIgnoreList();
   const [draft, setDraft] = useState<string | null>(null);
   const id = useId();
+  const ref = useRef<HTMLElement>(null);
+  const { hash } = useLocation();
+
+  // Settings#ignore-list, from a folder's Index tab, scrolls here.
+  useEffect(() => {
+    if (data && hash === `#${IGNORE_ANCHOR}`) ref.current?.scrollIntoView({ block: "start" });
+  }, [data, hash]);
 
   if (!data) return null;
   const saved = data.join("\n");
@@ -17,7 +49,7 @@ export function IgnoreEditor() {
   const dirty = patterns.join("\n") !== saved;
 
   return (
-    <section className="card" aria-labelledby={`${id}-h`}>
+    <section className="card" aria-labelledby={`${id}-h`} id={IGNORE_ANCHOR} ref={ref}>
       <h2 id={`${id}-h`}>{t("Ignore list")}</h2>
       <p className="card-intro">
         {tx("Written like a {gitignore} and applied to every folder, as if the file sat at its top. {a} or {b} match anywhere; {c} only at the top; {d} folders only; {e} any depth; {f} brings a file back; {g} starts a comment. A full path like {h} ignores just that file or folder. Case doesn't matter. Saving rescans all folders.", {

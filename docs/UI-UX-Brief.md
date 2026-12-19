@@ -398,7 +398,7 @@ Header: **"Pinned"** — "N files you keep at hand". المحتوى: Pinned card
 
 **مودال في النص** بيفتح من أي مكان (الزرار، الاختصار، أو **اختصار عام** من خارج التطبيق: افتراضي `⌘⇧K`/`Ctrl+Shift+K`، قابل للتغيير). بيفتكر آخر بحث (متحدد بالكامل عشان الكتابة تستبدله).
 
-- **Input** كبير بأيقونة بحث + placeholder "Search files, scripts and tasks" + `esc`.
+- **Input** كبير بأيقونة بحث + placeholder "Search files, scripts, tasks and notes" + `esc`.
 - **صف فلاتر (chips):** Everything · Files · Folders · Scripts · Tasks · [chip بنقطة لون ال workspace الحالي لو أنت جوه workspace — يحصر النتائج فيه] · **"+ Archived"** (dashed، يتحول لـ "Archived included").
 - **النتائج مجمعة:** 
   - **Files:** badge الامتداد + الاسم + المسار (mono) + الـ workspace + زرار 📁 صغير "open the folder". باهتة لو missing/offline.
@@ -534,6 +534,8 @@ Header: **"Settings"** — "Saved on this computer only." كروت بالترت�
 ## 23. ملاحظات للديزاينر (مشاكل وفرص شفتها في الكود)
 
 > دي ملاحظاتي من القراءة، **مش من تشغيل التطبيق فعليًا بالعين**. اتأكد منها على الـ build الحقيقي.
+
+> **الحالة (19 ديسمبر 2026):** 1 و3 اتحلّوا (تاب Notes شغّال، والملاحظات مربوطة بالـ workspaces وبتظهر في ⌘K). 2 اتشال. 4 اتعمل (multi-select). 5 اتضاف (إضافة مهمة سريعة، وملاحظة جديدة، وفولدر، وبحث من الـ Home). 6 اتعمل (عربي و RTL). 7 اتوحّد: كل الـ dialogs على مكوّن `Modal` ماعدا ⌘K. 8 الـ Folders بقت في نص الـ sidebar مش في الـ footer. 9 القائمة بتتعدّل في Settings بس، وتاب Index بيعرض ملخّص ولينك ليها.
 
 1. **تاب Notes داخل الـ Workspace** لسه placeholder ("Notes arrive in a later milestone"). مساحة تصميم مفتوحة، وهنا هتتربط الـ Notes العامة بالـ workspaces.
 2. **نص "(M6)"** في وصف Env هو رقم milestone داخلي ولازم يتشال من الـ copy.

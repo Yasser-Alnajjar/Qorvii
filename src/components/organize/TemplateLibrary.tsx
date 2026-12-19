@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import type { SavedTemplate, TemplateInput } from "../../lib/api";
 import { plural } from "../../lib/format";
 import { useCreateTemplate, useDeleteTemplate, useTemplates, useUpdateTemplate } from "../../lib/organize";
@@ -6,6 +6,14 @@ import { PencilIcon, TrashIcon } from "../icons";
 
 import { t, tx } from "../../i18n";
 const EMPTY: TemplateInput = { name: "", pattern: "" };
+
+/** Every placeholder the Organizer understands (see `PLACEHOLDERS` in organizer/mod.rs). */
+const PLACEHOLDERS: { key: string; what: string }[] = [
+  { key: "workspace", what: "The workspace's folder, like Clients/Example Co" },
+  { key: "category", what: "The file's kind: Contracts, Finance, Documents, Images, Code, Archives, Media or Other" },
+  { key: "year", what: "The year the file was last changed, like 2026, or Undated" },
+  { key: "name", what: "The file's own name, like invoice.pdf. Only in the last part" },
+];
 
 /** Named templates: make one once, then pick it on a rule or a workspace. */
 export function TemplateLibrary() {
@@ -84,10 +92,25 @@ function TemplateForm({
     name: initial.name,
     pattern: initial.pattern,
   });
+  const patternRef = useRef<HTMLInputElement>(null);
   const create = useCreateTemplate();
   const update = useUpdateTemplate();
   const error = create.error ?? update.error;
   const pending = create.isPending || update.isPending;
+
+  /** Puts a placeholder where the cursor is in the template box. */
+  function insert(key: string) {
+    const el = patternRef.current;
+    const token = `{${key}}`;
+    const start = el?.selectionStart ?? v.pattern.length;
+    const end = el?.selectionEnd ?? v.pattern.length;
+    const pattern = v.pattern.slice(0, start) + token + v.pattern.slice(end);
+    setV({ ...v, pattern });
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(start + token.length, start + token.length);
+    });
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -110,6 +133,7 @@ function TemplateForm({
         autoComplete="off"
       />
       <input
+        ref={patternRef}
         className="input mono"
         aria-label={t("Template")}
         placeholder={t("{workspace}/Invoices/{year}/{name}")}
@@ -125,6 +149,21 @@ function TemplateForm({
       <button type="submit" className="btn primary" disabled={!v.name.trim() || !v.pattern.trim() || pending}>
         {submitLabel}
       </button>
+      <ul className="placeholder-list" aria-label={t("Placeholders")}>
+        {PLACEHOLDERS.map((p) => (
+          <li key={p.key}>
+            <button
+              type="button"
+              className="chip mono"
+              title={t("Add {placeholder} to the template", { placeholder: `{${p.key}}` })}
+              onClick={() => insert(p.key)}
+            >
+              {`{${p.key}}`}
+            </button>
+            <span className="muted">{t(p.what)}</span>
+          </li>
+        ))}
+      </ul>
       {error && (
         <p className="form-error rule-error" role="alert">
           {error.message}

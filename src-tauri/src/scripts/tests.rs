@@ -94,13 +94,10 @@ fn script_files_in_added_folders_become_scripts() {
     assert_eq!(deploy.secrets, vec!["DEPLOY_TOKEN"]);
     assert_eq!(deploy.params.len(), 2);
     assert_eq!(deploy.workspace_hint.as_deref(), Some("falcon"));
+    // A .sh runs on Windows too, with Git Bash or WSL.
     let tail = &all[3];
-    assert_eq!(tail.platforms, vec![Platform::Mac]);
-    if cfg!(windows) {
-        assert!(!tail.available);
-    } else {
-        assert!(tail.available);
-    }
+    assert_eq!(tail.platforms, vec![Platform::Mac, Platform::Windows]);
+    assert!(tail.available);
 
     // A script folder still counts its scripts; removing it keeps them.
     let path = format!("{}/scripts", root_path(&db, root));
@@ -558,4 +555,30 @@ fn missing_interpreters_say_what_to_install() {
     assert!(err.to_string().contains("Node.js isn't installed"), "{err}");
     let err = runner::interpreter(Runtime::Python, Some(Path::new("/x.py")), None, "").unwrap_err();
     assert!(err.to_string().contains("Python 3"), "{err}");
+}
+
+#[test]
+fn windows_paths_for_git_bash_and_wsl() {
+    assert_eq!(
+        runner::git_bash_path(Path::new(r"C:\Users\me\deploy.sh")),
+        "C:/Users/me/deploy.sh"
+    );
+    assert_eq!(
+        runner::wsl_path(Path::new(r"D:\work\Example Co\deploy.sh")).unwrap(),
+        "/mnt/d/work/Example Co/deploy.sh"
+    );
+    // A network share has no drive letter for WSL.
+    let err = runner::wsl_path(Path::new(r"\\server\share\x.sh")).unwrap_err();
+    assert!(err.to_string().contains("Git for Windows"), "{err}");
+}
+
+#[test]
+fn wslenv_passes_script_variables_and_keeps_the_rest() {
+    let names = vec!["HOST".to_string(), "DEPLOY_TOKEN".to_string()];
+    assert_eq!(runner::wslenv(&names, None), "HOST/u:DEPLOY_TOKEN/u");
+    // Already listed (any case, any flag) stays as it was.
+    assert_eq!(
+        runner::wslenv(&names, Some("USERPROFILE/p:host/w")),
+        "USERPROFILE/p:host/w:DEPLOY_TOKEN/u"
+    );
 }

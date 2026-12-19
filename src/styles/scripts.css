@@ -23,7 +23,7 @@
 }
 
 .script-list {
-  width: 320px;
+  width: clamp(240px, 24vw, 340px);
   flex: none;
   border-inline-end: 1px solid var(--rule);
   padding: 16px 12px;
@@ -283,6 +283,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  -webkit-user-select: text;
   user-select: text;
 }
 

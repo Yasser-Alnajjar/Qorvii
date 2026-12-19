@@ -1,17 +1,25 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
-/** A modal `<dialog>`: Escape and a click on the backdrop close it. Mark the
- * control to focus first with `data-autofocus`. */
+/**
+ * A modal `<dialog>`, the one every dialog is built on: Escape and a click on
+ * the backdrop close it. Mark the control to focus first with `data-autofocus`.
+ * Without `title`, the content brings its own heading and names it in `labelledBy`.
+ * While `busy`, neither Escape nor the backdrop closes it.
+ */
 export function Modal({
   title,
+  labelledBy,
   onClose,
   children,
   className,
+  busy = false,
 }: {
-  title: ReactNode;
+  title?: ReactNode;
+  labelledBy?: string;
   onClose: () => void;
   children: ReactNode;
   className?: string;
+  busy?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -29,13 +37,18 @@ export function Modal({
     <dialog
       ref={ref}
       className={className ? `dialog ${className}` : "dialog"}
-      aria-labelledby={`${id}-title`}
+      aria-labelledby={title !== undefined ? `${id}-title` : labelledBy}
+      aria-busy={busy || undefined}
       onClose={onClose}
+      onCancel={(e) => {
+        if (busy) e.preventDefault();
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        // A click on the backdrop lands on the <dialog> itself.
+        if (e.target === e.currentTarget && !busy) onClose();
       }}
     >
-      <h2 id={`${id}-title`}>{title}</h2>
+      {title !== undefined && <h2 id={`${id}-title`}>{title}</h2>}
       {children}
     </dialog>
   );

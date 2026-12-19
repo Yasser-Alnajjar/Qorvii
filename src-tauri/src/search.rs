@@ -1,10 +1,11 @@
-//! ⌘K search: one query across files, scripts and tasks, grouped by type.
+//! ⌘K search: one query across files, scripts, tasks and notes, grouped by type.
 //!
 //! - Files go through FTS5 (`files_fts`: name, path, tags, notes). Every word
 //!   typed must match the start of a word in one of them, so `inv 2026`
 //!   finds `Invoice-March-2026.pdf`. Files whose names hold every word come
 //!   first.
-//! - Scripts and tasks are few, so a `LIKE` per word is enough.
+//! - Scripts, tasks and notes are few, so a `LIKE` per word is enough. A
+//!   note matches on its title or, for Markdown, its text.
 //! - Things in archived workspaces are left out unless asked for; how many
 //!   were left out is counted so the UI can say so.
 
@@ -25,6 +26,7 @@ pub enum Kind {
     Folders,
     Scripts,
     Tasks,
+    Notes,
 }
 
 /// What to search. Every field that is set narrows the search.
@@ -59,6 +61,16 @@ pub struct TaskHit {
     pub workspace_id: Option<i64>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct NoteHit {
+    pub id: i64,
+    pub title: String,
+    /// `markdown` or `diagram`.
+    pub kind: String,
+    pub workspace_id: Option<i64>,
+    pub updated_at: String,
+}
+
 /// A folder inside an added folder (or the added folder itself) whose name
 /// matches. Found through the paths of the files in it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -80,6 +92,7 @@ pub struct Results {
     pub folders: Vec<FolderHit>,
     pub scripts: Vec<ScriptHit>,
     pub tasks: Vec<TaskHit>,
+    pub notes: Vec<NoteHit>,
     /// Matches left out because their workspace is archived.
     pub archived_matches: i64,
 }
@@ -151,14 +164,15 @@ fn ws_clause(alias: &str, scope: &Scope, archived: bool, params: &mut Vec<Value>
     s
 }
 
-/// How many files, folders, scripts and tasks to return.
-fn limits(scope: &Scope) -> (usize, usize, usize, usize) {
+/// How many files, folders, scripts, tasks and notes to return.
+fn limits(scope: &Scope) -> (usize, usize, usize, usize, usize) {
     match scope.kind {
-        None => (20, 5, 6, 6),
-        Some(Kind::Files) => (60, 0, 0, 0),
-        Some(Kind::Folders) => (0, 60, 0, 0),
-        Some(Kind::Scripts) => (0, 0, 60, 0),
-        Some(Kind::Tasks) => (0, 0, 0, 60),
+        None => (20, 5, 6, 6, 6),
+        Some(Kind::Files) => (60, 0, 0, 0, 0),
+        Some(Kind::Folders) => (0, 60, 0, 0, 0),
+        Some(Kind::Scripts) => (0, 0, 60, 0, 0),
+        Some(Kind::Tasks) => (0, 0, 0, 60, 0),
+        Some(Kind::Notes) => (0, 0, 0, 0, 60),
     }
 }
 
@@ -435,13 +449,63 @@ fn tasks(
     Ok((hits, 0))
 }
 
+fn notes(
+    conn: &Connection,
+    words: &[String],
+    scope: &Scope,
+    limit: usize,
+    archived: bool,
+) -> AppResult<(Vec<NoteHit>, i64)> {
+    let mut params = Vec::new();
+    // A diagram's text is JSON: only its title is searched, as on the Notes page.
+    let like = like_all(
+        words,
+        &[
+            "n.title",
+            "CASE n.kind WHEN 'markdown' THEN n.body ELSE '' END",
+        ],
+        &mut params,
+    );
+    let ws = ws_clause("n", scope, archived, &mut params);
+    let from = format!("FROM notes n WHERE {like}{ws}");
+    if archived {
+        let n = conn.query_row(
+            &format!("SELECT count(*) {from}"),
+            params_from_iter(params.iter()),
+            |r| r.get(0),
+        )?;
+        return Ok((Vec::new(), n));
+    }
+    // A title match first, then the latest changed. The ORDER BY's values
+    // come after the WHERE's, as in the SQL.
+    let title_like = like_all(words, &["n.title"], &mut params);
+    params.push((limit as i64).into());
+    let mut stmt = conn.prepare(&format!(
+        "SELECT n.id, n.title, n.kind, n.workspace_id, n.updated_at {from}
+          ORDER BY NOT ({title_like}), n.updated_at DESC, n.id DESC
+          LIMIT ?"
+    ))?;
+    let hits = stmt
+        .query_map(params_from_iter(params.iter()), |r| {
+            Ok(NoteHit {
+                id: r.get(0)?,
+                title: r.get(1)?,
+                kind: r.get(2)?,
+                workspace_id: r.get(3)?,
+                updated_at: r.get(4)?,
+            })
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok((hits, 0))
+}
+
 pub fn search(conn: &Connection, q: &str, scope: &Scope) -> AppResult<Results> {
     let words = words(q);
     let mut out = Results::default();
     if words.is_empty() {
         return Ok(out);
     }
-    let (nf, nd, ns, nt) = limits(scope);
+    let (nf, nd, ns, nt, nn) = limits(scope);
     // Counting archived matches is only needed when they are hidden and
     // no archived workspace was picked.
     let count_archived = !scope.include_archived;
@@ -470,6 +534,12 @@ pub fn search(conn: &Connection, q: &str, scope: &Scope) -> AppResult<Results> {
         out.tasks = tasks(conn, &words, scope, nt, false)?.0;
         if count_archived {
             out.archived_matches += tasks(conn, &words, scope, 0, true)?.1;
+        }
+    }
+    if nn > 0 {
+        out.notes = notes(conn, &words, scope, nn, false)?.0;
+        if count_archived {
+            out.archived_matches += notes(conn, &words, scope, 0, true)?.1;
         }
     }
     Ok(out)

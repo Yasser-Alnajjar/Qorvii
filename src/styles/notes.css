@@ -7,7 +7,7 @@
 }
 
 .note-list {
-  width: 290px;
+  width: clamp(232px, 22vw, 320px);
   flex: none;
   display: flex;
   flex-direction: column;

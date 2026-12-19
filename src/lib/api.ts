@@ -32,6 +32,20 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
   }
 }
 
+/** Sync between your own devices through a folder you pick. */
+export type SyncStatus = {
+  /** The folder picked; null when sync is off. */
+  folder: string | null;
+  device_name: string;
+  /** UTC, ISO 8601. */
+  last_at: string | null;
+  error: string | null;
+  /** Other devices seen in the folder last time. */
+  devices: number;
+};
+
+export type SyncReport = { devices: number; applied: number; skipped: string[] };
+
 export type AppInfo = {
   version: string;
   db_path: string;
@@ -178,7 +192,7 @@ export type LinkedFolder = {
 
 export type TagCount = { name: string; count: number };
 
-export type SearchKind = "files" | "folders" | "scripts" | "tasks";
+export type SearchKind = "files" | "folders" | "scripts" | "tasks" | "notes";
 
 /** Every field that is set narrows the search. */
 export type SearchScope = {
@@ -262,6 +276,14 @@ export type TaskHit = {
   workspace_id: number | null;
 };
 
+export type NoteHit = {
+  id: number;
+  title: string;
+  kind: NoteKind;
+  workspace_id: number | null;
+  updated_at: string;
+};
+
 /** A folder whose own name matches; `rel_dir` is empty for an added folder. */
 export type FolderHit = {
   root_id: number;
@@ -277,6 +299,7 @@ export type SearchResults = {
   folders: FolderHit[];
   scripts: ScriptHit[];
   tasks: TaskHit[];
+  notes: NoteHit[];
   /** Matches left out because their workspace is archived. */
   archived_matches: number;
 };
@@ -562,6 +585,9 @@ export const api = {
     call<ApplyReport>("organize_apply", { items, template }),
   organizeBatches: (rootId: number | null) => call<Batch[]>("organize_batches", { rootId }),
   organizeUndo: (batchId: number) => call<UndoReport>("organize_undo", { batchId }),
+  syncStatus: () => call<SyncStatus>("sync_status"),
+  syncSetFolder: (path: string | null) => call<SyncStatus>("sync_set_folder", { path }),
+  syncNow: () => call<SyncReport | null>("sync_now"),
   settingsGet: () => call<Settings>("settings_get"),
   settingsSet: (patch: Partial<Settings>) => call<Settings>("settings_set", { patch }),
 };

@@ -22,6 +22,7 @@ use crate::scripts::runner::{self, ActiveRun, RunEvent, Runner};
 use crate::scripts::{self, CommandInput, RunSummary, Script, ScriptFolder, SyncStats, secrets};
 use crate::search::{self, Results};
 use crate::settings::{self, Settings, SettingsPatch};
+use crate::sync;
 use crate::tasks::{self, NewTask, Task, TaskPatch};
 use crate::workspaces::{self, NewWorkspace, Workspace, WorkspacePatch};
 
@@ -754,6 +755,29 @@ pub async fn organize_undo(db: State<'_, Db>, batch_id: i64) -> AppResult<UndoRe
 }
 
 // Settings
+
+#[tauri::command]
+pub async fn sync_status(db: State<'_, Db>) -> AppResult<sync::Status> {
+    db.call(|c| sync::status(c)).await
+}
+
+/// Picks the sync folder (`None` turns sync off), then syncs at once.
+#[tauri::command]
+pub async fn sync_set_folder(db: State<'_, Db>, path: Option<String>) -> AppResult<sync::Status> {
+    db.call(move |c| sync::set_folder(c, path.as_deref()))
+        .await?;
+    sync_now(db.clone()).await?;
+    db.call(|c| sync::status(c)).await
+}
+
+/// Syncs now. Another device's changes refresh the window like any outside change.
+#[tauri::command]
+pub async fn sync_now(db: State<'_, Db>) -> AppResult<Option<sync::Report>> {
+    let db = db.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || sync::once(&db).transpose())
+        .await
+        .map_err(AppError::from)?
+}
 
 #[tauri::command]
 pub async fn settings_get(db: State<'_, Db>) -> AppResult<Settings> {

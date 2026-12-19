@@ -3,6 +3,8 @@
 import { useSyncExternalStore } from "react";
 
 export const TOUR_SEEN_KEY = "qorvii.tourSeen";
+/** Set only when the person reaches the end, not when they skip. */
+export const TOUR_DONE_KEY = "qorvii.tourDone";
 
 let open = false;
 const listeners = new Set<() => void>();
@@ -16,11 +18,27 @@ export function startTour() {
   emit();
 }
 
-/** Close the tour and remember it, so it doesn't start by itself again. */
-export function endTour() {
+/**
+ * Close the tour and remember it, so it doesn't start by itself again.
+ * `finished` is for reaching the last step: until then Home keeps offering it.
+ */
+export function endTour(finished = false) {
   open = false;
   localStorage.setItem(TOUR_SEEN_KEY, "1");
+  if (finished) localStorage.setItem(TOUR_DONE_KEY, "1");
   emit();
+}
+
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+}
+
+/** Whether the person has gone through the whole tour. */
+export function useTourDone() {
+  return useSyncExternalStore(subscribe, () => localStorage.getItem(TOUR_DONE_KEY) === "1");
 }
 
 export function tourSeen() {
@@ -28,13 +46,7 @@ export function tourSeen() {
 }
 
 export function useTourOpen() {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => open,
-  );
+  return useSyncExternalStore(subscribe, () => open);
 }
 
 // Steps can let the person do the thing right away, such as adding a folder.

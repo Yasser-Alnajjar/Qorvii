@@ -258,6 +258,7 @@ M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M8
 
 ## Not in the first release
 
-- Kanban, reminders, the web version, and sync between devices.
-- Git Bash and WSL on Windows.
+- A web version: it would need a server, and Qorvii has none.
+
+Kanban, reminders (deadline alerts), Git Bash / WSL on Windows, and sync between one person's devices through a folder in their own cloud came after the first release.
 - Searching inside file contents. Search covers names, paths, tags and notes only.

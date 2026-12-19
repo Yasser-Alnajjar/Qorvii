@@ -27,7 +27,7 @@ function textToParams(text: string): Param[] {
 
 const PLATFORMS: Platform[] = ["mac", "windows"];
 
-/** Saves a one-line command as a script: run by the login shell on Mac, cmd on Windows. */
+/** Saves a one-line command as a script: run by the login shell on Mac, PowerShell on Windows. */
 export function CommandDialog({
   command,
   defaultWorkspace,
@@ -104,7 +104,7 @@ export function CommandDialog({
           placeholder={'ssh "$HOST" tail -f /var/log/api.log'}
           spellCheck={false}
         />
-        <p className="field-hint">{t("Runs in your login shell on Mac and in cmd on Windows, in your home folder.")}</p>
+        <p className="field-hint">{t("Runs in your login shell on Mac and in PowerShell on Windows, in your home folder.")}</p>
 
         <div className="field-row">
           <div>

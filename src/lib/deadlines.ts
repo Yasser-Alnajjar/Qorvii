@@ -248,3 +248,16 @@ export function useDeadlineAlerts() {
     return () => window.clearInterval(timer);
   }, [tasks, enabled, leadDays, leadMinutes]);
 }
+
+/** "task-due", plus "late" (red, like High) or "soon" (amber) as the deadline nears. */
+export function dueClass(task: Task, prefs: AlertPrefs) {
+  const done = task.status === "done";
+  const late = isLate(task);
+  // Due today (or within the hour you chose, for a timed task): red like High.
+  const urgent =
+    !!task.due &&
+    !done &&
+    (task.due_time ? isNearing(task, prefs) : daysUntil(task.due) === 0);
+  const soon = prefs.enabled && !late && !urgent && isNearing(task, prefs);
+  return late || urgent ? "task-due late" : soon ? "task-due soon" : "task-due";
+}
