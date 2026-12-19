@@ -95,6 +95,7 @@ pub fn run() {
             commands::workspace_archive,
             commands::workspace_unarchive,
             commands::workspace_delete,
+            commands::workspace_set_ignore,
             commands::root_list,
             commands::root_add,
             commands::root_remove,

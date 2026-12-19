@@ -230,7 +230,7 @@ impl Worker {
 
     fn ignore(&self) -> IgnoreList {
         self.db
-            .blocking(|c| ignore::load(c))
+            .blocking(|c| ignore::load_for_index(c))
             .unwrap_or_else(|_| IgnoreList::defaults())
     }
 

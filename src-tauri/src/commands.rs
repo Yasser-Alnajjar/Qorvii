@@ -102,9 +102,71 @@ pub async fn workspace_unarchive(db: State<'_, Db>, id: i64) -> AppResult<Worksp
         .await
 }
 
+/// Deletes a workspace. Its linked folders go with it, so if it had its own
+/// ignore list, they are rescanned and what it hid comes back.
 #[tauri::command]
-pub async fn workspace_delete(db: State<'_, Db>, id: i64) -> AppResult<()> {
-    db.call(move |c| workspaces::delete(c, id)).await
+pub async fn workspace_delete(db: State<'_, Db>, ix: State<'_, Indexer>, id: i64) -> AppResult<()> {
+    let rescan = db
+        .call(move |c| {
+            let rescan = workspaces::roots_to_rescan(c, id)?;
+            workspaces::delete(c, id)?;
+            Ok(rescan)
+        })
+        .await?;
+    rescan.into_iter().for_each(|r| ix.scan(r));
+    Ok(())
+}
+
+/// Saves a workspace's own ignore list and rescans the folders linked to it.
+#[tauri::command]
+pub async fn workspace_set_ignore(
+    db: State<'_, Db>,
+    ix: State<'_, Indexer>,
+    id: i64,
+    patterns: Vec<String>,
+) -> AppResult<Workspace> {
+    let (ws, rescan) = db
+        .call(move |c| {
+            // The folders it covered before count too: lines may have gone.
+            let mut rescan = workspaces::roots_to_rescan(c, id)?;
+            let ws = workspaces::set_ignore(c, id, patterns)?;
+            rescan.extend(workspaces::roots_to_rescan(c, id)?);
+            rescan.sort_unstable();
+            rescan.dedup();
+            Ok((ws, rescan))
+        })
+        .await?;
+    rescan.into_iter().for_each(|r| ix.scan(r));
+    Ok(ws)
+}
+
+/// The workspace a folder is linked to right at `rel_dir`, if any.
+fn link_owner(c: &rusqlite::Connection, root_id: i64, rel_dir: &str) -> AppResult<Option<i64>> {
+    use rusqlite::OptionalExtension;
+    Ok(c.query_row(
+        "SELECT workspace_id FROM workspace_folders WHERE root_id = ?1 AND rel_dir = ?2",
+        rusqlite::params![root_id, rel_dir.trim_matches('/')],
+        |r| r.get(0),
+    )
+    .optional()?)
+}
+
+/// Whether linking or unlinking a folder between these workspaces changes
+/// what is ignored in it.
+fn ignore_changes(
+    c: &rusqlite::Connection,
+    before: Option<i64>,
+    after: Option<i64>,
+) -> AppResult<bool> {
+    if before == after {
+        return Ok(false);
+    }
+    for ws in [before, after].into_iter().flatten() {
+        if workspaces::has_ignore(c, ws)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 // Folders and the indexer. Removing a folder forgets its metadata only.
@@ -342,12 +404,22 @@ pub async fn file_assign_workspace(
 #[tauri::command]
 pub async fn folder_assign_workspace(
     db: State<'_, Db>,
+    ix: State<'_, Indexer>,
     root_id: i64,
     rel_dir: String,
     workspace_id: Option<i64>,
 ) -> AppResult<usize> {
-    db.call(move |c| assign::assign_folder(c, root_id, &rel_dir, workspace_id))
-        .await
+    let (n, rescan) = db
+        .call(move |c| {
+            let before = link_owner(c, root_id, &rel_dir)?;
+            let n = assign::assign_folder(c, root_id, &rel_dir, workspace_id)?;
+            Ok((n, ignore_changes(c, before, workspace_id)?))
+        })
+        .await?;
+    if rescan {
+        ix.scan(root_id);
+    }
+    Ok(n)
 }
 
 #[tauri::command]
@@ -364,16 +436,53 @@ pub async fn workspace_link_folder(
     id: i64,
     path: String,
 ) -> AppResult<LinkedFolder> {
-    let (link, added) = db.call(move |c| assign::link_path(c, id, &path)).await?;
-    if let Some(root_id) = added {
+    let (link, added, rescan) = db
+        .call(move |c| {
+            // Linking may take the folder from another workspace.
+            let before = roots::list(c)?.into_iter().find_map(|r| {
+                let p = roots::normalize(std::path::Path::new(path.trim())).ok()?;
+                let rel = crate::indexer::scan::rel_path_of(&r.path_buf(), &p)?;
+                link_owner(c, r.id, &rel).ok().flatten()
+            });
+            let (link, added) = assign::link_path(c, id, &path)?;
+            let rescan = ignore_changes(c, before, Some(id))?;
+            Ok((link, added, rescan))
+        })
+        .await?;
+    if let Some(root_id) = added.or(rescan.then_some(link.root_id)) {
         ix.scan(root_id);
     }
     Ok(link)
 }
 
 #[tauri::command]
-pub async fn workspace_unlink_folder(db: State<'_, Db>, link_id: i64) -> AppResult<usize> {
-    db.call(move |c| assign::unlink_folder(c, link_id)).await
+pub async fn workspace_unlink_folder(
+    db: State<'_, Db>,
+    ix: State<'_, Indexer>,
+    link_id: i64,
+) -> AppResult<usize> {
+    let (n, rescan) = db
+        .call(move |c| {
+            use rusqlite::OptionalExtension;
+            let link: Option<(i64, i64)> = c
+                .query_row(
+                    "SELECT workspace_id, root_id FROM workspace_folders WHERE id = ?1",
+                    [link_id],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            let n = assign::unlink_folder(c, link_id)?;
+            let rescan = match link {
+                Some((ws, root)) if workspaces::has_ignore(c, ws)? => Some(root),
+                _ => None,
+            };
+            Ok((n, rescan))
+        })
+        .await?;
+    if let Some(root_id) = rescan {
+        ix.scan(root_id);
+    }
+    Ok(n)
 }
 
 #[tauri::command]

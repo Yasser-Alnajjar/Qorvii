@@ -40,6 +40,8 @@ pub struct Workspace {
     pub created_at: String,
     /// The saved template its files follow, if it has one.
     pub template_id: Option<i64>,
+    /// Its own ignore lines, applied inside every folder linked to it.
+    pub ignore: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -68,11 +70,12 @@ const SELECT: &str = "
              WHERE f.workspace_id = w.id AND f.missing_since IS NULL),
            (SELECT count(*) FROM scripts s WHERE s.workspace_id = w.id),
            (SELECT count(*) FROM workspace_folders wf WHERE wf.workspace_id = w.id),
-           w.template_id
+           w.template_id, w.ignore_json
     FROM workspaces w";
 
 fn from_row(r: &Row) -> rusqlite::Result<(Workspace, String)> {
     let status: String = r.get(3)?;
+    let ignore_json: String = r.get(10)?;
     Ok((
         Workspace {
             id: r.get(0)?,
@@ -85,6 +88,7 @@ fn from_row(r: &Row) -> rusqlite::Result<(Workspace, String)> {
             script_count: r.get(7)?,
             folder_count: r.get(8)?,
             template_id: r.get(9)?,
+            ignore: serde_json::from_str(&ignore_json).unwrap_or_default(),
         },
         r.get(4)?,
     ))
@@ -167,6 +171,44 @@ pub fn set_template(conn: &Connection, id: i64, template_id: Option<i64>) -> App
         params![template_id, id],
     )?;
     get(conn, id)
+}
+
+/// Saves a workspace's own ignore list, cleaned like the global one.
+pub fn set_ignore(conn: &Connection, id: i64, patterns: Vec<String>) -> AppResult<Workspace> {
+    ensure_exists(conn, id)?;
+    let patterns = crate::indexer::ignore::clean(patterns)?;
+    let json = serde_json::to_string(&patterns)
+        .map_err(|e| AppError::Internal(format!("Ignore list: {e}")))?;
+    conn.execute(
+        "UPDATE workspaces SET ignore_json = ?1 WHERE id = ?2",
+        params![json, id],
+    )?;
+    get(conn, id)
+}
+
+/// The added folders that hold a folder linked to the workspace, if the
+/// workspace has its own ignore list: those need a rescan when it, or a link
+/// to it, changes. Empty for a workspace without one.
+pub fn roots_to_rescan(conn: &Connection, id: i64) -> AppResult<Vec<i64>> {
+    let mut stmt = conn.prepare(
+        "SELECT DISTINCT wf.root_id FROM workspace_folders wf
+           JOIN workspaces w ON w.id = wf.workspace_id
+          WHERE wf.workspace_id = ?1 AND w.ignore_json <> '[]'",
+    )?;
+    let ids = stmt.query_map([id], |r| r.get(0))?;
+    Ok(ids.collect::<Result<_, _>>()?)
+}
+
+/// Whether the workspace has its own ignore list.
+pub fn has_ignore(conn: &Connection, id: i64) -> AppResult<bool> {
+    Ok(conn
+        .query_row(
+            "SELECT 1 FROM workspaces WHERE id = ?1 AND ignore_json <> '[]'",
+            [id],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
 }
 
 pub fn set_archived(conn: &Connection, id: i64, archived: bool) -> AppResult<Workspace> {

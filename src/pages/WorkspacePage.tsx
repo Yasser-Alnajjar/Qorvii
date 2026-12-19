@@ -18,9 +18,10 @@ import { NotesView } from "./NotesPage";
 import { useNotes } from "../lib/notes";
 import { useTasks } from "../lib/tasks";
 import { WorkspaceOrganize } from "./workspace/WorkspaceOrganize";
+import { WorkspaceIgnore } from "./workspace/WorkspaceIgnore";
 
-import { t } from "../i18n";
-const TABS = ["files", "organize", "scripts", "tasks", "notes", "env"] as const;
+import { t, tc } from "../i18n";
+const TABS = ["files", "organize", "scripts", "tasks", "notes", "env", "ignore"] as const;
 type Tab = (typeof TABS)[number];
 
 const tabClass = ({ isActive }: { isActive: boolean }) => (isActive ? "tab active" : "tab");
@@ -152,6 +153,9 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
           <NavLink to={`${base}/env`} className={tabClass}>
             {t("Env")}{ws.env.length > 0 && <span className="tab-count">{ws.env.length}</span>}
           </NavLink>
+          <NavLink to={`${base}/ignore`} className={tabClass}>
+            {tc("tab", "Ignore")}{ws.ignore.length > 0 && <span className="tab-count">{ws.ignore.length}</span>}
+          </NavLink>
         </nav>
       </header>
 
@@ -188,6 +192,7 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
         {tab === "tasks" && <WorkspaceTasks ws={ws} />}
         {tab === "notes" && <NotesView workspace={ws} />}
         {tab === "env" && <EnvEditor ws={ws} />}
+        {tab === "ignore" && <WorkspaceIgnore ws={ws} />}
       </div>
 
       {deleting && <DeleteDialog ws={ws} onClose={() => setDeleting(false)} />}

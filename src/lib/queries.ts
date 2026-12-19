@@ -81,6 +81,11 @@ export const useSetWorkspaceTemplate = () =>
     api.workspaceSetTemplate(id, templateId),
   );
 
+export const useSetWorkspaceIgnore = () =>
+  useWorkspaceMutation(({ id, patterns }: { id: number; patterns: string[] }) =>
+    api.workspaceSetIgnore(id, patterns),
+  );
+
 export const useSetArchived = () =>
   useWorkspaceMutation(({ id, archived }: { id: number; archived: boolean }) =>
     archived ? api.workspaceArchive(id) : api.workspaceUnarchive(id),

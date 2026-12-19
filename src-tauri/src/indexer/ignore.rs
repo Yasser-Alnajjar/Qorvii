@@ -16,6 +16,10 @@
 //! folder that holds it, it becomes the matching `/…` line; other folders
 //! skip it. A `/…` line that isn't inside an added folder or on disk stays a
 //! git pattern, so `/build` keeps its git meaning.
+//!
+//! A workspace can have its own list too. It applies inside each folder
+//! linked to the workspace, as if a `.gitignore` sat at that folder's top,
+//! on top of the global list (like nested `.gitignore` files in git).
 
 use std::path::{Path, PathBuf};
 
@@ -48,12 +52,16 @@ pub const DEFAULTS: &[&str] = &[
 #[derive(Debug, Clone)]
 pub struct IgnoreList {
     patterns: Vec<String>,
+    /// Workspace lists: each applies under one linked folder (a full path).
+    scoped: Vec<(PathBuf, Vec<String>)>,
 }
 
 /// The list compiled for one folder.
 pub struct Matcher {
     root: PathBuf,
     gi: Gitignore,
+    /// Workspace lists for linked folders inside the root, each anchored there.
+    scoped: Vec<(PathBuf, Gitignore)>,
 }
 
 impl Matcher {
@@ -63,9 +71,20 @@ impl Matcher {
         if rel_path.is_empty() {
             return false;
         }
-        self.gi
-            .matched_path_or_any_parents(abs_path(&self.root, rel_path), is_dir)
+        let abs = abs_path(&self.root, rel_path);
+        if self
+            .gi
+            .matched_path_or_any_parents(&abs, is_dir)
             .is_ignore()
+        {
+            return true;
+        }
+        // A linked folder's list covers what is inside it, not the folder itself.
+        self.scoped.iter().any(|(dir, gi)| {
+            abs != *dir
+                && abs.starts_with(dir)
+                && gi.matched_path_or_any_parents(&abs, is_dir).is_ignore()
+        })
     }
 
     /// The same for an absolute path; paths outside the root aren't ignored.
@@ -139,7 +158,18 @@ fn escape(s: &str) -> String {
 
 impl IgnoreList {
     pub fn new(patterns: Vec<String>) -> Self {
-        Self { patterns }
+        Self {
+            patterns,
+            scoped: Vec::new(),
+        }
+    }
+
+    /// Adds a workspace's list for one linked folder, given by its full path.
+    pub fn with_scoped(mut self, dir: PathBuf, patterns: Vec<String>) -> Self {
+        if !patterns.is_empty() {
+            self.scoped.push((dir, patterns));
+        }
+        self
     }
 
     pub fn defaults() -> Self {
@@ -153,19 +183,57 @@ impl IgnoreList {
     /// The list compiled for one folder. Lines that don't compile are skipped;
     /// `clean` keeps them out of a saved list.
     pub fn matcher(&self, root: &Path) -> Matcher {
-        let mut b = GitignoreBuilder::new(root);
-        b.case_insensitive(true).expect("case-insensitive globs");
-        for line in &self.patterns {
-            if let Some(line) = line_for(line, root) {
-                let _ = b.add_line(None, &line);
-            }
-        }
-        let gi = b.build().unwrap_or_else(|_| Gitignore::empty());
+        let scoped = self
+            .scoped
+            .iter()
+            .filter(|(dir, _)| dir.starts_with(root))
+            .map(|(dir, lines)| (dir.clone(), compile(lines, dir)))
+            .collect();
         Matcher {
             root: root.to_path_buf(),
-            gi,
+            gi: compile(&self.patterns, root),
+            scoped,
         }
     }
+}
+
+/// Lines compiled as a `.gitignore` sitting at `base`.
+fn compile(lines: &[String], base: &Path) -> Gitignore {
+    let mut b = GitignoreBuilder::new(base);
+    b.case_insensitive(true).expect("case-insensitive globs");
+    for line in lines {
+        if let Some(line) = line_for(line, base) {
+            let _ = b.add_line(None, &line);
+        }
+    }
+    b.build().unwrap_or_else(|_| Gitignore::empty())
+}
+
+/// What indexing applies: the global list, plus each workspace's list under
+/// every folder linked to it.
+pub fn load_for_index(conn: &Connection) -> AppResult<IgnoreList> {
+    let mut list = load(conn)?;
+    let mut stmt = conn.prepare(
+        "SELECT r.path, wf.rel_dir, w.ignore_json
+           FROM workspace_folders wf
+           JOIN roots r ON r.id = wf.root_id
+           JOIN workspaces w ON w.id = wf.workspace_id
+          WHERE w.ignore_json <> '[]'",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, String>(2)?,
+        ))
+    })?;
+    for row in rows {
+        let (root, rel_dir, json) = row?;
+        let patterns: Vec<String> = serde_json::from_str(&json)
+            .map_err(|e| AppError::Internal(format!("Workspace ignore list is unreadable: {e}")))?;
+        list = list.with_scoped(abs_path(Path::new(&root), &rel_dir), patterns);
+    }
+    Ok(list)
 }
 
 pub fn load(conn: &Connection) -> AppResult<IgnoreList> {
@@ -351,6 +419,76 @@ mod tests {
         for bad in ["*", "**", "/**", "!*", &"x".repeat(PATTERN_MAX + 1)] {
             assert!(clean(vec![bad.into()]).is_err(), "{bad} should be rejected");
         }
+    }
+
+    #[test]
+    fn workspace_lists_apply_inside_their_linked_folder_only() {
+        let m = IgnoreList::new(vec!["*.tmp".into()])
+            .with_scoped(
+                PathBuf::from("/w/client"),
+                vec!["*.psd".into(), "/drafts".into()],
+            )
+            .with_scoped(PathBuf::from("/elsewhere"), vec!["*.pdf".into()])
+            .matcher(Path::new("/w"));
+        // The global list still applies everywhere.
+        assert!(m.is_ignored("a.tmp", false));
+        assert!(m.is_ignored("client/a.tmp", false));
+        // The workspace list, inside the linked folder, at any depth.
+        assert!(m.is_ignored("client/logo.PSD", false));
+        assert!(m.is_ignored("client/art/logo.psd", false));
+        assert!(!m.is_ignored("logo.psd", false));
+        assert!(!m.is_ignored("other/logo.psd", false));
+        // `/drafts` is anchored to the linked folder, not the added one.
+        assert!(m.is_ignored("client/drafts/a.txt", false));
+        assert!(!m.is_ignored("drafts/a.txt", false));
+        assert!(!m.is_ignored("client/x/drafts/a.txt", false));
+        // Never the linked folder itself; and another root's list stays out.
+        assert!(!m.is_ignored("client", true));
+        assert!(!m.is_ignored("a.pdf", false));
+    }
+
+    #[test]
+    fn load_for_index_reads_workspace_lists_for_linked_folders() {
+        let mut conn = Db::open_in_memory().unwrap().into_connection();
+        let dir = tempfile::tempdir().unwrap();
+        let root_dir = std::fs::canonicalize(dir.path()).unwrap();
+        std::fs::create_dir_all(root_dir.join("client")).unwrap();
+        let root = crate::indexer::roots::add(&mut conn, &root_dir.to_string_lossy()).unwrap();
+        let ws = crate::workspaces::create(
+            &mut conn,
+            crate::workspaces::NewWorkspace {
+                name: "Example Co".into(),
+                color: None,
+                env: vec![],
+            },
+        )
+        .unwrap();
+        crate::files::assign::assign_folder(&mut conn, root.id, "client", Some(ws.id)).unwrap();
+
+        // No list yet: nothing extra is ignored.
+        let m = load_for_index(&conn).unwrap().matcher(&root_dir);
+        assert!(!m.is_ignored("client/a.psd", false));
+
+        let saved =
+            crate::workspaces::set_ignore(&conn, ws.id, vec![" *.psd ".into(), "*.psd".into()])
+                .unwrap();
+        assert_eq!(saved.ignore, ["*.psd"]);
+        assert!(crate::workspaces::set_ignore(&conn, ws.id, vec!["*".into()]).is_err());
+        assert_eq!(
+            crate::workspaces::roots_to_rescan(&conn, ws.id).unwrap(),
+            [root.id]
+        );
+
+        let m = load_for_index(&conn).unwrap().matcher(&root_dir);
+        assert!(m.is_ignored("client/a.psd", false));
+        assert!(!m.is_ignored("a.psd", false));
+        // The global list alone doesn't carry it.
+        assert!(
+            !load(&conn)
+                .unwrap()
+                .matcher(&root_dir)
+                .is_ignored("client/a.psd", false)
+        );
     }
 
     #[test]

@@ -32,8 +32,6 @@ export function IgnoreSummary() {
 export function IgnoreEditor() {
   const { data } = useIgnoreList();
   const save = useSetIgnoreList();
-  const [draft, setDraft] = useState<string | null>(null);
-  const id = useId();
   const ref = useRef<HTMLElement>(null);
   const { hash } = useLocation();
 
@@ -43,16 +41,18 @@ export function IgnoreEditor() {
   }, [data, hash]);
 
   if (!data) return null;
-  const saved = data.join("\n");
-  const text = draft ?? saved;
-  const patterns = text.split("\n").map((l) => l.trim()).filter(Boolean);
-  const dirty = patterns.join("\n") !== saved;
-
   return (
-    <section className="card" aria-labelledby={`${id}-h`} id={IGNORE_ANCHOR} ref={ref}>
-      <h2 id={`${id}-h`}>{t("Ignore list")}</h2>
-      <p className="card-intro">
-        {tx("Written like a {gitignore} and applied to every folder, as if the file sat at its top. {a} or {b} match anywhere; {c} only at the top; {d} folders only; {e} any depth; {f} brings a file back; {g} starts a comment. A full path like {h} ignores just that file or folder. Case doesn't matter. Saving rescans all folders.", {
+    <IgnoreListForm
+      sectionId={IGNORE_ANCHOR}
+      sectionRef={ref}
+      title={t("Ignore list")}
+      saved={data}
+      pending={save.isPending}
+      error={save.error}
+      onEdit={save.reset}
+      onSave={(patterns, done) => save.mutate(patterns, { onSuccess: done })}
+      defaults={async () => api.ignoreDefaults()}
+      intro={tx("Written like a {gitignore} and applied to every folder, as if the file sat at its top. {a} or {b} match anywhere; {c} only at the top; {d} folders only; {e} any depth; {f} brings a file back; {g} starts a comment. A full path like {h} ignores just that file or folder. Case doesn't matter. Saving rescans all folders.", {
           gitignore: <code>.gitignore</code>,
           a: <code>node_modules</code>,
           b: <code>*.tmp</code>,
@@ -63,7 +63,50 @@ export function IgnoreEditor() {
           g: <code>#</code>,
           h: <code>~/Downloads/old/</code>,
         })}
-      </p>
+    />
+  );
+}
+
+/**
+ * A textarea for ignore lines with Save and Discard: the global list in
+ * Settings and a workspace's own list both use it.
+ */
+export function IgnoreListForm({
+  title,
+  intro,
+  saved: savedLines,
+  pending,
+  error,
+  onEdit,
+  onSave,
+  defaults,
+  sectionId,
+  sectionRef,
+}: {
+  title: string;
+  intro: React.ReactNode;
+  saved: string[];
+  pending: boolean;
+  error: Error | null;
+  onEdit: () => void;
+  /** Saves; calls `done` once saved, which drops the draft. */
+  onSave: (patterns: string[], done: () => void) => void;
+  /** Offers "Use defaults" when given. */
+  defaults?: () => Promise<string[]>;
+  sectionId?: string;
+  sectionRef?: React.Ref<HTMLElement>;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const id = useId();
+  const saved = savedLines.join("\n");
+  const text = draft ?? saved;
+  const patterns = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const dirty = patterns.join("\n") !== saved;
+
+  return (
+    <section className="card" aria-labelledby={`${id}-h`} id={sectionId} ref={sectionRef}>
+      <h2 id={`${id}-h`}>{title}</h2>
+      <p className="card-intro">{intro}</p>
       <textarea
         id={id}
         className="input mono ignore-input"
@@ -71,22 +114,21 @@ export function IgnoreEditor() {
         rows={Math.min(14, Math.max(6, patterns.length + 1))}
         spellCheck={false}
         onChange={(e) => {
-          save.reset();
+          onEdit();
           setDraft(e.target.value);
         }}
         aria-labelledby={`${id}-h`}
       />
-      {save.error && (
+      {error && (
         <p className="form-error" role="alert">
-          {save.error.message}
+          {error.message}
         </p>
       )}
       <div className="card-actions">
-        <button
-          className="btn"
-          onClick={async () => setDraft((await api.ignoreDefaults()).join("\n"))}
-        >
-          {t("Use defaults")}</button>
+        {defaults && (
+          <button className="btn" onClick={async () => setDraft((await defaults()).join("\n"))}>
+            {t("Use defaults")}</button>
+        )}
         <span className="spacer" />
         {dirty && (
           <button className="btn" onClick={() => setDraft(null)}>
@@ -94,8 +136,8 @@ export function IgnoreEditor() {
         )}
         <button
           className="btn primary"
-          disabled={!dirty || save.isPending}
-          onClick={() => save.mutate(patterns, { onSuccess: () => setDraft(null) })}
+          disabled={!dirty || pending}
+          onClick={() => onSave(patterns, () => setDraft(null))}
         >
           {t("Save")}</button>
       </div>

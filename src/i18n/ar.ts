@@ -942,4 +942,10 @@ export const ar: Record<string, string> = {
   "Files here follow {pattern}. A rule with its own template still comes first.": "تتبع الملفات هنا {pattern}. القاعدة التي لها قالبها الخاص تأتي أولًا.",
   "No scripts in {name} yet. A script joins it with a {header} header, or by sitting in a folder linked to it. See every script in the {library}, or {save}.": "لا توجد سكربتات في {name} بعد. ينضم السكربت إليها بترويسة {header}، أو بوجوده في مجلد مرتبط بها. شاهد كل السكربتات في {library}، أو {save}.",
   "save a command": "احفظ أمرًا",
+  // Workspace ignore list
+  "tab|Ignore": "التجاهل",
+  "Ignore in {name}": "التجاهل في {name}",
+  "Lines here apply only inside the {folders} linked to this workspace, as if a {gitignore} sat at the top of each, on top of the {global}. For example {a} skips design files, and {b} skips a drafts folder right inside each linked folder. Saving rescans those folders; ignored files leave the index, and nothing on disk changes.": "تنطبق هذه الأسطر فقط داخل {folders} المرتبطة بمساحة العمل هذه، كأن ملف {gitignore} موجود في أعلى كل منها، إضافةً إلى {global}. مثلًا {a} يتجاهل ملفات التصميم، و{b} يتجاهل مجلد المسودات الموجود مباشرةً داخل كل مجلد مرتبط. الحفظ يعيد فحص تلك المجلدات؛ تخرج الملفات المتجاهلة من الفهرس، ولا يتغير شيء على القرص.",
+  "ignore list in Settings": "قائمة التجاهل في الإعدادات",
+  "No folders are linked yet, so nothing is ignored until you link one.": "لا توجد مجلدات مرتبطة بعد، لذلك لن يُتجاهل شيء حتى تربط مجلدًا.",
 };

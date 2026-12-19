@@ -24,6 +24,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0009_notes_workspace.sql"),
     include_str!("migrations/0010_templates.sql"),
     include_str!("migrations/0011_sync.sql"),
+    include_str!("migrations/0012_workspace_ignore.sql"),
 ];
 
 pub const FILE_NAME: &str = "qorvii.db";

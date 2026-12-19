@@ -78,6 +78,8 @@ export type Workspace = {
   created_at: string;
   /** The saved template its files follow. */
   template_id: number | null;
+  /** Its own ignore lines, applied inside every folder linked to it. */
+  ignore: string[];
 };
 
 export type NewWorkspace = { name: string; color?: string | null; env?: EnvVar[] };
@@ -476,6 +478,9 @@ export const api = {
   workspaceUnarchive: (id: number) => call<Workspace>("workspace_unarchive", { id }),
   /** Removes the workspace; its files, scripts and tasks stay without one. */
   workspaceDelete: (id: number) => call<void>("workspace_delete", { id }),
+  /** Saves a workspace's own ignore list; the folders linked to it are rescanned. */
+  workspaceSetIgnore: (id: number, patterns: string[]) =>
+    call<Workspace>("workspace_set_ignore", { id, patterns }),
 
   rootList: () => call<Root[]>("root_list"),
   rootAdd: (path: string) => call<Root>("root_add", { path }),
