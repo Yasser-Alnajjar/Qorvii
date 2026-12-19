@@ -169,8 +169,26 @@
 .organize-row .to {
   font-size: 12px;
   white-space: nowrap;
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Cut in the middle: the start gives way first, the end (name and extension) stays. */
+.mid-path .mid-start {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.mid-path .mid-end {
+  flex: 0 0 auto;
+}
+
+/* A path reads left to right, but in Arabic it sits at the start of its column, under its header. */
+[dir="rtl"] .organize-row .mid-path {
+  justify-content: flex-end;
 }
 
 .organize-row .from {
@@ -185,6 +203,11 @@
 .organize-arrow {
   color: var(--muted);
   transform: rotate(-90deg);
+}
+
+/* Before → after reads toward the left in Arabic. */
+[dir="rtl"] .organize-arrow {
+  transform: rotate(90deg);
 }
 
 .organize-row .note {
@@ -342,6 +365,11 @@
 
 .rule-arrow {
   color: var(--muted);
+}
+
+[dir="rtl"] .rule-arrow {
+  display: inline-block;
+  transform: scaleX(-1);
 }
 
 .rule-target {

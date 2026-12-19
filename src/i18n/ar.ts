@@ -31,6 +31,14 @@ export const ar: Record<string, string> = {
   folders: "مجلدات",
   task: "مهمة",
   tasks: "مهام",
+  // From 11 to 99 an Arabic count takes the singular, accusative where it shows.
+  "many|file": "ملفاً",
+  "many|missing file": "ملفاً مفقوداً",
+  "many|change": "تغييراً",
+  "many|move": "عملية نقل",
+  "many|day": "يوماً",
+  "many|script": "سكربتاً",
+  "many|folder": "مجلداً",
 
   // Sidebar and shell
   "Qorvii": "Qorvii",

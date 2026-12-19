@@ -1,6 +1,26 @@
-import { locale, t } from "../i18n";
+import { getLang, locale, t, tc } from "../i18n";
+const arabicPlural = new Intl.PluralRules("ar");
+
+/**
+ * "3 files". Arabic counts its nouns three ways: plural from 3 to 10,
+ * singular (accusative, the `many|word` entry) from 11 to 99, and singular
+ * from 100: "3 ملفات", "17 ملفاً", "100 ملف".
+ */
 export function plural(n: number, word: string, many = `${word}s`) {
-  return `${n.toLocaleString(locale())} ${t(n === 1 ? word : many)}`;
+  const count = n.toLocaleString(locale());
+  if (getLang() === "ar") {
+    switch (arabicPlural.select(n)) {
+      case "one":
+        return `${count} ${t(word)}`;
+      case "many":
+        return `${count} ${tc("many", word)}`;
+      case "other":
+        return Number.isInteger(n) && n !== 0 ? `${count} ${t(word)}` : `${count} ${t(many)}`;
+      default:
+        return `${count} ${t(many)}`;
+    }
+  }
+  return `${count} ${t(n === 1 ? word : many)}`;
 }
 
 export function formatBytes(n: number) {

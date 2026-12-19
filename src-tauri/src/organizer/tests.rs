@@ -158,7 +158,7 @@ fn plan_follows_the_template() {
     .map(|(a, b)| (a.to_string(), b.to_string()))
     .collect();
     assert_eq!(targets(&p), want);
-    assert_eq!((p.moves, p.renames, p.conflicts), (3, 1, 0));
+    assert_eq!((p.moves, p.renames, p.conflicts), (4, 1, 0));
     assert_eq!(p.unassigned, 1);
     assert_eq!(p.in_place, 1);
     let c = p.items.iter().find(|i| i.file_id == 2).unwrap();

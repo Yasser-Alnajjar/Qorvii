@@ -243,14 +243,9 @@ export function OrganizePanel({
             return (
               <label key={i.file_id} className={off ? "organize-row off" : "organize-row"}>
                 <Checkbox checked={!off} onCheckedChange={() => toggle(i.file_id)} aria-label={t("Include {from}", { from: i.from })} />
-                <span className="mono from" title={shown(i, i.from)}>
-                  {shown(i, i.from)}
-                </span>
+                <MidPath className="from" path={shown(i, i.from)} />
                 <ArrowIcon size={14} className="organize-arrow" />
-                <span className="mono to" title={shown(i, i.to)}>
-                  {shown(i, i.to.slice(0, slash + 1))}
-                  <b>{i.to.slice(slash + 1)}</b>
-                </span>
+                <MidPath className="to" path={shown(i, i.to)} boldFrom={shown(i, i.to.slice(0, slash + 1)).length} />
                 <span className={i.numbered ? "note warn-text" : "note"}>{note(i, wsName)}</span>
               </label>
             );
@@ -504,6 +499,34 @@ function ApplyResult({
         </button>
       </div>
     </>
+  );
+}
+
+/** How much of a path's end stays when it is cut: enough for the name's differing part and its extension. */
+const KEEP_END = 18;
+
+/**
+ * A path cut in the middle, not at the end, so names that start alike stay
+ * apart and the extension shows: "Downloads/WhatsApp Image…at 21.04.12.jpeg".
+ * Text from `boldFrom` on (the new name) is bold.
+ */
+function MidPath({ path, className, boldFrom }: { path: string; className: string; boldFrom?: number }) {
+  const cut = Math.max(0, path.length - KEEP_END);
+  const part = (from: number, to: number) => {
+    if (boldFrom === undefined || boldFrom >= to) return path.slice(from, to);
+    if (boldFrom <= from) return <b>{path.slice(from, to)}</b>;
+    return (
+      <>
+        {path.slice(from, boldFrom)}
+        <b>{path.slice(boldFrom, to)}</b>
+      </>
+    );
+  };
+  return (
+    <span className={`mono mid-path ${className}`} title={path}>
+      <span className="mid-start">{part(0, cut)}</span>
+      <span className="mid-end">{part(cut, path.length)}</span>
+    </span>
   );
 }
 

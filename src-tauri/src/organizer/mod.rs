@@ -403,13 +403,6 @@ pub fn plan(
             (false, true) => Change::Move,
             (false, false) => Change::MoveRename,
         };
-        if was_numbered {
-            out.conflicts += 1;
-        } else if change == Change::Move {
-            out.moves += 1;
-        } else {
-            out.renames += 1;
-        }
         out.items.push(PlanItem {
             file_id: f.id,
             root_id: f.root_id,
@@ -424,6 +417,7 @@ pub fn plan(
             quick_hash: f.quick_hash.clone(),
         });
     }
+    recount(&mut out);
     out
 }
 
@@ -541,12 +535,15 @@ fn recount(p: &mut Plan) {
     p.renames = 0;
     p.conflicts = 0;
     for i in &p.items {
+        // A move that also renames counts as both, as the approve button says.
+        if i.change != Change::Rename {
+            p.moves += 1;
+        }
+        if i.change != Change::Move {
+            p.renames += 1;
+        }
         if i.numbered {
             p.conflicts += 1;
-        } else if i.change == Change::Move {
-            p.moves += 1;
-        } else {
-            p.renames += 1;
         }
     }
 }
