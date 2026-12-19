@@ -144,6 +144,8 @@ export type FileFilter = {
   rel_dir?: string;
   category?: Category;
   tag?: string;
+  /** Text in the file name or path. */
+  query?: string;
   pinned?: boolean;
   hide_missing?: boolean;
 };

@@ -223,6 +223,7 @@ export const ar: Record<string, string> = {
   "Location, Z to A": "الموقع، من ي إلى أ",
   "Location, A to Z": "الموقع، من أ إلى ي",
   "Filter files": "تصفية الملفات",
+  "Search files by name or path…": "ابحث في الملفات بالاسم أو المسار…",
   "All": "الكل",
   "Tag:": "الوسم:",
   "Clear the tag filter": "مسح تصفية الوسم",

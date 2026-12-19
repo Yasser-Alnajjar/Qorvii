@@ -61,6 +61,8 @@ pub struct Filter {
     pub category: Option<Category>,
     /// A tag name, matched without regard to case.
     pub tag: Option<String>,
+    /// Text to look for in the file name or its path, without regard to case.
+    pub query: Option<String>,
     pub pinned: bool,
     /// Files that can't be found right now; the UI shows them faded.
     pub hide_missing: bool,
@@ -183,6 +185,21 @@ fn where_clause(filter: &Filter, with_category: bool) -> (String, Vec<Value>) {
                       WHERE ft.file_id = f.id AND t.name = ? COLLATE NOCASE)",
         );
         params.push(tag.to_string().into());
+    }
+    if let Some(q) = filter
+        .query
+        .as_deref()
+        .map(str::trim)
+        .filter(|q| !q.is_empty())
+    {
+        let escaped = q
+            .replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_");
+        clauses.push("(f.name LIKE ? ESCAPE '\\' OR f.rel_path LIKE ? ESCAPE '\\')");
+        let pattern = format!("%{escaped}%");
+        params.push(pattern.clone().into());
+        params.push(pattern.into());
     }
     if filter.pinned {
         clauses.push("EXISTS (SELECT 1 FROM pins p WHERE p.file_id = f.id)");

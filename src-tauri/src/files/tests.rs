@@ -237,6 +237,22 @@ fn filters_narrow_the_list() {
         }),
         ["Fleet-Routes.xlsx"]
     );
+    // Text matches the name or the path, without regard to case.
+    assert_eq!(
+        f(Filter {
+            query: Some("INVOICE".into()),
+            ..Default::default()
+        }),
+        ["Invoice-Dec.pdf", "Invoice-Nov.pdf"]
+    );
+    // % and _ are plain characters, not wildcards.
+    assert!(
+        f(Filter {
+            query: Some("%".into()),
+            ..Default::default()
+        })
+        .is_empty()
+    );
 }
 
 #[test]

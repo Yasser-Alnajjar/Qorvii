@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useDeferredValue, useEffect, useState, type ReactNode } from "react";
 import type { Category, FileFilter, FileRow, FileSort } from "../../lib/api";
 import { CATEGORY_LABELS, useFacets, useForgetMatching } from "../../lib/files";
 import { plural } from "../../lib/format";
 import { toast } from "../../lib/toast";
 import { Modal } from "../Modal";
-import { FolderIcon, XIcon } from "../icons";
+import { FolderIcon, SearchIcon, XIcon } from "../icons";
 import { FileInspector } from "./FileInspector";
 import { FileTable, type OnSelect } from "./FileTable";
 import { BulkInspector } from "./BulkInspector";
@@ -56,11 +56,13 @@ export function FilesView({
   const [grouped, setGrouped] = useState(loadGrouped);
   const [category, setCategory] = useState<Category | null>(null);
   const [tag, setTag] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const query = useDeferredValue(search.trim());
   const [sort, setSort] = useState<FileSort>({ key: "modified", desc: true });
   // The selection belongs to the list it was made in: another filter starts clean.
   const [sel, setSel] = useState<{ key: string; files: FileRow[] }>({ key: "", files: [] });
 
-  const base: FileFilter = { ...scope, ...(tag ? { tag } : {}) };
+  const base: FileFilter = { ...scope, ...(tag ? { tag } : {}), ...(query ? { query } : {}) };
   const filter: FileFilter = { ...base, ...(category ? { category } : {}) };
   const listKey = JSON.stringify(filter);
   const selection = sel.key === listKey ? sel.files : [];
@@ -131,6 +133,18 @@ export function FilesView({
   return (
     <div className="files-split">
     <div className="files-view">
+      <div className="files-search">
+        <SearchIcon size={14} />
+        <input
+          type="search"
+          className="input"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t("Search files by name or path…")}
+          aria-label={t("Search files by name or path…")}
+          spellCheck={false}
+        />
+      </div>
       <div className="chip-bar" role="toolbar" aria-label={t("Filter files")}>
         <button
           className={active === null ? "chip active" : "chip"}
@@ -213,13 +227,13 @@ export function FilesView({
         <GroupedTable
           {...tableProps}
           filter={filter}
-          empty={tag || active ? t("No files match these filters.") : empty}
+          empty={tag || active || query ? t("No files match these filters.") : empty}
         />
       ) : (
         <FileTable
           {...tableProps}
           filter={filter}
-          empty={tag || active ? t("No files match these filters.") : empty}
+          empty={tag || active || query ? t("No files match these filters.") : empty}
         />
       )}
     </div>

@@ -50,6 +50,24 @@
   overflow-wrap: anywhere;
 }
 
+/* Search above the table */
+.files-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+  color: var(--muted);
+}
+.files-search svg {
+  position: absolute;
+  inset-inline-start: 10px;
+  pointer-events: none;
+}
+.files-search .input {
+  width: 100%;
+  padding-inline-start: 30px;
+}
+
 /* Category chips */
 .chip-bar {
   display: flex;
