@@ -123,6 +123,8 @@
 /* Table */
 .ftable {
   --cols: minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 1.3fr) 72px 100px 80px 28px;
+  /* Below this width the table scrolls sideways instead of squeezing columns. */
+  --table-min: 860px;
   flex: 1;
   min-height: 180px;
   border: 1px solid var(--rule);
@@ -134,6 +136,7 @@
 
 .ftable.with-ws {
   --cols: minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(96px, 1.1fr) 72px 100px 80px 28px;
+  --table-min: 980px;
 }
 
 .ftable:not(.with-ws) .fcell-ws {
@@ -148,6 +151,12 @@
 }
 
 .ftable-head,
+.ftable-list,
+.ftable-flow {
+  min-width: var(--table-min);
+}
+
+.ftable-head,
 .frow {
   display: grid;
   grid-template-columns: var(--cols);
@@ -155,6 +164,26 @@
   align-items: center;
   padding-block: 0 0;
   padding-inline: 16px 10px;
+}
+
+@media (max-width: 1000px) {
+  .ftable-head,
+  .frow {
+    gap: 8px;
+    padding-inline: 10px 6px;
+  }
+
+  .page-error {
+    margin-inline: 16px;
+  }
+
+  .folder-row {
+    padding-inline: 14px 10px;
+  }
+
+  .more-row {
+    padding-inline-start: 14px;
+  }
 }
 
 .ftable-head {
@@ -678,8 +707,10 @@ button.tag-chip:hover {
 .folder-row {
   display: flex;
   align-items: center;
+  gap: 10px;
   background: color-mix(in srgb, var(--side) 60%, transparent);
-  padding: 0;
+  padding-block: 0;
+  padding-inline: 20px 16px;
 }
 
 .folder-toggle {
@@ -691,8 +722,8 @@ button.tag-chip:hover {
   gap: 8px;
   border: 0;
   background: none;
-  padding-inline-end: 16px;
-  margin-inline-start: 16px;
+  padding-block: 0;
+  padding-inline: 0 8px;
   color: var(--ink);
   font: inherit;
   text-align: start;
@@ -713,8 +744,7 @@ button.tag-chip:hover {
 
 .folder-forget-btn {
   flex: none;
-  margin-inline-end: 16px;
-  padding: 2px 8px;
+  padding: 3px 10px;
   border: 1px solid var(--rule);
   border-radius: var(--radius-sm);
   background: var(--bg);
@@ -741,7 +771,7 @@ button.tag-chip:hover {
 
 .more-row {
   display: flex;
-  padding-inline-start: 16px;
+  padding-inline-start: 20px;
 }
 
 /* State column */

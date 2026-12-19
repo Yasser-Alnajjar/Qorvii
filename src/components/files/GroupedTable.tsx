@@ -163,7 +163,7 @@ function DirNode({ node, depth, s }: { node: Node; depth: number; s: Shared }) {
       <div className="frow folder-row" role="row" aria-level={depth + 1} aria-expanded={open}>
         <button
           className="folder-toggle"
-          style={{ paddingLeft: depth * INDENT }}
+          style={{ paddingInlineStart: depth * INDENT }}
           onClick={() => s.toggle(node.key)}
           title={node.dir || node.name}
         >
@@ -230,7 +230,7 @@ function DirFiles({ node, depth, s }: { node: Node; depth: number; s: Shared }) 
         <div className="frow more-row" role="row">
           <button
             className="link-button"
-            style={{ marginLeft: depth * INDENT }}
+            style={{ marginInlineStart: depth * INDENT }}
             onClick={() => setShown((n) => n + PAGE_SIZE)}
           >
             {t("Show more ({toLocaleString} left)", { toLocaleString: left.toLocaleString() })}</button>

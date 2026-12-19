@@ -222,6 +222,17 @@
   padding: 20px 32px;
 }
 
+/* Narrow windows (the window can go down to 900px): less padding around the page. */
+@media (max-width: 1000px) {
+  .page-header {
+    padding: 16px 16px 14px;
+  }
+
+  .page-body {
+    padding: 14px 16px;
+  }
+}
+
 .empty-state {
   border: 1px dashed var(--rule);
   border-radius: var(--radius-lg);

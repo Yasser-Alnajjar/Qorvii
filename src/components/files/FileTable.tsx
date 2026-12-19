@@ -277,7 +277,7 @@ export const Row = memo(function Row({
 
 function NameCell({ file: f, indent }: { file: FileRow; indent: number }) {
   return (
-    <span className="fcell-name" role="cell" style={indent ? { paddingLeft: indent * 20 } : undefined}>
+    <span className="fcell-name" role="cell" style={indent ? { paddingInlineStart: indent * 20 } : undefined}>
       <span className="ext-badge mono">{extBadge(f)}</span>
       <button
         className="fname ellipsis"
