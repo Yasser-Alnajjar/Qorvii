@@ -25,7 +25,10 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init());
     #[cfg(desktop)]
-    let builder = builder.plugin(shortcut::plugin());
+    let builder = builder
+        .plugin(shortcut::plugin())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init());
     builder
         .setup(|app| {
             let dir = app.path().app_data_dir()?;

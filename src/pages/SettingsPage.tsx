@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { IgnoreEditor } from "../components/IgnoreEditor";
 import { AiToolsCard } from "../components/AiToolsCard";
 import { startTour } from "../lib/tour";
+import { checkForUpdate, installUpdate, useUpdateState } from "../lib/updater";
 
 import { t, setLangPref, useLangPref, type LangPref } from "../i18n";
 const DEFAULT_SHORTCUT = "CommandOrControl+Shift+K";
@@ -114,6 +115,7 @@ export function SettingsPage() {
             {t("Edit rules")}</Link>
         </section>
         <IgnoreEditor />
+        <UpdatesCard />
         <section className="card">
           <h2>{t("Getting started")}</h2>
           <p className="card-intro">
@@ -384,6 +386,46 @@ function DeadlineAlerts() {
           </SelectContent>
         </Select>
       </div>
+    </section>
+  );
+}
+
+function UpdatesCard() {
+  const s = useUpdateState();
+  const busy = s.kind === "checking" || s.kind === "downloading";
+  return (
+    <section className="card">
+      <h2>{t("Updates")}</h2>
+      <p className="card-intro">
+        {t("Qorvii checks for a new version when it opens. Nothing is downloaded until you choose Install.")}</p>
+      <div className="settings-row">
+        {s.kind === "available" ? (
+          <>
+            <span className="settings-label">{t("Qorvii {version} is ready to install.", { version: s.version })}</span>
+            <button className="btn" onClick={() => void installUpdate()}>
+              {t("Install and restart")}</button>
+          </>
+        ) : s.kind === "downloading" ? (
+          <span className="settings-label" role="status">
+            {s.percent === null
+              ? t("Downloading Qorvii {version}…", { version: s.version })
+              : t("Downloading Qorvii {version}… {percent}%", { version: s.version, percent: s.percent })}
+          </span>
+        ) : (
+          <>
+            <span className="settings-label muted" role="status">
+              {s.kind === "checking" ? t("Checking…") : s.kind === "latest" ? t("You have the latest version.") : ""}
+            </span>
+            <button className="btn" onClick={() => void checkForUpdate()} disabled={busy}>
+              {t("Check for updates")}</button>
+          </>
+        )}
+      </div>
+      {s.kind === "available" && s.notes && <p className="muted">{s.notes}</p>}
+      {s.kind === "error" && (
+        <p className="form-error" role="alert">
+          {t("The update didn't work: {message}", { message: s.message })}</p>
+      )}
     </section>
   );
 }

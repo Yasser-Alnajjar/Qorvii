@@ -35,10 +35,12 @@ import { router } from "./app/router";
 import { startIndexEvents } from "./lib/indexer";
 import { initNavHistory } from "./lib/navHistory";
 import { getLang } from "./i18n";
+import { startUpdateChecks } from "./lib/updater";
 
 initTheme();
 initNavHistory(router);
 startIndexEvents(queryClient).catch((e) => console.error("Index events unavailable:", e));
+startUpdateChecks();
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>

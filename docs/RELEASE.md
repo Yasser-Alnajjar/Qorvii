@@ -46,6 +46,25 @@ You can also build installers locally:
 npm run tauri build
 ```
 
+## Automatic updates
+
+The app checks `https://github.com/Yasser-Alnajjar/Qorvii/releases/latest/download/latest.json` about 10 seconds after it opens, and from **Settings → Updates**. When a newer version is there, the person chooses **Install and restart**. The release workflow builds the update bundles (`.app.tar.gz`, the NSIS `.exe`, the `.msi`), signs them, and uploads `latest.json` with each release.
+
+- **Windows:** an app installed from the `.exe` updates with the `.exe`, per user, with no admin prompt. One installed from the `.msi` updates with the `.msi`, which is per machine and asks for admin.
+- **Signing:** each update is checked against `plugins.updater.pubkey` in `tauri.conf.json`. The matching private key is in the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Without them the release build fails. Keep a backup of the private key: if it's lost, installed copies can't take any more updates, and people have to download a new version by hand.
+
+To make the key (once):
+
+```bash
+npm run tauri signer generate -- -w ~/.tauri/qorvii.key
+gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/qorvii.key
+gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+```
+
+Then put the contents of `~/.tauri/qorvii.key.pub` in `plugins.updater.pubkey`.
+
+Only copies that already have the updater can update themselves. People on 1.7.2 or older need to install one version by hand.
+
 ## What needs your accounts (not done yet)
 
 ### macOS signing and notarization
