@@ -134,7 +134,8 @@ export function GroupedTable({
           </p>
         )}
         {nothing && <div className="ftable-msg">{empty}</div>}
-        <div className="ftable-flow">
+        {/* A new filter or sort remounts the list, so it animates in afresh. */}
+        <div className="ftable-flow" key={JSON.stringify([filter, sort])}>
           {tree.map((root) => (
             <Fragment key={root.key}>
               {root.children.map((c) => (

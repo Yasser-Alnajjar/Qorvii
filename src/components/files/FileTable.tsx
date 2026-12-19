@@ -112,7 +112,7 @@ export function FileTable(props: Props) {
         )}
         {nothing && <div className="ftable-msg">{props.empty}</div>}
 
-        <div ref={listRef} className="ftable-list" style={{ height: v.getTotalSize() }}>
+        <div ref={listRef} key={resetKey} className="ftable-list" style={{ height: v.getTotalSize() }}>
           {items.map((it) => {
             const f = rows.row(it.index);
             const y = it.start - margin;

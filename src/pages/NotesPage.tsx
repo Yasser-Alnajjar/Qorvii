@@ -236,7 +236,8 @@ export function NotesView({ workspace }: { workspace?: Workspace }) {
                   </button>
                 ))}
               </div>
-              <div className="note-items" role="listbox" aria-label={t("Notes")}>
+              {/* Keyed on the pickers (not the search box), so a new filter replays the entrance. */}
+              <div key={`${filter}:${wsFilter}`} className="note-items" role="listbox" aria-label={t("Notes")}>
                 {shown.length === 0 && <p className="muted small note-none">{t("No note matches.")}</p>}
                 {shown.map((n) => (
                   <NoteItem

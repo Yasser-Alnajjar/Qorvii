@@ -60,7 +60,7 @@ export function WorkspaceTasks({ ws }: { ws: Workspace }) {
         }}
       />
 
-      <div className="task-list" role="list" aria-label={t("Tasks in {name}", { name: ws.name })}>
+      <div key={status} className="task-list" role="list" aria-label={t("Tasks in {name}", { name: ws.name })}>
         {tasks.isError && (
           <p className="form-error task-empty">{tasks.error.message}</p>
         )}

@@ -142,6 +142,153 @@
   }
 }
 
+/* More hover feedback: rows ease their background and colour. Only those:
+ * file rows are placed with a transform, which must not animate on scroll. */
+.frow,
+.search-row,
+.note-item,
+.tree-row,
+.menu-item {
+  transition:
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+/* Controls and cards also ease their shadow and transform. */
+.segmented button,
+.task-status,
+.pin-card,
+.task-card,
+.home-stat {
+  transition:
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    box-shadow var(--dur) ease,
+    transform var(--dur) var(--ease-out);
+}
+
+/* Cards lift a hair on hover. */
+.pin-card:hover,
+.task-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
+}
+
+.segmented button:active,
+.task-status:active {
+  transform: scale(0.94);
+}
+
+/* Context and row menus open with a quick, small pop. */
+.menu {
+  animation: menu-in var(--dur-fast) var(--ease-out);
+  transform-origin: top;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(-2px);
+  }
+}
+
+/* The undo bar is centred with a transform, so its entrance keeps it. */
+.undo-bar {
+  animation: bar-in var(--dur-slow) var(--ease-out);
+}
+
+@keyframes bar-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+/* The details panel slides in from its own edge (mirrored in Arabic). */
+.file-inspector {
+  --slide: 10px;
+  animation: panel-in var(--dur-slow) var(--ease-out);
+}
+
+[dir="rtl"] .file-inspector {
+  --slide: -10px;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--slide));
+  }
+}
+
+/* Loading rows breathe instead of sitting still. */
+.frow.skeleton span {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* More lists get the staggered entrance. */
+.note-item,
+.pin-card,
+.task-card-slot {
+  animation: item-in var(--dur-slow) var(--ease-out) backwards;
+}
+
+.note-item:nth-child(2),
+.pin-card:nth-child(2),
+.task-card-slot:nth-child(2) {
+  animation-delay: 30ms;
+}
+.note-item:nth-child(3),
+.pin-card:nth-child(3),
+.task-card-slot:nth-child(3) {
+  animation-delay: 60ms;
+}
+.note-item:nth-child(4),
+.pin-card:nth-child(4),
+.task-card-slot:nth-child(4) {
+  animation-delay: 90ms;
+}
+.note-item:nth-child(n + 5),
+.pin-card:nth-child(n + 5),
+.task-card-slot:nth-child(n + 5) {
+  animation-delay: 120ms;
+}
+
+/* A new filter or sort: the list restarts with a light fade and rise, and
+ * rows fade in as they arrive (opacity only: their place is a transform). */
+.ftable-list,
+.ftable-flow,
+.task-board,
+.task-list,
+.note-items {
+  animation: list-in var(--dur-slow) var(--ease-out);
+}
+
+@keyframes list-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.frow:not(.skeleton) {
+  animation: fade-in var(--dur) ease-out;
+}
+
+/* A finished task's title fades to muted rather than snapping. */
+.task-title,
+.task-card-title {
+  transition: color var(--dur) ease, opacity var(--dur) ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

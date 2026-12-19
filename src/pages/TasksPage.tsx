@@ -190,9 +190,10 @@ export function TasksPage() {
         />
 
         {view === "board" ? (
-          <TaskBoard tasks={inWs} all={all} wsById={wsById} />
+          <TaskBoard key={String(wsFilter)} tasks={inWs} all={all} wsById={wsById} />
         ) : (
-        <div className="task-list" role="list" aria-label={t("Tasks")}>
+        // Keyed on the filters, so a new filter replays the list's entrance.
+        <div key={`${status}:${wsFilter}`} className="task-list" role="list" aria-label={t("Tasks")}>
           {tasks.isError && (
             <p className="form-error task-empty">{tasks.error.message}</p>
           )}
