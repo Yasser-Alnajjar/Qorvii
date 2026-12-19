@@ -10,6 +10,8 @@
   position: absolute;
   inset: 0;
   background: rgb(0 0 0 / 0.45);
+  pointer-events: none;
+  transition: opacity var(--dur-slow) var(--ease-out);
 }
 
 /* The huge shadow dims everything except the hole. */
@@ -24,7 +26,8 @@
     left var(--dur-slow) var(--ease-out),
     top var(--dur-slow) var(--ease-out),
     width var(--dur-slow) var(--ease-out),
-    height var(--dur-slow) var(--ease-out);
+    height var(--dur-slow) var(--ease-out),
+    opacity var(--dur-slow) var(--ease-out);
 }
 
 .tour-card {
@@ -36,10 +39,26 @@
   border: 1px solid var(--rule);
   border-radius: var(--radius-lg);
   box-shadow: 0 18px 50px rgb(0 0 0 / 0.25);
+  animation: item-in var(--dur-slow) var(--ease-out) backwards;
+  /* Glides from one step's place to the next instead of jumping. */
+  transition:
+    left var(--dur-slow) var(--ease-out),
+    top var(--dur-slow) var(--ease-out),
+    width var(--dur-slow) var(--ease-out);
+}
+
+/* One step's content; fades in as the card arrives. */
+.tour-step {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  animation: item-in var(--dur-slow) var(--ease-out) backwards;
+  animation: tour-step-in var(--dur-slow) var(--ease-out) backwards;
+}
+
+@keyframes tour-step-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .tour-progress {
@@ -125,7 +144,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tour-spot,
-  .tour-card {
+  .tour-dim,
+  .tour-card,
+  .tour-step {
     transition: none;
     animation: none;
   }

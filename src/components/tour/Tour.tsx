@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { endTour, runTourFlow, useTourOpen } from "../../lib/tour";
 import { isMac } from "../../lib/search";
@@ -150,7 +150,10 @@ function TourInner() {
     if (!el) return;
     el.scrollIntoView({ block: "nearest" });
     const measure = () => setSpot({ target, rect: el.getBoundingClientRect() });
-    const ro = new ResizeObserver(measure); // also measures once on observe
+    // Measure now, before the step is drawn: waiting for the observer would
+    // draw one frame with no target, which puts the card in the middle.
+    measure();
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
     window.addEventListener("resize", measure);
     return () => {
@@ -159,6 +162,9 @@ function TourInner() {
     };
   }, [step.target]);
   const rect = spot && spot.target === step.target ? spot.rect : null;
+  // Where the spotlight last was (spot is kept between steps), so on a step
+  // without a target it fades out in place instead of vanishing.
+  const spotRect = rect ?? spot?.rect ?? null;
 
   const next = useCallback(() => (last ? endTour(true) : setI((n) => n + 1)), [last]);
   const back = useCallback(() => setI((n) => Math.max(0, n - 1)), []);
@@ -189,35 +195,60 @@ function TourInner() {
     setI(i + 1);
   }
 
+  // The card's height, to keep a tall card from running off the bottom.
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [cardHeight, setCardHeight] = useState(0);
+  useLayoutEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+    const measure = () => setCardHeight(el.offsetHeight);
+    measure(); // before the first paint, so the card opens in place
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [paused]);
+
   if (paused) return null;
 
-  // Beside the target (the sidebar is on the left), kept inside the window.
+  // Beside the target, on the side facing the content: right of the sidebar
+  // in English, left of it in Arabic (RTL), flipping if that side has no room.
+  // Kept inside the window either way.
+  // Always in pixels, so the card glides from one step to the next.
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const cardH = cardHeight || 300;
   let cardStyle: CSSProperties;
   if (rect) {
-    const vh = window.innerHeight;
-    const left = Math.min(rect.right + GAP, window.innerWidth - CARD_W - 16);
-    const top = Math.max(16, Math.min(rect.top - 8, vh - 300));
+    const after = rect.right + GAP; // card's left edge when placed to the right
+    const before = rect.left - GAP - CARD_W; // ... when placed to the left
+    const fitsAfter = after + CARD_W <= vw - 16;
+    const fitsBefore = before >= 16;
+    const preferBefore = isRtl() ? fitsBefore || !fitsAfter : !fitsAfter && fitsBefore;
+    const left = Math.max(16, Math.min(preferBefore ? before : after, vw - CARD_W - 16));
+    const top = Math.max(16, Math.min(rect.top - 8, vh - cardH - 16));
     cardStyle = { left, top, width: CARD_W };
   } else {
-    cardStyle = { left: "50%", top: "50%", width: CARD_W + 40, transform: "translate(-50%, -50%)" };
+    const width = CARD_W + 40;
+    cardStyle = { left: (vw - width) / 2, top: Math.max(16, (vh - cardH) / 2), width };
   }
 
   return (
     <div className="tour" role="dialog" aria-modal="true" aria-labelledby="tour-title">
-      {rect ? (
+      <div className="tour-dim" style={{ opacity: rect ? 0 : 1 }} />
+      {spotRect && (
         <div
           className="tour-spot"
           style={{
-            left: rect.left - PAD,
-            top: rect.top - PAD,
-            width: rect.width + PAD * 2,
-            height: rect.height + PAD * 2,
+            left: spotRect.left - PAD,
+            top: spotRect.top - PAD,
+            width: spotRect.width + PAD * 2,
+            height: spotRect.height + PAD * 2,
+            opacity: rect ? 1 : 0,
           }}
         />
-      ) : (
-        <div className="tour-dim" />
       )}
-      <div className="tour-card" style={cardStyle} key={i}>
+      <div className="tour-card" style={cardStyle} ref={cardRef}>
+        <div className="tour-step" key={i}>
         {!step.target && i === 0 && <Logo />}
         <div className="tour-progress" aria-label={t("Step {n} of {total}", { n: i + 1, total: STEPS.length })}>
           {STEPS.map((_, n) => (
@@ -250,6 +281,7 @@ function TourInner() {
           <button className="btn primary" onClick={next} autoFocus>
             {last ? t("Finish") : i === 0 ? t("Start") : t("Next")}
           </button>
+        </div>
         </div>
       </div>
     </div>
