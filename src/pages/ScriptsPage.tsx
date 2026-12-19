@@ -19,6 +19,7 @@ import { Modal } from "../components/Modal";
 import { FolderPlusIcon, PlusIcon, RefreshIcon, XIcon } from "../components/icons";
 
 import { t, tx } from "../i18n";
+import { PageTitle } from "../components/PageTitle";
 /** Every script file in the added folders, and saved commands. */
 export function ScriptsPage() {
   const scripts = useScripts();
@@ -60,7 +61,7 @@ export function ScriptsPage() {
       <header className="page-header">
         <div className="page-header-row">
           <div className="page-header-text">
-            <h1>{t("Script library")}</h1>
+            <PageTitle>{t("Script library")}</PageTitle>
             <p>
               {scripts.data
                 ? t("{scripts} from your folders", { scripts: plural(list.length, "script") })

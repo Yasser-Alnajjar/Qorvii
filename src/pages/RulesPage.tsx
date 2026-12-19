@@ -9,6 +9,7 @@ import { TemplateSelect } from "../components/organize/TemplateSelect";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import { t, tx } from "../i18n";
+import { PageTitle } from "../components/PageTitle";
 const CATEGORIES = Object.keys(CATEGORY_LABELS) as Category[];
 const EMPTY: RuleInput = {
   pattern: "",
@@ -26,7 +27,7 @@ export function RulesPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{t("Organize rules")}</h1>
+        <PageTitle>{t("Organize rules")}</PageTitle>
         <p>
           {t("A rule gives matching files a workspace, a category, a template or any mix when Organize plans. A file's own workspace always wins; the highest priority rule that matches is used.")}</p>
       </header>

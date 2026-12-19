@@ -2,15 +2,11 @@
 // Preferences live in the web view's storage, like the theme.
 
 import { useEffect, useSyncExternalStore } from "react";
-import {
-  isPermissionGranted,
-  requestPermission,
-  sendNotification,
-} from "@tauri-apps/plugin-notification";
 import type { Task } from "./api";
 import { daysUntil, dueMoment, formatDue, formatDueAt, formatTime, minutesUntil, todayIso } from "./dates";
 import { useTasks } from "./tasks";
 import { toast } from "./toast";
+import { notify, osNotify } from "./notifications";
 
 import { t } from "../i18n";
 import { plural } from "./format";
@@ -168,31 +164,6 @@ export function snoozeTask(id: number, minutes: number) {
   saveTimed(timed);
 }
 
-/**
- * The system's own notification sound. macOS treats any name as a sound file,
- * so "default" would be silent there: it needs Apple's default-sound constant.
- */
-function osSound() {
-  const ua = navigator.userAgent;
-  if (/mac/i.test(ua)) return "NSUserNotificationDefaultSoundName";
-  if (/linux/i.test(ua) && !/android/i.test(ua)) return "message-new-instant";
-  return "default";
-}
-
-async function osNotify(title: string, body: string) {
-  try {
-    let ok = await isPermissionGranted();
-    if (!ok) ok = (await requestPermission()) === "granted";
-    if (ok) {
-      sendNotification({ title, body, sound: osSound() });
-      return true;
-    }
-  } catch {
-    /* no notification support here: the in-app toast covers it */
-  }
-  return false;
-}
-
 async function announce(tasks: Task[]) {
   const body =
     tasks.length === 1
@@ -202,6 +173,7 @@ async function announce(tasks: Task[]) {
           .map((task) => t("{title}: {when}", { title: task.title, when: dueWording(task) }))
           .join("\n") + (tasks.length > 3 ? "\n" + t("…and {n} more", { n: tasks.length - 3 }) : "");
   const title = tasks.length === 1 ? t("Task deadline") : t("{n} tasks near their deadline", { n: tasks.length });
+  notify({ kind: "deadline", title, body, link: "/tasks" });
   const sent = await osNotify(title, body);
   if (!sent || document.hasFocus()) toast(tasks.length === 1 ? body : title);
 }

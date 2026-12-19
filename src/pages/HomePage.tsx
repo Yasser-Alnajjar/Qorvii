@@ -14,6 +14,7 @@ import { toast } from "../lib/toast";
 import { FolderPlusIcon, NoteIcon, PlusIcon, SearchIcon } from "../components/icons";
 
 import { t, locale } from "../i18n";
+import { PageTitle } from "../components/PageTitle";
 function greeting(h = new Date().getHours()) {
   if (h < 12) return t("Good morning");
   if (h < 18) return t("Good afternoon");
@@ -91,7 +92,7 @@ export function HomePage() {
   return (
     <>
       <header className="page-header">
-        <h1>{greeting()}</h1>
+        <PageTitle>{greeting()}</PageTitle>
         <p>
           {new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}
         </p>

@@ -46,7 +46,12 @@ export function parseSqlTime(s: string) {
 }
 
 export function timeAgo(s: string, now = Date.now()) {
-  const d = parseSqlTime(s);
+  return timeAgoMs(parseSqlTime(s).getTime(), now);
+}
+
+/** "just now", "5 min ago", "3 h ago", then the date. */
+export function timeAgoMs(ms: number, now = Date.now()) {
+  const d = new Date(ms);
   const secs = Math.max(0, Math.round((now - d.getTime()) / 1000));
   if (secs < 60) return t("just now");
   const mins = Math.round(secs / 60);

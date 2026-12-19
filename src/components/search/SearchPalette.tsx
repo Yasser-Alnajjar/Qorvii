@@ -12,7 +12,7 @@ import {
   type Workspace,
 } from "../../lib/api";
 import { useWorkspaces } from "../../lib/queries";
-import { closeSearch, openSearch, isMac, modKey, MOD, useSearch, useSearchOpen } from "../../lib/search";
+import { closeSearch, paletteQuery, isMac, modKey, MOD, useSearch, useSearchOpen } from "../../lib/search";
 import { copyPath, fail, openFile, openFileFolder, revealFile } from "../../lib/fileActions";
 import { extBadge } from "../../lib/files";
 import { formatDue, formatDueAt } from "../../lib/dates";
@@ -45,19 +45,6 @@ export function SearchPalette() {
   return open ? <Palette /> : null;
 }
 
-// Kept between openings, like the last query in Spotlight.
-let lastQuery = "";
-// A query handed in by `searchFor` keeps the caret at its end; a reopened
-// palette selects the old query so typing replaces it.
-let typedIn = false;
-
-/** Opens the palette with `q` already typed. */
-export function searchFor(q: string) {
-  lastQuery = q;
-  typedIn = true;
-  openSearch();
-}
-
 function Palette() {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -69,7 +56,7 @@ function Palette() {
   const here = matchPath("/workspaces/:id/*", location.pathname);
   const hereWs = workspaces.data?.find((w) => w.id === Number(here?.params.id));
 
-  const [q, setQ] = useState(lastQuery);
+  const [q, setQ] = useState(paletteQuery.last);
   const [kind, setKind] = useState<SearchKind | undefined>(undefined);
   const [wsOnly, setWsOnly] = useState(false);
   const [archived, setArchived] = useState(false);
@@ -105,15 +92,15 @@ function Palette() {
     const d = dialog.current;
     if (d && !d.open) d.showModal();
     const el = input.current;
-    if (typedIn) el?.setSelectionRange(el.value.length, el.value.length);
+    if (paletteQuery.typedIn) el?.setSelectionRange(el.value.length, el.value.length);
     else el?.select();
     // Cleared after dev StrictMode's second run of this effect.
-    const t = window.setTimeout(() => (typedIn = false));
+    const t = window.setTimeout(() => (paletteQuery.typedIn = false));
     return () => window.clearTimeout(t);
   }, []);
 
   useEffect(() => {
-    lastQuery = q;
+    paletteQuery.last = q;
   }, [q]);
 
   // A new result list starts at the top.

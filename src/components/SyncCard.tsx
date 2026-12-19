@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { pickFolder } from "../lib/pickFolder";
 import { plural, timeAgo } from "../lib/format";
+import { notify } from "../lib/notifications";
 import { toast } from "../lib/toast";
 
 import { t } from "../i18n";
@@ -33,7 +34,12 @@ export function SyncCard() {
     mutationFn: api.syncNow,
     onSuccess: (r) => {
       refreshAll();
-      if (r) toast(r.applied > 0 ? t("{changes} from your other devices", { changes: plural(r.applied, "change") }) : t("Up to date"));
+      if (!r) return;
+      if (r.applied > 0) {
+        const text = t("{changes} from your other devices", { changes: plural(r.applied, "change") });
+        toast(text);
+        notify({ kind: "sync", title: text });
+      } else toast(t("Up to date"));
     },
     onError: (e) => {
       void qc.invalidateQueries({ queryKey: KEY });

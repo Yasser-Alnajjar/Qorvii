@@ -23,6 +23,7 @@ import { useForgetMissing } from "../lib/files";
 import { FolderWorkspaceDialog } from "../components/FolderWorkspaceDialog";
 
 import { t } from "../i18n";
+import { PageTitle } from "../components/PageTitle";
 const TABS = ["files", "history", "index"] as const;
 type Tab = (typeof TABS)[number];
 
@@ -65,10 +66,10 @@ function FolderView({ root, tab }: { root: Root; tab: Tab }) {
       <header className="page-header tabbed">
         <div className="page-header-row">
           <div className="page-header-text">
-            <h1>
+            <PageTitle>
               <FolderIcon size={22} className="folder-title-icon" />
               {root.name}
-            </h1>
+            </PageTitle>
             <p className="mono folder-path" title={root.path}>
               {root.display_path}
             </p>
@@ -399,7 +400,7 @@ function Message({ title, children }: { title: string; children: React.ReactNode
   return (
     <>
       <header className="page-header">
-        <h1>{title}</h1>
+        <PageTitle>{title}</PageTitle>
       </header>
       <div className="page-body">
         <div className="empty-state">{children}</div>

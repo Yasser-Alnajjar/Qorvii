@@ -17,9 +17,9 @@ import { snoozeTask } from "../lib/deadlines";
 import { queryKeys } from "../lib/queries";
 import { startRun } from "../lib/scripts";
 import { useCreateTask, useDeleteTask, useUpdateTask } from "../lib/tasks";
-import { searchFor } from "./search/SearchPalette";
 
 import { t } from "../i18n";
+import { searchFor } from "../lib/search";
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
 type Target = {

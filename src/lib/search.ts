@@ -20,6 +20,20 @@ export const openSearch = () => set(true);
 export const closeSearch = () => set(false);
 export const toggleSearch = () => set(!open);
 
+/**
+ * What the palette shows when it opens. The last query is kept between
+ * openings, like Spotlight. A query handed in by `searchFor` keeps the caret
+ * at its end; a reopened palette selects the old query so typing replaces it.
+ */
+export const paletteQuery = { last: "", typedIn: false };
+
+/** Opens the palette with `q` already typed. */
+export function searchFor(q: string) {
+  paletteQuery.last = q;
+  paletteQuery.typedIn = true;
+  set(true);
+}
+
 export function useSearchOpen() {
   return useSyncExternalStore(
     (l) => {

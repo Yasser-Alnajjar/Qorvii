@@ -21,6 +21,7 @@ import { WorkspaceOrganize } from "./workspace/WorkspaceOrganize";
 import { WorkspaceIgnore } from "./workspace/WorkspaceIgnore";
 
 import { t, tc } from "../i18n";
+import { PageTitle } from "../components/PageTitle";
 const TABS = ["files", "organize", "scripts", "tasks", "notes", "env", "ignore"] as const;
 type Tab = (typeof TABS)[number];
 
@@ -85,10 +86,10 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
       <header className="page-header tabbed">
         <div className="page-header-row">
           <div className="page-header-text">
-            <h1>
+            <PageTitle>
               <span className="ws-dot big" style={{ background: ws.color ?? "var(--muted)" }} />
               {ws.name}
-            </h1>
+            </PageTitle>
             <p>
               {plural(ws.folder_count, "folder")} · {plural(ws.file_count, "file")} ·{" "}
               {plural(ws.script_count, "script")}
@@ -239,7 +240,7 @@ function Message({ title, children }: { title: string; children: React.ReactNode
   return (
     <>
       <header className="page-header">
-        <h1>{title}</h1>
+        <PageTitle>{title}</PageTitle>
       </header>
       <div className="page-body">
         <div className="empty-state">{children}</div>

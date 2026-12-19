@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { CalendarIcon, ClockIcon } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import {
@@ -98,7 +98,6 @@ type SegmentProps = {
   value: string;
   placeholder: string;
   label: string;
-  inputRef: (el: HTMLInputElement | null) => void;
   onKey: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   onType: (v: string) => void;
   onFocusSeg: () => void;
@@ -110,7 +109,6 @@ function Segment({
   value,
   placeholder,
   label,
-  inputRef,
   onKey,
   onType,
   onFocusSeg,
@@ -118,7 +116,6 @@ function Segment({
 }: SegmentProps) {
   return (
     <input
-      ref={inputRef}
       type="text"
       inputMode={placeholder === "AM" ? "text" : "numeric"}
       autoComplete="off"
@@ -151,12 +148,15 @@ function TimeRow({
   onChange: (t: string) => void;
 }) {
   const [draft, setDraft] = useState(() => parseTime(time));
-  const refs = useRef<(HTMLInputElement | null)[]>([null, null, null]);
+  const group = useRef<HTMLDivElement>(null);
   // True while the segment holds one typed digit that a second may follow.
   const pending = useRef([false, false]);
 
   // Follow the committed time when it changes from outside (e.g. "No time").
-  useEffect(() => {
+  // Adjusted while rendering rather than in an effect, so there is no extra pass.
+  const [seenTime, setSeenTime] = useState(time);
+  if (time !== seenTime) {
+    setSeenTime(time);
     setDraft((d) => {
       const complete = d.h.length === 2 && d.m.length === 2;
       const cur = complete ? to24(Number(d.h), Number(d.m), d.p === "PM") : "";
@@ -164,10 +164,10 @@ function TimeRow({
       if (!time && !complete) return d;
       return parseTime(time);
     });
-  }, [time]);
+  }
 
   const focus = (i: number) => {
-    const el = refs.current[Math.max(0, Math.min(2, i))];
+    const el = group.current?.querySelectorAll("input")[Math.max(0, Math.min(2, i))];
     el?.focus();
     el?.select();
   };
@@ -259,9 +259,6 @@ function TimeRow({
   }
 
   const seg = (i: number) => ({
-    inputRef: (el: HTMLInputElement | null) => {
-      refs.current[i] = el;
-    },
     onKey: onKey(i),
     onType: onType(i),
     onFocusSeg: () => {
@@ -272,14 +269,25 @@ function TimeRow({
   return (
     <div className="flex items-center gap-2 border-t border-border p-2.5">
       <div
+        ref={group}
         role="group"
         aria-label={t("Time")}
         className="flex flex-1 items-center gap-1.5"
       >
         <ClockIcon className="size-4 shrink-0 text-muted-foreground" />
-        <Segment {...seg(0)} value={draft.h} placeholder="--" label={t("Hour")} />
+        <Segment
+          {...seg(0)}
+          value={draft.h}
+          placeholder="--"
+          label={t("Hour")}
+        />
         <span className="text-muted-foreground">:</span>
-        <Segment {...seg(1)} value={draft.m} placeholder="--" label={t("Minute")} />
+        <Segment
+          {...seg(1)}
+          value={draft.m}
+          placeholder="--"
+          label={t("Minute")}
+        />
         <Segment
           {...seg(2)}
           value={draft.p}
@@ -290,7 +298,8 @@ function TimeRow({
       </div>
       {time && (
         <Button variant="ghost" size="sm" onClick={() => onChange("")}>
-          {t("No time")}</Button>
+          {t("No time")}
+        </Button>
       )}
     </div>
   );

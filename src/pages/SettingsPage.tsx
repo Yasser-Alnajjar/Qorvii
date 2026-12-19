@@ -32,6 +32,7 @@ import { startTour } from "../lib/tour";
 import { checkForUpdate, installUpdate, useUpdateState } from "../lib/updater";
 
 import { t, setLangPref, useLangPref, type LangPref } from "../i18n";
+import { PageTitle } from "../components/PageTitle";
 const DEFAULT_SHORTCUT = "CommandOrControl+Shift+K";
 
 function useSettings() {
@@ -124,7 +125,7 @@ export function SettingsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{t("Settings")}</h1>
+        <PageTitle>{t("Settings")}</PageTitle>
         <p>{t("Saved on this computer only, apart from what you choose to sync.")}</p>
       </header>
       <div className="page-body folder-body settings-body">

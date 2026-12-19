@@ -31,6 +31,7 @@ import { dueClass, useAlertPrefs } from "../lib/deadlines";
 import { StatusIcon } from "../components/tasks/StatusIcon";
 
 import { t, tc } from "../i18n";
+import { PageTitle } from "../components/PageTitle";
 type StatusFilter = "open" | TaskStatus | "all";
 /** "all", "none" (no workspace), or a workspace id. */
 type WsFilter = "all" | "none" | number;
@@ -111,7 +112,7 @@ export function TasksPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{t("Tasks")}</h1>
+        <PageTitle>{t("Tasks")}</PageTitle>
         <p>
           {t("One list of your own. A task can carry a workspace label or stand alone.")}</p>
       </header>

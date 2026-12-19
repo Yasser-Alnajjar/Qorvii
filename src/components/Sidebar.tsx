@@ -2,18 +2,16 @@ import { NavLink } from "react-router";
 import { Logo } from "./Logo";
 import { WorkspaceNav } from "./WorkspaceNav";
 import { FolderNav } from "./FolderNav";
+import { NotificationBell } from "./NotificationBell";
 import { useAppInfo, useMcpStatus } from "../lib/queries";
 import { usePins } from "../lib/files";
 import { useOpenTaskCount } from "../lib/tasks";
 import { useScripts } from "../lib/scripts";
 import { useNotes } from "../lib/notes";
 import { useThemePref, type ThemePref } from "../app/theme";
-import { MOD, isMac, openSearch } from "../lib/search";
-import { goBack, goForward, useNavHistory } from "../lib/navHistory";
+import { isMac, openSearch } from "../lib/search";
 import {
   CodeIcon,
-  BackIcon,
-  ForwardIcon,
   GearIcon,
   HomeIcon,
   MonitorIcon,
@@ -34,26 +32,12 @@ export function Sidebar() {
   const openTasks = useOpenTaskCount();
   const scripts = useScripts();
   const notes = useNotes();
-  const { canBack, canForward } = useNavHistory();
   return (
     <aside className="sidebar">
       <div className="brand">
         <Logo />
         <span className="brand-name">{t("Qorvii")}</span>
-        <div className="history-nav" role="group" aria-label={t("Page history")}>
-          <button className="history-btn" onClick={goBack} disabled={!canBack} aria-label={t("Back")} title={t("Back ({MOD}[)", { MOD })}>
-            <BackIcon size={16} />
-          </button>
-          <button
-            className="history-btn"
-            onClick={goForward}
-            disabled={!canForward}
-            aria-label={t("Forward")}
-            title={t("Forward ({MOD}])", { MOD })}
-          >
-            <ForwardIcon size={16} />
-          </button>
-        </div>
+        <NotificationBell />
       </div>
 
       <button className="search-button" onClick={openSearch} data-tour="search">

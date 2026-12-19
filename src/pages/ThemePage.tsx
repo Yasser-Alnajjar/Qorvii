@@ -16,6 +16,7 @@ import { Modal } from "../components/Modal";
 import { PlusIcon, TrashIcon } from "../components/icons";
 
 import { t } from "../i18n";
+import { PageTitle } from "../components/PageTitle";
 const BASES: { value: Base; label: string }[] = [
   { value: "light", label: t("Light") },
   { value: "dark", label: t("Dark") },
@@ -69,7 +70,7 @@ export function ThemePage() {
       <header className="page-header">
         <Link className="back-link" to="/settings">
           {t("← Settings")}</Link>
-        <h1>{t("Theme")}</h1>
+        <PageTitle>{t("Theme")}</PageTitle>
         <p>{t("Pick a look, or make your own. Changes apply to the whole app as you make them.")}</p>
       </header>
 

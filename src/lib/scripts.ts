@@ -13,6 +13,7 @@ import {
   type Script,
 } from "./api";
 import { queryKeys } from "./queries";
+import { notify } from "./notifications";
 
 import { t, locale } from "../i18n";
 export const RUNTIME_LABELS: Record<Runtime, string> = {
@@ -160,6 +161,18 @@ export function isRunning(r: LiveRun | undefined) {
   return r?.status === "running";
 }
 
+/** Puts a finished run in the notification center. A run you stopped needs no news. */
+function announceRun(script: Script, status: RunStatus, message: string | null) {
+  if (status === "running" || status === "stopped") return;
+  const ok = status === "ok";
+  notify({
+    kind: ok ? "script" : "error",
+    title: ok ? t("“{name}” finished", { name: script.name }) : t("“{name}” failed", { name: script.name }),
+    body: ok ? undefined : (message ?? undefined),
+    link: script.workspace_id != null ? `/workspaces/${script.workspace_id}/scripts` : "/scripts",
+  });
+}
+
 /** Starts a script and streams its output into the store. */
 export async function startRun(
   script: Script,
@@ -207,6 +220,7 @@ export async function startRun(
           message: e.message,
         }));
         emit();
+        announceRun(script, e.status, e.message);
         onDone();
         break;
     }

@@ -14,6 +14,7 @@ import { NewNoteDialog } from "../components/notes/NewNoteDialog";
 import { DiagramIcon, NoteIcon, PlusIcon } from "../components/icons";
 
 import { t } from "../i18n";
+import { PageTitle } from "../components/PageTitle";
 type KindFilter = "all" | NoteKind;
 const FILTERS: { id: KindFilter; label: string }[] = [
   { id: "all", label: t("All") },
@@ -308,7 +309,7 @@ export function NotesView({ workspace }: { workspace?: Workspace }) {
       <header className="page-header">
         <div className="page-header-row">
           <div className="page-header-text">
-            <h1>{t("Notes")}</h1>
+            <PageTitle>{t("Notes")}</PageTitle>
             <p>{notes.data ? t("{notes}: Markdown text and diagrams", { notes: plural(all.length, "note") }) : "…"}</p>
           </div>
           <button className="btn primary" onClick={() => setCreating(true)}>
