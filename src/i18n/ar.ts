@@ -290,6 +290,7 @@ export const ar: Record<string, string> = {
   "Undo": "تراجع",
   "Redo": "إعادة",
   "Select all": "تحديد الكل",
+  "Select {name}": "تحديد {name}",
   "Copy / Paste": "نسخ / لصق",
   "Group / Ungroup": "تجميع / فك التجميع",
   "Add text to a shape": "إضافة نص إلى شكل",

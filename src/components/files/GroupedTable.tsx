@@ -4,7 +4,7 @@ import { PAGE_SIZE, useDirs, useFileRows, useFileTotal } from "../../lib/files";
 import { plural } from "../../lib/format";
 import { useRoots, useWorkspaces } from "../../lib/queries";
 import { ChevronRightIcon, FolderIcon } from "../icons";
-import { Row, TableHead, type OnSelect } from "./FileTable";
+import { Row, TableHead, type OnSelect, type SelectAll } from "./FileTable";
 import { ForgetFolderDialog } from "./ForgetFolderDialog";
 
 import { t } from "../../i18n";
@@ -88,6 +88,7 @@ export function GroupedTable({
   openMenu,
   onSelect,
   selectedIds,
+  selectAll,
   empty,
 }: {
   filter: FileFilter;
@@ -98,6 +99,7 @@ export function GroupedTable({
   openMenu: (f: FileRow, x: number, y: number) => void;
   onSelect?: OnSelect;
   selectedIds?: ReadonlySet<number>;
+  selectAll?: SelectAll;
   empty: ReactNode;
 }) {
   const dirs = useDirs(filter);
@@ -125,7 +127,7 @@ export function GroupedTable({
       aria-busy={dirs.isPending || dirs.isPlaceholderData}
     >
       <div className="ftable-scroll">
-        <TableHead sort={sort} onSort={onSort} showWorkspace={showWorkspace} />
+        <TableHead sort={sort} onSort={onSort} showWorkspace={showWorkspace} selectAll={selectAll} />
         {dirs.error && (
           <p className="form-error ftable-msg" role="alert">
             {dirs.error.message}

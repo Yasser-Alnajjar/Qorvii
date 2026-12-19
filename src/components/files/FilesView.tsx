@@ -1,12 +1,13 @@
 import { useCallback, useDeferredValue, useEffect, useState, type ReactNode } from "react";
 import type { Category, FileFilter, FileRow, FileSort } from "../../lib/api";
-import { CATEGORY_LABELS, useFacets, useForgetMatching } from "../../lib/files";
+import { CATEGORY_LABELS, useFacets, useFileTotal, useForgetMatching } from "../../lib/files";
+import { api } from "../../lib/api";
 import { plural } from "../../lib/format";
 import { toast } from "../../lib/toast";
 import { Modal } from "../Modal";
 import { FolderIcon, SearchIcon, XIcon } from "../icons";
 import { FileInspector } from "./FileInspector";
-import { FileTable, type OnSelect } from "./FileTable";
+import { FileTable, type OnSelect, type SelectAll } from "./FileTable";
 import { BulkInspector } from "./BulkInspector";
 import { GroupedTable } from "./GroupedTable";
 
@@ -94,6 +95,36 @@ export function FilesView({
       return { key: listKey, files };
     });
 
+  // The header checkbox picks every file in the list, not just the rows on screen.
+  const { total } = useFileTotal(filter, sort);
+  const [selectingAll, setSelectingAll] = useState(false);
+  const allSelected = !!total && selection.length >= total;
+  async function toggleAll() {
+    if (allSelected) return clearSelection();
+    const key = listKey;
+    setSelectingAll(true);
+    try {
+      const files: FileRow[] = [];
+      // The backend hands out at most 1,000 rows a request.
+      for (let offset = 0; total === undefined || offset < total; offset += 1000) {
+        const page = await api.filesQuery(filter, sort, offset, 1000);
+        files.push(...page.rows);
+        if (page.rows.length < 1000 || files.length >= page.total) break;
+      }
+      // Tied to the list it was made in: if the filter changed meanwhile, it just won't show.
+      setSel({ key, files });
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), { error: true });
+    } finally {
+      setSelectingAll(false);
+    }
+  }
+  const selectAll: SelectAll = {
+    state: allSelected ? true : selection.length > 0 ? "indeterminate" : false,
+    onToggle: () => void toggleAll(),
+    disabled: selectingAll || !total,
+  };
+
   const facets = useFacets(base);
   const forget = useForgetMatching();
   const [confirming, setConfirming] = useState(false);
@@ -128,6 +159,7 @@ export function FilesView({
     openMenu,
     onSelect,
     selectedIds,
+    selectAll,
   };
 
   return (

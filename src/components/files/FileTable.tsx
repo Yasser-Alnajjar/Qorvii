@@ -6,6 +6,7 @@ import { formatBytes, formatModified, missingFor } from "../../lib/format";
 import { useWorkspaces } from "../../lib/queries";
 import { ArrowIcon, MoreIcon, PinIcon } from "../icons";
 import { REVEAL_LABEL, revealFile } from "../../lib/fileActions";
+import { Checkbox } from "../ui/checkbox";
 
 import { t } from "../../i18n";
 const ROW_HEIGHT = 46;
@@ -15,6 +16,9 @@ type OpenMenu = (file: FileRow, x: number, y: number) => void;
 /** How a click on a row asks to change the selection. `range` is the rows from the last click to this one. */
 export type SelectEvent = { meta: boolean; shift: boolean; range?: FileRow[] };
 export type OnSelect = (file: FileRow, ev: SelectEvent) => void;
+
+/** The header checkbox: how much of the list is selected, and what clicking it does. */
+export type SelectAll = { state: boolean | "indeterminate"; onToggle: () => void; disabled?: boolean };
 
 type Props = {
   filter: FileFilter;
@@ -27,6 +31,7 @@ type Props = {
   /** A click on a row (not on one of its own buttons). */
   onSelect?: OnSelect;
   selectedIds?: ReadonlySet<number>;
+  selectAll?: SelectAll;
   empty: ReactNode;
 };
 
@@ -98,7 +103,7 @@ export function FileTable(props: Props) {
   return (
     <div className={cls} role="table" aria-rowcount={total} aria-busy={loading}>
       <div ref={scrollRef} className="ftable-scroll">
-        <TableHead sort={sort} onSort={onSort} showWorkspace={showWorkspace} />
+        <TableHead sort={sort} onSort={onSort} showWorkspace={showWorkspace} selectAll={props.selectAll} />
 
         {(error ?? rows.error) && (
           <p className="form-error ftable-msg" role="alert">
@@ -146,10 +151,12 @@ export function TableHead({
   sort,
   onSort,
   showWorkspace,
+  selectAll,
 }: {
   sort: FileSort;
   onSort: (s: FileSort) => void;
   showWorkspace: boolean;
+  selectAll?: SelectAll;
 }) {
   function header(key: SortKey | null, label: string, className?: string) {
     if (!key) {
@@ -181,6 +188,16 @@ export function TableHead({
   }
   return (
     <div className="ftable-head" role="row">
+      <span className="fcell-check" role="columnheader">
+        {selectAll && (
+          <Checkbox
+            checked={selectAll.state}
+            disabled={selectAll.disabled}
+            onCheckedChange={selectAll.onToggle}
+            aria-label={t("Select all")}
+          />
+        )}
+      </span>
       {COLUMNS.map((c) => header(c.key, c.label, c.className))}
       {showWorkspace && header(null, t("Workspace"))}
       {header(null, t("State"))}
@@ -238,6 +255,16 @@ export const Row = memo(function Row({
         openMenu(f, e.clientX, e.clientY);
       }}
     >
+      <span className="fcell-check" role="cell">
+        {onSelect && (
+          <Checkbox
+            checked={selected}
+            aria-label={t("Select {name}", { name: f.name })}
+            // Ticking adds or removes this one; Shift picks the range from the last click.
+            onClick={(e) => onSelect(f, { meta: true, shift: e.shiftKey, index })}
+          />
+        )}
+      </span>
       <NameCell file={f} indent={indent} />
       <span className="fcell-loc mono" role="cell" title={f.path}>
         {missing ? missingFor(f.missing_since!) : f.location}

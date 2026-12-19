@@ -122,7 +122,7 @@
 
 /* Table */
 .ftable {
-  --cols: minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 1.3fr) 72px 100px 80px 28px;
+  --cols: 20px minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 1.3fr) 72px 100px 80px 28px;
   /* Below this width the table scrolls sideways instead of squeezing columns. */
   --table-min: 860px;
   flex: 1;
@@ -135,7 +135,7 @@
 }
 
 .ftable.with-ws {
-  --cols: minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(96px, 1.1fr) 72px 100px 80px 28px;
+  --cols: 20px minmax(0, 2.4fr) minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(96px, 1.1fr) 72px 100px 80px 28px;
   --table-min: 980px;
 }
 
@@ -788,6 +788,13 @@ button.tag-chip:hover {
   color: var(--danger);
 }
 
+/* Selection checkboxes */
+.fcell-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* Selected row */
 .frow.selected {
   background: var(--hi);
@@ -828,11 +835,11 @@ button.tag-chip:hover {
    and state matter more, and the path is in the details panel anyway. */
 @container files (max-width: 819px) {
   .ftable {
-    --cols: minmax(0, 2fr) minmax(0, 1.2fr) 72px 92px 72px 28px;
+    --cols: 20px minmax(0, 2fr) minmax(0, 1.2fr) 72px 92px 72px 28px;
   }
 
   .ftable.with-ws {
-    --cols: minmax(0, 2fr) minmax(0, 1.1fr) minmax(88px, 1fr) 72px 92px 72px 28px;
+    --cols: 20px minmax(0, 2fr) minmax(0, 1.1fr) minmax(88px, 1fr) 72px 92px 72px 28px;
   }
 
   .ftable .col-loc,
@@ -845,11 +852,11 @@ button.tag-chip:hover {
    tags do, and tags are listed in the details panel. */
 @container files (max-width: 679px) {
   .ftable {
-    --cols: minmax(0, 1fr) 72px 92px 72px 28px;
+    --cols: 20px minmax(0, 1fr) 72px 92px 72px 28px;
   }
 
   .ftable.with-ws {
-    --cols: minmax(0, 1fr) minmax(88px, 0.6fr) 72px 92px 72px 28px;
+    --cols: 20px minmax(0, 1fr) minmax(88px, 0.6fr) 72px 92px 72px 28px;
   }
 
   .ftable .col-tags,
