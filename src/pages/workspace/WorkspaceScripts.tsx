@@ -5,6 +5,7 @@ import { useScripts } from "../../lib/scripts";
 import { ScriptsView } from "../../components/scripts/ScriptsView";
 import { CommandDialog } from "../../components/scripts/CommandDialog";
 
+import { t, tx } from "../../i18n";
 /** A workspace's Scripts tab: its scripts with their workspace Env. */
 export function WorkspaceScripts({ ws }: { ws: Workspace }) {
   const scripts = useScripts(ws.id);
@@ -18,13 +19,16 @@ export function WorkspaceScripts({ ws }: { ws: Workspace }) {
     <>
       {scripts.data.length === 0 ? (
         <div className="empty-state inset">
-          No scripts in {ws.name} yet. A script joins it with a <code># @workspace: {ws.name}</code> header,
-          or by sitting in a folder linked to it. See every script in the{" "}
-          <Link to="/scripts">Script library</Link>, or{" "}
-          <button className="link-button" onClick={() => setEditing("new")}>
-            save a command
-          </button>
-          .
+          {tx("No scripts in {name} yet. A script joins it with a {header} header, or by sitting in a folder linked to it. See every script in the {library}, or {save}.", {
+            name: ws.name,
+            header: <code>{`# @workspace: ${ws.name}`}</code>,
+            library: <Link to="/scripts">{t("Script library")}</Link>,
+            save: (
+              <button className="link-button" onClick={() => setEditing("new")}>
+                {t("save a command")}
+              </button>
+            ),
+          })}
         </div>
       ) : (
         <ScriptsView

@@ -6,6 +6,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api, type SearchScope } from "./api";
 import { queryKeys } from "./queries";
 
+import { t } from "../i18n";
 let open = false;
 const listeners = new Set<() => void>();
 
@@ -32,7 +33,7 @@ export function useSearchOpen() {
 export const isMac = navigator.userAgent.includes("Mac");
 /** ⌘ on macOS, Ctrl elsewhere. */
 export const modKey = (e: { metaKey: boolean; ctrlKey: boolean }) => (isMac ? e.metaKey : e.ctrlKey);
-export const MOD = isMac ? "⌘" : "Ctrl+";
+export const MOD = isMac ? "⌘" : t("Ctrl+");
 
 /**
  * Results for a query. Kept under the files key, so a change to files (or an

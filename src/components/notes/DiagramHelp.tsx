@@ -1,6 +1,7 @@
 import { isMac } from "../../lib/search";
 import { Modal } from "../Modal";
 
+import { t } from "../../i18n";
 const MOD = isMac ? "⌘" : "Ctrl";
 const SHIFT = isMac ? "⇧" : "Shift";
 const ALT = isMac ? "⌥" : "Alt";
@@ -9,45 +10,45 @@ type Row = [label: string, keys: string];
 
 const SECTIONS: { title: string; rows: Row[] }[] = [
   {
-    title: "Tools",
+    title: t("Tools"),
     rows: [
-      ["Select", "V or 1"],
-      ["Rectangle", "R or 2"],
-      ["Diamond", "D or 3"],
-      ["Ellipse", "O or 4"],
-      ["Arrow", "A or 5"],
-      ["Line", "L or 6"],
-      ["Draw", "P or 7"],
-      ["Text", "T or 8"],
-      ["Insert image", "9"],
-      ["Eraser", "E or 0"],
-      ["Hand (pan)", "H"],
-      ["Keep the tool after drawing", "Q"],
+      [t("Select"), t("V or 1")],
+      [t("Rectangle"), t("R or 2")],
+      [t("Diamond"), t("D or 3")],
+      [t("Ellipse"), t("O or 4")],
+      [t("Arrow"), t("A or 5")],
+      [t("Line"), t("L or 6")],
+      [t("Draw"), t("P or 7")],
+      [t("Text"), t("T or 8")],
+      [t("Insert image"), "9"],
+      [t("Eraser"), t("E or 0")],
+      [t("Hand (pan)"), "H"],
+      [t("Keep the tool after drawing"), "Q"],
     ],
   },
   {
-    title: "Edit",
+    title: t("Edit"),
     rows: [
-      ["Undo", `${MOD} Z`],
-      ["Redo", `${MOD} ${SHIFT} Z`],
-      ["Select all", `${MOD} A`],
-      ["Copy / Paste", `${MOD} C / ${MOD} V`],
-      ["Duplicate", `${MOD} D or ${ALT} drag`],
-      ["Delete", "Delete"],
-      ["Group / Ungroup", `${MOD} G / ${MOD} ${SHIFT} G`],
-      ["Add text to a shape", "Enter, or double-click it"],
-      ["Keep a line straight or a shape square", `Hold ${SHIFT}`],
-      ["Draw from the centre", `Hold ${ALT}`],
+      [t("Undo"), `${MOD} Z`],
+      [t("Redo"), `${MOD} ${SHIFT} Z`],
+      [t("Select all"), `${MOD} A`],
+      [t("Copy / Paste"), `${MOD} C / ${MOD} V`],
+      [t("Duplicate"), `${MOD} D or ${ALT} drag`],
+      [t("Delete"), t("Delete")],
+      [t("Group / Ungroup"), `${MOD} G / ${MOD} ${SHIFT} G`],
+      [t("Add text to a shape"), t("Enter, or double-click it")],
+      [t("Keep a line straight or a shape square"), t("Hold {SHIFT}", { SHIFT })],
+      [t("Draw from the centre"), t("Hold {ALT}", { ALT })],
     ],
   },
   {
-    title: "View",
+    title: t("View"),
     rows: [
-      ["Move the canvas", "Space + drag, or the mouse wheel"],
-      ["Zoom", `${MOD} + wheel, or ${MOD} + / ${MOD} −`],
-      ["Zoom to fit everything", `${SHIFT} 1`],
-      ["Export as an image", `${MOD} ${SHIFT} E`],
-      ["This help", "?"],
+      [t("Move the canvas"), t("Space + drag, or the mouse wheel")],
+      [t("Zoom"), `${MOD} + wheel, or ${MOD} + / ${MOD} −`],
+      [t("Zoom to fit everything"), `${SHIFT} 1`],
+      [t("Export as an image"), `${MOD} ${SHIFT} E`],
+      [t("This help"), "?"],
     ],
   },
 ];
@@ -55,7 +56,7 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
 /** The whiteboard's shortcuts. Excalidraw's own Help is a list of links to its websites. */
 export function DiagramHelp({ onClose }: { onClose: () => void }) {
   return (
-    <Modal title="Whiteboard shortcuts" onClose={onClose} className="diagram-help">
+    <Modal title={t("Whiteboard shortcuts")} onClose={onClose} className="diagram-help">
       <div className="help-grid">
         {SECTIONS.map((s) => (
           <section key={s.title}>
@@ -75,8 +76,7 @@ export function DiagramHelp({ onClose }: { onClose: () => void }) {
       </div>
       <div className="dialog-actions">
         <button className="btn" onClick={onClose} data-autofocus>
-          Close
-        </button>
+          {t("Close")}</button>
       </div>
     </Modal>
   );

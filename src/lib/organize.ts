@@ -7,6 +7,7 @@ import { queryKeys } from "./queries";
 import { markUndone } from "./lastBatch";
 import { toast } from "./toast";
 
+import { t } from "../i18n";
 export function useRules() {
   return useQuery({
     queryKey: [...queryKeys.organize, "rules"],
@@ -84,11 +85,14 @@ export function useUndoBatches() {
         const left = reports.flatMap((r) => r.skipped);
         toast(
           left.length
-            ? `Put back ${plural(
-                reports.reduce((n, r) => n + r.restored, 0),
-                "file",
-              )}; ${left.length} changed since and stayed`
-            : "Everything is back where it was",
+            ? t("Put back {files}; {left} changed since and stayed", {
+                files: plural(
+                  reports.reduce((n, r) => n + r.restored, 0),
+                  "file",
+                ),
+                left: left.length,
+              })
+            : t("Everything is back where it was"),
           { error: left.length > 0 },
         );
         markUndone(batches);

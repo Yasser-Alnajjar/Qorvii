@@ -19,6 +19,7 @@ import { startRun } from "../lib/scripts";
 import { useCreateTask, useDeleteTask, useUpdateTask } from "../lib/tasks";
 import { searchFor } from "./search/SearchPalette";
 
+import { t } from "../i18n";
 type Field = HTMLInputElement | HTMLTextAreaElement;
 
 type Target = {
@@ -170,7 +171,7 @@ function Menu({
 
   const copy = async () => {
     await navigator.clipboard.writeText(selection);
-    toast("Copied");
+    toast(t("Copied"));
   };
   const cut = async () => {
     await navigator.clipboard.writeText(selection);
@@ -215,7 +216,7 @@ function Menu({
       ref={ref}
       className="menu"
       role="menu"
-      aria-label="Quick actions"
+      aria-label={t("Quick actions")}
       style={pos}
       onKeyDown={onKeyDown}
     >
@@ -232,7 +233,7 @@ function Menu({
               ),
             )}
           >
-            {task.status === "done" ? "Reopen" : "Mark done"}
+            {task.status === "done" ? t("Reopen") : t("Mark done")}
           </Item>
           <Item
             onClick={run(() =>
@@ -242,8 +243,7 @@ function Menu({
               ),
             )}
           >
-            Due today
-          </Item>
+            {t("Due today")}</Item>
           <Item
             onClick={run(() =>
               update.mutate(
@@ -252,8 +252,7 @@ function Menu({
               ),
             )}
           >
-            Due tomorrow
-          </Item>
+            {t("Due tomorrow")}</Item>
           {task.due && (
             <Item
               onClick={run(() =>
@@ -263,34 +262,31 @@ function Menu({
                 ),
               )}
             >
-              Clear due date
-            </Item>
+              {t("Clear due date")}</Item>
           )}
           {task.due && task.status !== "done" && (
             <>
               <Item
                 onClick={run(() => {
                   snoozeTask(task.id, 10);
-                  toast("Alert snoozed for 10 minutes");
+                  toast(t("Alert snoozed for 10 minutes"));
                 })}
               >
-                Snooze alert 10 min
-              </Item>
+                {t("Snooze alert 10 min")}</Item>
               <Item
                 onClick={run(() => {
                   snoozeTask(task.id, 60);
-                  toast("Alert snoozed for 1 hour");
+                  toast(t("Alert snoozed for 1 hour"));
                 })}
               >
-                Snooze alert 1 hour
-              </Item>
+                {t("Snooze alert 1 hour")}</Item>
             </>
           )}
           <Item
             onClick={run(() =>
               create.mutate(
                 {
-                  title: `${task.title} (copy)`,
+                  title: t("{title} (copy)", { title: task.title }),
                   priority: task.priority,
                   workspace_id: task.workspace_id,
                   due: task.due,
@@ -301,18 +297,16 @@ function Menu({
               ),
             )}
           >
-            Duplicate
-          </Item>
+            {t("Duplicate")}</Item>
           <Item
             onClick={run(() =>
               remove.mutate(task.id, {
-                onSuccess: () => toast(`Deleted “${task.title}”`),
+                onSuccess: () => toast(t("Deleted “{title}”", { title: task.title })),
                 onError: fail,
               }),
             )}
           >
-            Delete
-          </Item>
+            {t("Delete")}</Item>
           <div className="menu-sep" role="separator" />
         </>
       )}
@@ -329,61 +323,55 @@ function Menu({
               );
             })}
           >
-            Run
-          </Item>
+            {t("Run")}</Item>
           {script.command !== null && (
             <Item
               onClick={run(async () => {
                 await navigator.clipboard.writeText(script.command!);
-                toast("Command copied");
+                toast(t("Command copied"));
               })}
             >
-              Copy command
-            </Item>
+              {t("Copy command")}</Item>
           )}
           <div className="menu-sep" role="separator" />
         </>
       )}
       {sel && !field && (
         <>
-          <Item onClick={run(() => searchFor(sel))}>Search “{short}”</Item>
+          <Item onClick={run(() => searchFor(sel))}>{t("Search “{short}”", { short })}</Item>
           <Item
             onClick={run(() =>
               create.mutate(
                 { title: sel.slice(0, 200) },
-                { onSuccess: () => toast("Task created"), onError: fail },
+                { onSuccess: () => toast(t("Task created")), onError: fail },
               ),
             )}
           >
-            Create task from selection
-          </Item>
+            {t("Create task from selection")}</Item>
           <div className="menu-sep" role="separator" />
         </>
       )}
       {editable && (
         <Item onClick={run(cut)} disabled={!hasSel}>
-          Cut
-        </Item>
+          {t("Cut")}</Item>
       )}
       <Item onClick={run(copy)} disabled={!hasSel}>
-        Copy
-      </Item>
-      {editable && <Item onClick={run(paste)}>Paste</Item>}
+        {t("Copy")}</Item>
+      {editable && <Item onClick={run(paste)}>{t("Paste")}</Item>}
       {link && (
         <>
           <div className="menu-sep" role="separator" />
           <Item
             onClick={run(async () => {
               await navigator.clipboard.writeText(link);
-              toast("Link copied");
+              toast(t("Link copied"));
             })}
           >
-            Copy link
-          </Item>
+            {t("Copy link")}</Item>
         </>
       )}
       <div className="menu-sep" role="separator" />
-      <Item onClick={run(() => window.location.reload())}>Reload</Item>
+      <Item onClick={run(() => window.location.reload())}>{t("Reload")}</Item>
     </div>
   );
 }

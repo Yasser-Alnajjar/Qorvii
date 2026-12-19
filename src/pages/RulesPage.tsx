@@ -8,6 +8,7 @@ import { TemplateLibrary } from "../components/organize/TemplateLibrary";
 import { TemplateSelect } from "../components/organize/TemplateSelect";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
+import { t, tx } from "../i18n";
 const CATEGORIES = Object.keys(CATEGORY_LABELS) as Category[];
 const EMPTY: RuleInput = {
   pattern: "",
@@ -25,30 +26,33 @@ export function RulesPage() {
   return (
     <>
       <header className="page-header">
-        <h1>Organize rules</h1>
+        <h1>{t("Organize rules")}</h1>
         <p>
-          A rule gives matching files a workspace, a category, a template or any mix when Organize plans. A file's own
-          workspace always wins; the highest priority rule that matches is used.
-        </p>
+          {t("A rule gives matching files a workspace, a category, a template or any mix when Organize plans. A file's own workspace always wins; the highest priority rule that matches is used.")}</p>
       </header>
       <div className="page-body rules-body">
-        <RuleForm key="new" initial={EMPTY} submitLabel="Add rule" />
+        <RuleForm key="new" initial={EMPTY} submitLabel={t("Add rule")} />
         <p className="field-hint">
-          Patterns ignore case: <code>*</code> is any text and <code>?</code> one character. With a <code>/</code>, the
-          pattern matches the path inside the folder, otherwise the file name. Examples: <code>*invoice*</code>,{" "}
-          <code>orbit-*.csv</code>, <code>Clients/Falcon/*</code>.
+          {tx("Patterns ignore case: {star} is any text and {q} one character. With a {slash}, the pattern matches the path inside the folder, otherwise the file name. Examples: {e1}, {e2}, {e3}.", {
+            star: <code>*</code>,
+            q: <code>?</code>,
+            slash: <code>/</code>,
+            e1: <code>*invoice*</code>,
+            e2: <code>orbit-*.csv</code>,
+            e3: <code>Clients/Example/*</code>,
+          })}
         </p>
 
         {rules.isError ? (
           <p className="form-error">{rules.error.message}</p>
         ) : rules.data && rules.data.length === 0 ? (
-          <div className="empty-state">No rules yet.</div>
+          <div className="empty-state">{t("No rules yet.")}</div>
         ) : (
           <ul className="rule-list">
             {(rules.data ?? []).map((r) =>
               editing === r.id ? (
                 <li key={r.id}>
-                  <RuleForm initial={r} id={r.id} submitLabel="Save" onDone={() => setEditing(null)} />
+                  <RuleForm initial={r} id={r.id} submitLabel={t("Save")} onDone={() => setEditing(null)} />
                 </li>
               ) : (
                 <RuleRow key={r.id} rule={r} onEdit={() => setEditing(r.id)} />
@@ -84,15 +88,14 @@ function RuleRow({ rule: r, onEdit }: { rule: Rule; onEdit: () => void }) {
           </span>
         )}
       </span>
-      <span className="muted rule-priority" title="Higher runs first">
-        Priority {r.priority}
-      </span>
-      <button className="icon-button" aria-label={`Edit rule ${r.pattern}`} onClick={onEdit}>
+      <span className="muted rule-priority" title={t("Higher runs first")}>
+        {t("Priority {priority}", { priority: r.priority })}</span>
+      <button className="icon-button" aria-label={t("Edit rule {pattern}", { pattern: r.pattern })} onClick={onEdit}>
         <PencilIcon size={14} />
       </button>
       <button
         className="icon-button"
-        aria-label={`Delete rule ${r.pattern}`}
+        aria-label={t("Delete rule {pattern}", { pattern: r.pattern })}
         onClick={() => del.mutate(r.id)}
         disabled={del.isPending}
       >
@@ -134,8 +137,8 @@ function RuleForm({
     <form className="rule-form" onSubmit={submit}>
       <input
         className="input mono"
-        aria-label="Pattern"
-        placeholder="*invoice*"
+        aria-label={t("Pattern")}
+        placeholder={t("*invoice*")}
         value={v.pattern}
         onChange={(e) => setV({ ...v, pattern: e.target.value })}
         spellCheck={false}
@@ -145,11 +148,11 @@ function RuleForm({
         value={v.workspace_id === null ? "any" : String(v.workspace_id)}
         onValueChange={(x) => setV({ ...v, workspace_id: x === "any" ? null : Number(x) })}
       >
-        <SelectTrigger aria-label="Workspace">
+        <SelectTrigger aria-label={t("Workspace")}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="any">Any workspace</SelectItem>
+          <SelectItem value="any">{t("Any workspace")}</SelectItem>
           {workspaces.map((w) => (
             <SelectItem key={w.id} value={String(w.id)}>
               {w.name}
@@ -161,11 +164,11 @@ function RuleForm({
         value={v.category ?? "own"}
         onValueChange={(x) => setV({ ...v, category: x === "own" ? null : (x as Category) })}
       >
-        <SelectTrigger aria-label="Category">
+        <SelectTrigger aria-label={t("Category")}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="own">Its own category</SelectItem>
+          <SelectItem value="own">{t("Its own category")}</SelectItem>
           {CATEGORIES.map((c) => (
             <SelectItem key={c} value={c}>
               {CATEGORY_LABELS[c]}
@@ -176,20 +179,19 @@ function RuleForm({
       <TemplateSelect
         value={v.template_id}
         onChange={(id) => setV({ ...v, template_id: id })}
-        noneLabel="Workspace's template"
+        noneLabel={t("Workspace's template")}
       />
       <input
         className="input rule-priority-input"
         type="number"
-        aria-label="Priority"
-        title="Priority: higher runs first"
+        aria-label={t("Priority")}
+        title={t("Priority: higher runs first")}
         value={v.priority}
         onChange={(e) => setV({ ...v, priority: Number(e.target.value) || 0 })}
       />
       {onDone && (
         <button type="button" className="btn" onClick={onDone}>
-          Cancel
-        </button>
+          {t("Cancel")}</button>
       )}
       <button
         type="submit"

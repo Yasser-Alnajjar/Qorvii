@@ -29,16 +29,17 @@ import {
 import { isLate, isNearing, useAlertPrefs } from "../lib/deadlines";
 import { StatusIcon } from "../components/tasks/StatusIcon";
 
+import { t, tc } from "../i18n";
 type StatusFilter = "open" | TaskStatus | "all";
 /** "all", "none" (no workspace), or a workspace id. */
 type WsFilter = "all" | "none" | number;
 
 const STATUS_TABS: { id: StatusFilter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "open", label: "Open" },
-  { id: "todo", label: "Todo" },
-  { id: "in_progress", label: "In progress" },
-  { id: "done", label: "Done" },
+  { id: "all", label: t("All") },
+  { id: "open", label: tc("filter", "Open") },
+  { id: "todo", label: t("Todo") },
+  { id: "in_progress", label: t("In progress") },
+  { id: "done", label: t("Done") },
 ];
 
 const PRIORITIES: Priority[] = [3, 2, 1];
@@ -107,15 +108,13 @@ export function TasksPage() {
   return (
     <>
       <header className="page-header">
-        <h1>Tasks</h1>
+        <h1>{t("Tasks")}</h1>
         <p>
-          One list of your own. A task can carry a workspace label or stand
-          alone.
-        </p>
+          {t("One list of your own. A task can carry a workspace label or stand alone.")}</p>
       </header>
       <div className="page-body fill tasks-body">
         <div className="tasks-toolbar">
-          <div className="segmented" role="tablist" aria-label="Status">
+          <div className="segmented" role="tablist" aria-label={t("Status")}>
             {STATUS_TABS.map((t) => (
               <button
                 key={t.id}
@@ -131,11 +130,10 @@ export function TasksPage() {
           <div
             className="chip-bar tasks-ws-filter"
             role="group"
-            aria-label="Workspace"
+            aria-label={t("Workspace")}
           >
             <WsChip on={wsFilter === "all"} onClick={() => setWsFilter("all")}>
-              Any workspace
-            </WsChip>
+              {t("Any workspace")}</WsChip>
             {active.map((w) => (
               <WsChip
                 key={w.id}
@@ -153,8 +151,7 @@ export function TasksPage() {
               on={wsFilter === "none"}
               onClick={() => setWsFilter("none")}
             >
-              No workspace
-            </WsChip>
+              {t("No workspace")}</WsChip>
           </div>
         </div>
 
@@ -167,15 +164,15 @@ export function TasksPage() {
           }}
         />
 
-        <div className="task-list" role="list" aria-label="Tasks">
+        <div className="task-list" role="list" aria-label={t("Tasks")}>
           {tasks.isError && (
             <p className="form-error task-empty">{tasks.error.message}</p>
           )}
           {tasks.data && rows.length === 0 && (
             <div className="task-empty">
               {all.length === 0
-                ? "No tasks yet. Add one above."
-                : "Nothing here. Add a task above."}
+                ? t("No tasks yet. Add one above.")
+                : t("Nothing here. Add a task above.")}
             </div>
           )}
           {rows.map((t) => (
@@ -191,20 +188,19 @@ export function TasksPage() {
         </div>
 
         <div className="tasks-footer">
-          <span>Click the circle to move a task: Todo, In progress, Done.</span>
+          <span>{t("Click the circle to move a task: Todo, In progress, Done.")}</span>
           <Button
             variant="outline"
             disabled={doneCount === 0 || clearDone.isPending}
             onClick={() =>
               clearDone.mutate(undefined, {
                 onSuccess: (n) =>
-                  toast(`Cleared ${n} done ${n === 1 ? "task" : "tasks"}`),
+                  toast(t("Cleared {n} done {tasks}", { n, tasks: t(n === 1 ? "task" : "tasks") })),
                 onError: fail,
               })
             }
           >
-            Clear done ({doneCount})
-          </Button>
+            {t("Clear done ({doneCount})", { doneCount })}</Button>
         </div>
       </div>
     </>
@@ -284,15 +280,15 @@ export function AddTask({
         className="task-add-title"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        placeholder="Add a task, press Enter"
-        aria-label="New task"
+        placeholder={t("Add a task, press Enter")}
+        aria-label={t("New task")}
         maxLength={300}
       />
       <Select
         value={String(priority)}
         onValueChange={(v) => setPriority(Number(v) as Priority)}
       >
-        <SelectTrigger className={`w-30 pri-${priority}`} aria-label="Priority">
+        <SelectTrigger className={`w-30 pri-${priority}`} aria-label={t("Priority")}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -310,11 +306,11 @@ export function AddTask({
         value={ws === null ? NONE : String(ws)}
         onValueChange={(v) => setWs(v === NONE ? null : Number(v))}
       >
-        <SelectTrigger className="w-37.5" aria-label="Workspace">
+        <SelectTrigger className="w-37.5" aria-label={t("Workspace")}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={NONE}>No workspace</SelectItem>
+          <SelectItem value={NONE}>{t("No workspace")}</SelectItem>
           {workspaces.map((w) => (
             <SelectItem key={w.id} value={String(w.id)}>
               {w.name}
@@ -333,17 +329,16 @@ export function AddTask({
           setDueTime(t);
           if (t && !due) setDue(todayIso());
         }}
-        placeholder="Due date"
+        placeholder={t("Due date")}
       />
       <Button type="submit" disabled={!title.trim() || create.isPending}>
-        Add
-      </Button>
+        {t("Add")}</Button>
     </form>
   );
 }
 
 export function TaskRow({
-  task: t,
+  task,
   ws,
   workspaces,
   focused,
@@ -359,16 +354,16 @@ export function TaskRow({
   const remove = useDeleteTask();
   const ref = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
-  const done = t.status === "done";
+  const done = task.status === "done";
   const [prefs] = useAlertPrefs();
-  const late = isLate(t);
+  const late = isLate(task);
   // Due today (or within the hour you chose, for a timed task): red like High.
   const urgent =
-    !!t.due &&
+    !!task.due &&
     !done &&
-    (t.due_time ? isNearing(t, prefs) : daysUntil(t.due) === 0);
-  const soon = prefs.enabled && !late && !urgent && isNearing(t, prefs);
-  const next = NEXT_STATUS[t.status];
+    (task.due_time ? isNearing(task, prefs) : daysUntil(task.due) === 0);
+  const soon = prefs.enabled && !late && !urgent && isNearing(task, prefs);
+  const next = NEXT_STATUS[task.status];
 
   useEffect(() => {
     if (!focused) return;
@@ -378,7 +373,7 @@ export function TaskRow({
   }, [focused, onFocused]);
 
   const patch = (p: Parameters<typeof update.mutate>[0]["patch"]) =>
-    update.mutate({ id: t.id, patch: p }, { onError: fail });
+    update.mutate({ id: task.id, patch: p }, { onError: fail });
 
   // An archived workspace is still shown, so it can be changed.
   const wsChoices =
@@ -390,24 +385,24 @@ export function TaskRow({
     <div
       ref={ref}
       role="listitem"
-      data-task-id={t.id}
+      data-task-id={task.id}
       className={`task-row${focused ? " focused" : ""}${done ? " done" : ""}`}
     >
       <button
-        className={t.status === "todo" ? "task-status" : "task-status acc"}
+        className={task.status === "todo" ? "task-status" : "task-status acc"}
         onClick={() => patch({ status: next })}
-        aria-label={`${STATUS_LABELS[t.status]}, click for ${STATUS_LABELS[next]}`}
-        title={`${STATUS_LABELS[t.status]}, click for ${STATUS_LABELS[next]}`}
+        aria-label={t("{status}, click for {next}", { status: STATUS_LABELS[task.status], next: STATUS_LABELS[next] })}
+        title={t("{status}, click for {next}", { status: STATUS_LABELS[task.status], next: STATUS_LABELS[next] })}
       >
-        <StatusIcon status={t.status} />
+        <StatusIcon status={task.status} />
       </button>
 
       {editing ? (
         <TitleEditor
-          title={t.title}
+          title={task.title}
           onDone={(title) => {
             setEditing(false);
-            if (title !== null && title.trim() && title.trim() !== t.title)
+            if (title !== null && title.trim() && title.trim() !== task.title)
               patch({ title });
           }}
         />
@@ -415,22 +410,22 @@ export function TaskRow({
         <button
           className="task-title"
           onClick={() => setEditing(true)}
-          title="Click to rename"
+          title={t("Click to rename")}
         >
-          {t.title}
+          {task.title}
         </button>
       )}
 
       <Select
-        value={t.workspace_id === null ? NONE : String(t.workspace_id)}
+        value={task.workspace_id === null ? NONE : String(task.workspace_id)}
         onValueChange={(v) =>
           patch({ workspace_id: v === NONE ? null : Number(v) })
         }
       >
         <SelectTrigger
           className="task-cell"
-          aria-label="Workspace"
-          title="Workspace"
+          aria-label={t("Workspace")}
+          title={t("Workspace")}
         >
           {ws ? (
             <span className={ws.archived ? "task-ws archived" : "task-ws"}>
@@ -441,31 +436,31 @@ export function TaskRow({
               {ws.name}
             </span>
           ) : (
-            <span className="task-placeholder">No workspace</span>
+            <span className="task-placeholder">{t("No workspace")}</span>
           )}
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={NONE}>No workspace</SelectItem>
+          <SelectItem value={NONE}>{t("No workspace")}</SelectItem>
           {wsChoices.map((w) => (
             <SelectItem key={w.id} value={String(w.id)}>
               {w.name}
-              {w.archived ? " (archived)" : ""}
+              {w.archived ? t(" (archived)") : ""}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
 
       <Select
-        value={String(t.priority)}
+        value={String(task.priority)}
         onValueChange={(v) => patch({ priority: Number(v) as Priority })}
       >
         <SelectTrigger
-          className={`task-cell task-priority pri-${t.priority}`}
-          aria-label="Priority"
-          title="Priority"
+          className={`task-cell task-priority pri-${task.priority}`}
+          aria-label={t("Priority")}
+          title={t("Priority")}
         >
-          <PriorityBars priority={t.priority} />
-          {PRIORITY_LABELS[t.priority]}
+          <PriorityBars priority={task.priority} />
+          {PRIORITY_LABELS[task.priority]}
         </SelectTrigger>
         <SelectContent>
           {PRIORITIES.map((p) => (
@@ -483,18 +478,18 @@ export function TaskRow({
         className={
           late || urgent ? "task-due late" : soon ? "task-due soon" : "task-due"
         }
-        title="Due date"
+        title={t("Due date")}
       >
         <DatePicker
           variant="cell"
-          value={t.due ?? ""}
+          value={task.due ?? ""}
           onChange={(v) =>
             patch(v ? { due: v } : { due: null, due_time: null })
           }
-          time={t.due_time ?? ""}
+          time={task.due_time ?? ""}
           onTimeChange={(v) =>
             patch(
-              v && !t.due
+              v && !task.due
                 ? { due: todayIso(), due_time: v }
                 : { due_time: v || null },
             )
@@ -506,13 +501,13 @@ export function TaskRow({
       <button
         className="task-delete"
         onClick={() =>
-          remove.mutate(t.id, {
-            onSuccess: () => toast(`Deleted “${t.title}”`),
+          remove.mutate(task.id, {
+            onSuccess: () => toast(t("Deleted “{title}”", { title: task.title })),
             onError: fail,
           })
         }
-        aria-label={`Delete ${t.title}`}
-        title="Delete"
+        aria-label={t("Delete {title}", { title: task.title })}
+        title={t("Delete")}
       >
         <TrashIcon size={15} />
       </button>
@@ -534,7 +529,7 @@ function TitleEditor({
       value={value}
       autoFocus
       maxLength={300}
-      aria-label="Task title"
+      aria-label={t("Task title")}
       onFocus={(e) => e.target.select()}
       onChange={(e) => setValue(e.target.value)}
       onBlur={() => onDone(value)}

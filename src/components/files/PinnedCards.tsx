@@ -2,6 +2,7 @@ import type { FileRow } from "../../lib/api";
 import { extBadge } from "../../lib/files";
 import { REVEAL_LABEL, revealFile } from "../../lib/fileActions";
 
+import { t } from "../../i18n";
 /** The pinned row: a card per pinned file. Click shows it in Finder or Explorer; right-click for more. */
 export function PinnedCards({
   files,
@@ -12,7 +13,7 @@ export function PinnedCards({
 }) {
   if (files.length === 0) return null;
   return (
-    <div className="pin-grid" aria-label="Pinned files">
+    <div className="pin-grid" aria-label={t("Pinned files")}>
       {files.map((f) => {
         const gone = !!f.missing_since || !f.online;
         const parts = f.location.split(/[\\/]/).filter(Boolean);
@@ -26,12 +27,12 @@ export function PinnedCards({
               e.preventDefault();
               openMenu(f, e.clientX, e.clientY);
             }}
-            title={gone ? `${f.path} (can't be reached)` : `${REVEAL_LABEL}: ${f.path}`}
+            title={gone ? t("{path} (can't be reached)", { path: f.path }) : t("{REVEAL_LABEL}: {path}", { REVEAL_LABEL, path: f.path })}
           >
             <span className="pin-ext mono">{extBadge(f)}</span>
             <span className="pin-text">
               <span className="pin-name">{f.name}</span>
-              <span className="pin-hint">{gone ? "Can't be reached" : folder}</span>
+              <span className="pin-hint">{gone ? t("Can't be reached") : folder}</span>
             </span>
           </button>
         );

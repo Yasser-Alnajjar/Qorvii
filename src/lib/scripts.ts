@@ -14,28 +14,29 @@ import {
 } from "./api";
 import { queryKeys } from "./queries";
 
+import { t, locale } from "../i18n";
 export const RUNTIME_LABELS: Record<Runtime, string> = {
-  python: "Python",
-  node: "Node",
-  shell: "Shell",
+  python: t("Python"),
+  node: t("Node"),
+  shell: t("Shell"),
   powershell: "PowerShell",
-  command: "Command",
+  command: t("Command"),
 };
 
-export const PLATFORM_LABELS: Record<Platform, string> = { mac: "Mac", windows: "Windows" };
+export const PLATFORM_LABELS: Record<Platform, string> = { mac: t("Mac"), windows: t("Windows") };
 
 export function platformsText(p: Platform[]) {
-  return p.length ? p.map((x) => PLATFORM_LABELS[x]).join(", ") : "No platform";
+  return p.length ? p.map((x) => PLATFORM_LABELS[x]).join(", ") : t("No platform");
 }
 
 export const STATUS_TEXT: Record<RunStatus, string> = {
-  running: "Running",
-  ok: "Finished",
-  failed: "Failed",
-  stopped: "Stopped",
-  timeout: "Timed out",
-  error: "Couldn't run",
-  interrupted: "Interrupted",
+  running: t("Running"),
+  ok: t("Finished"),
+  failed: t("Failed"),
+  stopped: t("Stopped"),
+  timeout: t("Timed out"),
+  error: t("Couldn't run"),
+  interrupted: t("Interrupted"),
 };
 
 // Queries
@@ -252,9 +253,9 @@ export function formatDuration(ms: number | null) {
   if (ms === null) return "";
   if (ms < 1000) return `${ms} ms`;
   const s = ms / 1000;
-  if (s < 60) return `${s.toFixed(1)} s`;
+  if (s < 60) return t("{v} s", { v: s.toFixed(1) });
   const m = Math.floor(s / 60);
-  return `${m} min ${Math.round(s % 60)} s`;
+  return t("{m} min {v} s", { m, v: Math.round(s % 60) });
 }
 
 /** "Today 11:42", "Yesterday 09:10" or "Dec 6". */
@@ -264,10 +265,10 @@ export function formatRunTime(iso: string) {
   const now = new Date();
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(now) - day(d)) / 86_400_000);
-  const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-  if (diff === 0) return `Today ${time}`;
-  if (diff === 1) return `Yesterday ${time}`;
-  return d.toLocaleDateString(undefined, {
+  const time = d.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+  if (diff === 0) return t("Today {time}", { time });
+  if (diff === 1) return t("Yesterday {time}", { time });
+  return d.toLocaleDateString(locale(), {
     month: "short",
     day: "numeric",
     year: d.getFullYear() === now.getFullYear() ? undefined : "numeric",

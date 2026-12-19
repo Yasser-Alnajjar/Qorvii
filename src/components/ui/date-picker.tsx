@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatDue, formatDueAt, fromIso, toIsoDate } from "@/lib/dates";
 
+import { t } from "../../i18n";
 /** A due date as `YYYY-MM-DD` (or ""), picked from a calendar popover. */
 export function DatePicker({
   value,
@@ -272,25 +273,24 @@ function TimeRow({
     <div className="flex items-center gap-2 border-t border-border p-2.5">
       <div
         role="group"
-        aria-label="Time"
+        aria-label={t("Time")}
         className="flex flex-1 items-center gap-1.5"
       >
         <ClockIcon className="size-4 shrink-0 text-muted-foreground" />
-        <Segment {...seg(0)} value={draft.h} placeholder="--" label="Hour" />
+        <Segment {...seg(0)} value={draft.h} placeholder="--" label={t("Hour")} />
         <span className="text-muted-foreground">:</span>
-        <Segment {...seg(1)} value={draft.m} placeholder="--" label="Minute" />
+        <Segment {...seg(1)} value={draft.m} placeholder="--" label={t("Minute")} />
         <Segment
           {...seg(2)}
           value={draft.p}
-          placeholder="AM"
-          label="AM or PM"
+          placeholder={t("AM")}
+          label={t("AM or PM")}
           className="uppercase"
         />
       </div>
       {time && (
         <Button variant="ghost" size="sm" onClick={() => onChange("")}>
-          No time
-        </Button>
+          {t("No time")}</Button>
       )}
     </div>
   );

@@ -1,12 +1,13 @@
 import { useTemplates } from "../../lib/organize";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
+import { t } from "../../i18n";
 /** Picks a saved template, or none (the next level down is used then). */
 export function TemplateSelect({
   value,
   onChange,
   noneLabel,
-  label = "Template",
+  label = t("Template"),
 }: {
   value: number | null;
   onChange: (id: number | null) => void;

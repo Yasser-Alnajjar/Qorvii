@@ -4,6 +4,7 @@ import "@excalidraw/excalidraw/index.css";
 import { DiagramHelp } from "./DiagramHelp";
 import type { ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
 
+import { getLang, t } from "../../i18n";
 type Props = { initial: string; onChange: (json: string) => void; theme: "light" | "dark" };
 
 function parse(body: string): ExcalidrawInitialDataState | null {
@@ -76,6 +77,7 @@ export default function ExcalidrawCanvas({ initial, onChange, theme }: Props) {
       <Excalidraw
         initialData={initialData}
         theme={theme}
+        langCode={getLang() === "ar" ? "ar-SA" : "en"}
         UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false } }}
         onChange={(elements, appState, files) => {
           const sig = signature(elements, appState.viewBackgroundColor, files);
@@ -103,7 +105,7 @@ export default function ExcalidrawCanvas({ initial, onChange, theme }: Props) {
           <MainMenu.DefaultItems.ChangeCanvasBackground />
         </MainMenu>
       </Excalidraw>
-      <button className="diagram-help-btn" onClick={() => setHelp(true)} aria-label="Shortcuts" title="Shortcuts (?)">
+      <button className="diagram-help-btn" onClick={() => setHelp(true)} aria-label={t("Shortcuts")} title={t("Shortcuts (?)")}>
         ?
       </button>
       {help && <DiagramHelp onClose={() => setHelp(false)} />}

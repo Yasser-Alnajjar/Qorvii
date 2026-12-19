@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "react-router";
+import { Direction } from "radix-ui";
 
 import "@fontsource/inter/400.css";
 import "@fontsource/inter/500.css";
@@ -33,6 +34,7 @@ import { queryClient } from "./app/queryClient";
 import { router } from "./app/router";
 import { startIndexEvents } from "./lib/indexer";
 import { initNavHistory } from "./lib/navHistory";
+import { getLang } from "./i18n";
 
 initTheme();
 initNavHistory(router);
@@ -40,8 +42,10 @@ startIndexEvents(queryClient).catch((e) => console.error("Index events unavailab
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
+    <Direction.Provider dir={getLang() === "ar" ? "rtl" : "ltr"}>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </Direction.Provider>
   </React.StrictMode>,
 );

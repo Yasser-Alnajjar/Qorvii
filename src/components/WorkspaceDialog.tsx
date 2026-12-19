@@ -3,6 +3,7 @@ import type { Workspace } from "../lib/api";
 import { useCreateWorkspace, useUpdateWorkspace, useWorkspaces } from "../lib/queries";
 import { nextColor, WORKSPACE_COLORS } from "../lib/workspace";
 
+import { t } from "../i18n";
 type Props = {
   /** Edit this workspace; leave out to create one. */
   workspace?: Workspace;
@@ -35,7 +36,9 @@ export function WorkspaceDialog({ workspace, onClose, onSaved }: Props) {
     (w) => w.id !== workspace?.id && w.name.localeCompare(trimmed, undefined, { sensitivity: "base" }) === 0,
   );
   const localError = clash
-    ? `A workspace named “${clash.name}”${clash.archived ? " (archived)" : ""} already exists`
+    ? clash.archived
+      ? t("An archived workspace named “{name}” already exists", { name: clash.name })
+      : t("A workspace named “{name}” already exists", { name: clash.name })
     : null;
   const shownError = localError ?? error?.message;
 
@@ -62,11 +65,10 @@ export function WorkspaceDialog({ workspace, onClose, onSaved }: Props) {
       }}
     >
       <form onSubmit={submit}>
-        <h2 id={`${nameId}-title`}>{workspace ? "Edit workspace" : "New workspace"}</h2>
+        <h2 id={`${nameId}-title`}>{workspace ? t("Edit workspace") : t("New workspace")}</h2>
 
         <label className="field" htmlFor={nameId}>
-          Name
-        </label>
+          {t("Name")}</label>
         <input
           id={nameId}
           className="input"
@@ -76,7 +78,7 @@ export function WorkspaceDialog({ workspace, onClose, onSaved }: Props) {
             create.reset();
             update.reset();
           }}
-          placeholder="e.g. Falcon Logistics"
+          placeholder={t("e.g. Falcon Logistics")}
           maxLength={60}
           autoFocus
           autoComplete="off"
@@ -85,8 +87,8 @@ export function WorkspaceDialog({ workspace, onClose, onSaved }: Props) {
           aria-describedby={shownError ? errorId : undefined}
         />
 
-        <span className="field">Colour</span>
-        <div className="swatches" role="radiogroup" aria-label="Colour">
+        <span className="field">{t("Colour")}</span>
+        <div className="swatches" role="radiogroup" aria-label={t("Colour")}>
           {WORKSPACE_COLORS.map((c) => (
             <button
               key={c}
@@ -109,10 +111,9 @@ export function WorkspaceDialog({ workspace, onClose, onSaved }: Props) {
 
         <div className="dialog-actions">
           <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
+            {t("Cancel")}</button>
           <button type="submit" className="btn primary" disabled={!trimmed || !!clash || pending}>
-            {workspace ? "Save" : "Create"}
+            {workspace ? t("Save") : t("Create")}
           </button>
         </div>
       </form>

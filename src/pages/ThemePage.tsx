@@ -15,16 +15,17 @@ import { ThemeColorRow } from "../components/theme/ThemeColorRow";
 import { Modal } from "../components/Modal";
 import { PlusIcon, TrashIcon } from "../components/icons";
 
+import { t } from "../i18n";
 const BASES: { value: Base; label: string }[] = [
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
+  { value: "light", label: t("Light") },
+  { value: "dark", label: t("Dark") },
 ];
 
 const GROUPS: { title: string; test: (t: Theme) => boolean; last?: boolean }[] = [
   { title: "Qorvii", test: (t) => t.id === "light" || t.id === "dark" },
-  { title: "Light themes", test: (t) => !!t.builtin && t.base === "light" && t.id !== "light" },
-  { title: "Dark themes", test: (t) => !!t.builtin && t.base === "dark" && t.id !== "dark" },
-  { title: "Yours", test: (t) => !t.builtin, last: true },
+  { title: t("Light themes"), test: (t) => !!t.builtin && t.base === "light" && t.id !== "light" },
+  { title: t("Dark themes"), test: (t) => !!t.builtin && t.base === "dark" && t.id !== "dark" },
+  { title: t("Yours"), test: (t) => !t.builtin, last: true },
 ];
 
 /** Settings → Theme: pick a theme, or edit one with a live preview beside it. */
@@ -58,23 +59,22 @@ export function ThemePage() {
 
   const locked = !!theme.builtin;
   const checks: { label: string; ratio: number; min: number }[] = [
-    { label: "Text on background", ratio: contrast(theme.colors.ink, theme.colors.bg), min: 4.5 },
-    { label: "Secondary text on background", ratio: contrast(theme.colors.muted, theme.colors.bg), min: 4.5 },
-    { label: "Accent on background", ratio: contrast(theme.colors.accent, theme.colors.bg), min: 3 },
+    { label: t("Text on background"), ratio: contrast(theme.colors.ink, theme.colors.bg), min: 4.5 },
+    { label: t("Secondary text on background"), ratio: contrast(theme.colors.muted, theme.colors.bg), min: 4.5 },
+    { label: t("Accent on background"), ratio: contrast(theme.colors.accent, theme.colors.bg), min: 3 },
   ];
 
   return (
     <>
       <header className="page-header">
         <Link className="back-link" to="/settings">
-          ← Settings
-        </Link>
-        <h1>Theme</h1>
-        <p>Pick a look, or make your own. Changes apply to the whole app as you make them.</p>
+          {t("← Settings")}</Link>
+        <h1>{t("Theme")}</h1>
+        <p>{t("Pick a look, or make your own. Changes apply to the whole app as you make them.")}</p>
       </header>
 
       <div className="page-body theme-body">
-        <section aria-label="Themes" className="theme-groups">
+        <section aria-label={t("Themes")} className="theme-groups">
           {GROUPS.map((g) => {
             const list = themes.filter(g.test);
             if (list.length === 0 && !g.last) return null;
@@ -86,10 +86,10 @@ export function ThemePage() {
                     <ThemeCard key={t.id} theme={t} selected={t.id === theme.id} inUse={t.id === inUse.id} onChoose={choose} />
                   ))}
                   {g.last && (
-                    <button className="theme-card new" onClick={duplicate} title={`Start from ${theme.name}`}>
+                    <button className="theme-card new" onClick={duplicate} title={t("Start from {name}", { name: theme.name })}>
                       <PlusIcon size={18} />
-                      <strong>New theme</strong>
-                      <span>Copy of {theme.name}</span>
+                      <strong>{t("New theme")}</strong>
+                      <span>{t("Copy of {name}", { name: theme.name })}</span>
                     </button>
                   )}
                 </div>
@@ -102,20 +102,18 @@ export function ThemePage() {
           <div className="theme-preview-col">
             <ThemePreview theme={theme} highlight={hover ?? picked} onPick={pick} />
             <p className="muted small">
-              Hover a colour to see where it is used. Click a part of the preview to jump to its colour.
-            </p>
+              {t("Hover a colour to see where it is used. Click a part of the preview to jump to its colour.")}</p>
           </div>
 
-          <section className="card theme-controls" aria-label={`Edit ${theme.name}`}>
+          <section className="card theme-controls" aria-label={t("Edit {name}", { name: theme.name })}>
             {locked ? (
               <div className="theme-lock">
                 <div>
                   <h2>{theme.name}</h2>
-                  <p className="card-intro">A built-in theme can&rsquo;t be changed. Copy it to make it yours.</p>
+                  <p className="card-intro">{t("A built-in theme can’t be changed. Copy it to make it yours.")}</p>
                 </div>
                 <button className="btn primary" onClick={duplicate}>
-                  Copy and edit
-                </button>
+                  {t("Copy and edit")}</button>
               </div>
             ) : (
               <div className="theme-name-row">
@@ -123,11 +121,11 @@ export function ThemePage() {
                   className="input"
                   value={theme.name}
                   maxLength={40}
-                  aria-label="Theme name"
+                  aria-label={t("Theme name")}
                   onChange={(e) => updateTheme(theme.id, { name: e.target.value })}
-                  onBlur={(e) => !e.target.value.trim() && updateTheme(theme.id, { name: "Untitled theme" })}
+                  onBlur={(e) => !e.target.value.trim() && updateTheme(theme.id, { name: t("Untitled theme") })}
                 />
-                <div className="segmented" role="radiogroup" aria-label="Light or dark">
+                <div className="segmented" role="radiogroup" aria-label={t("Light or dark")}>
                   {BASES.map((b) => (
                     <button
                       key={b.value}
@@ -140,7 +138,7 @@ export function ThemePage() {
                     </button>
                   ))}
                 </div>
-                <button className="btn" onClick={() => setDeleting(true)} aria-label="Delete theme" title="Delete theme">
+                <button className="btn" onClick={() => setDeleting(true)} aria-label={t("Delete theme")} title={t("Delete theme")}>
                   <TrashIcon size={14} />
                 </button>
               </div>
@@ -164,12 +162,12 @@ export function ThemePage() {
               ))}
             </div>
 
-            <ul className="contrast-list" aria-label="Readability">
+            <ul className="contrast-list" aria-label={t("Readability")}>
               {checks.map((c) => (
                 <li key={c.label} className={c.ratio >= c.min ? "ok" : "low"}>
                   <span>{c.label}</span>
                   <strong>{c.ratio.toFixed(1)} : 1</strong>
-                  <em>{c.ratio >= c.min ? "Readable" : "Hard to read"}</em>
+                  <em>{c.ratio >= c.min ? t("Readable") : t("Hard to read")}</em>
                 </li>
               ))}
             </ul>
@@ -178,14 +176,12 @@ export function ThemePage() {
       </div>
 
       {deleting && (
-        <Modal title={`Delete “${theme.name}”?`} onClose={() => setDeleting(false)}>
+        <Modal title={t("Delete “{name}”?", { name: theme.name })} onClose={() => setDeleting(false)}>
           <p className="muted" style={{ margin: 0 }}>
-            The app goes back to the default {theme.base} theme.
-          </p>
+            {t("The app goes back to the default {base} theme.", { base: theme.base })}</p>
           <div className="dialog-actions">
             <button className="btn" onClick={() => setDeleting(false)}>
-              Cancel
-            </button>
+              {t("Cancel")}</button>
             <button
               className="btn danger"
               onClick={() => {
@@ -194,8 +190,7 @@ export function ThemePage() {
                 setDeleting(false);
               }}
             >
-              Delete
-            </button>
+              {t("Delete")}</button>
           </div>
         </Modal>
       )}
@@ -232,7 +227,7 @@ function ThemeCard({
       </span>
       <strong>{theme.name}</strong>
       <span>
-        {inUse ? "In use" : theme.builtin ? (theme.origin ?? (theme.base === "dark" ? "Dark" : "Light")) : theme.base === "dark" ? "Dark" : "Light"}
+        {inUse ? t("In use") : theme.builtin ? (theme.origin ?? (theme.base === "dark" ? t("Dark") : t("Light"))) : theme.base === "dark" ? t("Dark") : t("Light")}
       </span>
     </button>
   );

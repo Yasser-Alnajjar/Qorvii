@@ -7,6 +7,7 @@ import { useWorkspaces } from "../../lib/queries";
 import { ArrowIcon, MoreIcon, PinIcon } from "../icons";
 import { REVEAL_LABEL, revealFile } from "../../lib/fileActions";
 
+import { t } from "../../i18n";
 const ROW_HEIGHT = 46;
 
 type OpenMenu = (file: FileRow, x: number, y: number) => void;
@@ -30,9 +31,9 @@ type Props = {
 };
 
 const COLUMNS: { key: SortKey | null; label: string; className?: string }[] = [
-  { key: "name", label: "Name" },
-  { key: "location", label: "Location", className: "col-loc" },
-  { key: null, label: "Tags", className: "col-tags" },
+  { key: "name", label: t("Name") },
+  { key: "location", label: t("Location"), className: "col-loc" },
+  { key: null, label: t("Tags"), className: "col-tags" },
 ];
 
 /**
@@ -181,10 +182,10 @@ export function TableHead({
   return (
     <div className="ftable-head" role="row">
       {COLUMNS.map((c) => header(c.key, c.label, c.className))}
-      {showWorkspace && header(null, "Workspace")}
-      {header(null, "State")}
-      {header("modified", "Modified")}
-      {header("size", "Size", "num")}
+      {showWorkspace && header(null, t("Workspace"))}
+      {header(null, t("State"))}
+      {header("modified", t("Modified"))}
+      {header("size", t("Size"), "num")}
       <span aria-hidden="true" />
     </div>
   );
@@ -242,9 +243,9 @@ export const Row = memo(function Row({
         {missing ? missingFor(f.missing_since!) : f.location}
       </span>
       <span className="fcell-tags" role="cell">
-        {f.tags.map((t) => (
-          <button key={t} className="tag-chip" onClick={() => onTag(t)} title={`Only files tagged ${t}`}>
-            {t}
+        {f.tags.map((tag) => (
+          <button key={tag} className="tag-chip" onClick={() => onTag(tag)} title={t("Only files tagged {tag}", { tag })}>
+            {tag}
           </button>
         ))}
       </span>
@@ -286,7 +287,7 @@ function NameCell({ file: f, indent }: { file: FileRow; indent: number }) {
       >
         {f.name}
       </button>
-      {f.pinned && <PinIcon size={12} className="pinned-mark" aria-label="Pinned" />}
+      {f.pinned && <PinIcon size={12} className="pinned-mark" aria-label={t("Pinned")} />}
     </span>
   );
 }
@@ -296,7 +297,7 @@ function MenuButton({ file, openMenu }: { file: FileRow; openMenu: OpenMenu }) {
     <span role="cell" className="fcell-menu">
       <button
         className="icon-button row-menu"
-        aria-label={`Actions for ${file.name}`}
+        aria-label={t("Actions for {name}", { name: file.name })}
         aria-haspopup="menu"
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();

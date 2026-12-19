@@ -23,6 +23,7 @@ import { Modal } from "../Modal";
 import { LockIcon, PencilIcon, PlayIcon, StopIcon, TrashIcon } from "../icons";
 import { SecretDialog } from "./SecretDialog";
 
+import { t } from "../../i18n";
 type Props = {
   scripts: Script[];
   /** Show each script's workspace in the list (the library does). */
@@ -48,7 +49,7 @@ export function ScriptsView({
 
   return (
     <div className="scripts-view">
-      <div className="script-list" role="listbox" aria-label="Scripts">
+      <div className="script-list" role="listbox" aria-label={t("Scripts")}>
         {scripts.map((s) => (
           <ScriptRow
             key={s.id}
@@ -96,7 +97,7 @@ function ScriptRow({
       onClick={onSelect}
     >
       <span className="script-row-top">
-        {isRunning(live) && <span className="run-dot running" title="Running" />}
+        {isRunning(live) && <span className="run-dot running" title={t("Running")} />}
         <span className="script-row-name">{s.name}</span>
         <span className="mono runtime-chip">{RUNTIME_LABELS[s.runtime]}</span>
       </span>
@@ -152,12 +153,12 @@ function ScriptDetail({
     });
   };
 
-  const where = s.command !== null ? "Saved command" : (variant?.location ?? "");
+  const where = s.command !== null ? t("Saved command") : (variant?.location ?? "");
   const notes = [
     s.params.length > 0 &&
-      "Values come from what you type, then the workspace Env, then the script default. Sent as environment variables.",
-    s.secrets.length > 0 && "Secrets stay in the system keychain and are hidden in the output.",
-    s.confirm && "Asks to confirm before running.",
+      t("Values come from what you type, then the workspace Env, then the script default. Sent as environment variables."),
+    s.secrets.length > 0 && t("Secrets stay in the system keychain and are hidden in the output."),
+    s.confirm && t("Asks to confirm before running."),
   ].filter(Boolean);
 
   return (
@@ -174,14 +175,13 @@ function ScriptDetail({
             {onEditCommand && (
               <button className="btn" onClick={() => onEditCommand(s)}>
                 <PencilIcon size={14} />
-                Edit
-              </button>
+                {t("Edit")}</button>
             )}
             {onDeleteCommand && (
               <button
                 className="icon-button"
-                aria-label="Delete command"
-                title="Delete command"
+                aria-label={t("Delete command")}
+                title={t("Delete command")}
                 onClick={() => onDeleteCommand(s)}
                 disabled={running}
               >
@@ -196,15 +196,13 @@ function ScriptDetail({
               onClick={() => api.fileOpen(variant.file_id).catch((e: Error) => toast(e.message, { error: true }))}
               disabled={variant.missing}
             >
-              Open file
-            </button>
+              {t("Open file")}</button>
           )
         )}
         {running ? (
           <button className="btn run-btn stop" onClick={() => void stopRun(s.id)} disabled={live?.runId == null}>
             <StopIcon size={12} />
-            Stop
-          </button>
+            {t("Stop")}</button>
         ) : (
           <button
             className="btn primary run-btn"
@@ -214,13 +212,12 @@ function ScriptDetail({
               !s.available
                 ? (s.unavailable_reason ?? undefined)
                 : missingSecrets.length
-                  ? `Set ${missingSecrets.join(", ")} first`
+                  ? t("Set {join} first", { join: missingSecrets.join(", ") })
                   : undefined
             }
           >
             <PlayIcon size={12} />
-            Run
-          </button>
+            {t("Run")}</button>
         )}
       </div>
 
@@ -232,15 +229,13 @@ function ScriptDetail({
       {s.workspace_hint && (
         <div className="banner" role="status">
           <span>
-            The header names workspace “{s.workspace_hint}”, which doesn't exist. Create it, or change
-            the header, to use its Env.
-          </span>
+            {t("The header names workspace “{workspace_hint}”, which doesn't exist. Create it, or change the header, to use its Env.", { workspace_hint: s.workspace_hint })}</span>
         </div>
       )}
       {s.problems.length > 0 && (
         <details className="script-problems">
           <summary>
-            {s.problems.length === 1 ? "1 header line was skipped" : `${s.problems.length} header lines were skipped`}
+            {s.problems.length === 1 ? t("1 header line was skipped") : t("{n} header lines were skipped", { n: s.problems.length })}
           </summary>
           <ul>
             {s.problems.map((p) => (
@@ -261,8 +256,8 @@ function ScriptDetail({
                   className="input"
                   value={values[p.name] ?? ""}
                   onChange={(e) => setValues((v) => ({ ...v, [p.name]: e.target.value }))}
-                  placeholder={env ?? p.default ?? "Required"}
-                  title={env !== undefined ? "From the workspace Env" : p.default !== null ? "Script default" : undefined}
+                  placeholder={env ?? p.default ?? t("Required")}
+                  title={env !== undefined ? t("From the workspace Env") : p.default !== null ? t("Script default") : undefined}
                   spellCheck={false}
                   autoComplete="off"
                 />
@@ -277,10 +272,10 @@ function ScriptDetail({
                 <button
                   className={set === false ? "secret-cell unset" : "secret-cell"}
                   onClick={() => setSecretFor(name)}
-                  title={set ? "Change or remove the saved value" : "Save a value in the keychain"}
+                  title={set ? t("Change or remove the saved value") : t("Save a value in the keychain")}
                 >
                   <LockIcon size={14} />
-                  {set === undefined ? "…" : set ? "From Keychain" : "Not set · Set…"}
+                  {set === undefined ? "…" : set ? t("From Keychain") : t("Not set · Set…")}
                 </button>
               </div>
             );
@@ -292,17 +287,14 @@ function ScriptDetail({
       <Console script={s} />
 
       {confirming && (
-        <Modal title={`Run ${s.name}?`} onClose={() => setConfirming(false)}>
+        <Modal title={t("Run {name}?", { name: s.name })} onClose={() => setConfirming(false)}>
           <p className="muted" style={{ margin: 0 }}>
-            This script asks to be confirmed before it runs.
-          </p>
+            {t("This script asks to be confirmed before it runs.")}</p>
           <div className="dialog-actions">
             <button className="btn" onClick={() => setConfirming(false)}>
-              Cancel
-            </button>
+              {t("Cancel")}</button>
             <button className="btn primary" onClick={run} data-autofocus>
-              Run
-            </button>
+              {t("Run")}</button>
           </div>
         </Modal>
       )}
@@ -331,7 +323,7 @@ function Console({ script: s }: { script: Script }) {
 
   const showLive = live && !saved;
   let lines: Line[] = [];
-  let head: ReactNode = <span className="muted-dark">No runs yet</span>;
+  let head: ReactNode = <span className="muted-dark">{t("No runs yet")}</span>;
   let dot = "idle";
   let when = "";
   let commandLine = "";
@@ -379,7 +371,7 @@ function Console({ script: s }: { script: Script }) {
         aria-live="off"
       >
         {commandLine && <span className="console-cmd">$ {commandLine}{"\n"}</span>}
-        {dropped > 0 && <span className="muted-dark">… {dropped} earlier lines not shown{"\n"}</span>}
+        {dropped > 0 && <span className="muted-dark">{t("… {dropped} earlier lines not shown", { dropped })}{"\n"}</span>}
         {lines.map((l, i) => (
           <span key={i} className={l.err ? "err" : undefined}>
             {l.text}
@@ -389,20 +381,19 @@ function Console({ script: s }: { script: Script }) {
         {saved && log.isError && <span className="muted-dark">{log.error.message}</span>}
         {message && <span className="err">{message}</span>}
         {!showLive && !saved && !runs.isPending && (
-          <span className="muted-dark">Output shows here when the script runs.</span>
+          <span className="muted-dark">{t("Output shows here when the script runs.")}</span>
         )}
       </pre>
       {history.length > 0 && (
         <div className="console-runs">
-          <span>Recent runs</span>
+          <span>{t("Recent runs")}</span>
           {live && (
             <button
               className={showLive ? "active" : undefined}
               onClick={() => setPicked(null)}
               aria-pressed={!!showLive}
             >
-              Latest
-            </button>
+              {t("Latest")}</button>
           )}
           {history
             .filter((r) => r.id !== live?.runId)
@@ -416,7 +407,7 @@ function Console({ script: s }: { script: Script }) {
             >
               {formatRunTime(r.started_at).replace(/^Today /, "")} ·{" "}
               <span className={r.status === "ok" ? undefined : "bad"}>
-                {r.exit_code !== null ? `exit ${r.exit_code}` : STATUS_TEXT[r.status].toLowerCase()}
+                {r.exit_code !== null ? t("exit {exit_code}", { exit_code: r.exit_code }) : STATUS_TEXT[r.status].toLowerCase()}
               </span>
             </button>
           ))}
@@ -430,7 +421,7 @@ function statusLine(status: RunSummary["status"], exit: number | null, ms: numbe
   return (
     <span>
       {STATUS_TEXT[status]}
-      {exit !== null && ` · exit ${exit}`}
+      {exit !== null && t(" · exit {exit}", { exit })}
       {ms !== null && ` · ${formatDuration(ms)}`}
     </span>
   );

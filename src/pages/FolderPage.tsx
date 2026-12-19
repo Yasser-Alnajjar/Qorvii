@@ -22,6 +22,7 @@ import { toast } from "../lib/toast";
 import { useForgetMissing } from "../lib/files";
 import { FolderWorkspaceDialog } from "../components/FolderWorkspaceDialog";
 
+import { t } from "../i18n";
 const TABS = ["files", "history", "index"] as const;
 type Tab = (typeof TABS)[number];
 
@@ -37,11 +38,11 @@ export function FolderPage() {
     return <Navigate to={`/folders/${id}`} replace />;
   }
   if (isPending) return null;
-  if (isError) return <Message title="Couldn't load this folder">{error.message}</Message>;
+  if (isError) return <Message title={t("Couldn't load this folder")}>{error.message}</Message>;
   if (!root) {
     return (
-      <Message title="Folder not found">
-        It may have been removed. <Link to="/">Go to Home</Link>
+      <Message title={t("Folder not found")}>
+        {t("It may have been removed.")}{" "} <Link to="/">{t("Go to Home")}</Link>
       </Message>
     );
   }
@@ -77,8 +78,8 @@ function FolderView({ root, tab }: { root: Root; tab: Tab }) {
             onClick={() => setLinking(true)}
             title={
               linkedWs
-                ? `Linked to ${linkedWs.name}. Change or unlink it.`
-                : "Link this folder to a workspace: its files join it, now and later"
+                ? t("Linked to {name}. Change or unlink it.", { name: linkedWs.name })
+                : t("Link this folder to a workspace: its files join it, now and later")
             }
           >
             {linkedWs ? (
@@ -89,60 +90,53 @@ function FolderView({ root, tab }: { root: Root; tab: Tab }) {
             ) : (
               <>
                 <FolderPlusIcon size={14} />
-                Link workspace
-              </>
+                {t("Link workspace")}</>
             )}
           </button>
           <button
             className="btn"
             onClick={() => revealItemInDir(root.path)}
             disabled={!root.online}
-            title="Show this folder in your file manager"
+            title={t("Show this folder in your file manager")}
           >
             <RevealIcon size={14} />
-            Reveal
-          </button>
+            {t("Reveal")}</button>
           <button
             className="btn"
             onClick={() =>
               rescan.mutate(root.id, { onSuccess: () => markQueued(root.id) })
             }
             disabled={busy || rescan.isPending}
-            title="Read the folder again from the start"
+            title={t("Read the folder again from the start")}
           >
             <RefreshIcon size={14} />
-            Rescan
-          </button>
+            {t("Rescan")}</button>
           <button className="btn" onClick={() => setRemoving(true)}>
             <XIcon size={14} />
-            Remove
-          </button>
+            {t("Remove")}{" "}</button>
           <button
             className="btn primary"
             onClick={() => setOrganizing(true)}
             disabled={root.mode !== "managed" || !root.online || busy}
             title={
               root.mode !== "managed"
-                ? "Organize moves files, so it works in Managed folders only. Switch under Index and mode."
+                ? t("Organize moves files, so it works in Managed folders only. Switch under Index and mode.")
                 : busy
-                  ? "Wait for the scan to finish"
-                  : "Plan where each file goes, then approve it"
+                  ? t("Wait for the scan to finish")
+                  : t("Plan where each file goes, then approve it")
             }
           >
             <SparkleIcon />
-            Organize
-          </button>
+            {t("Organize")}</button>
         </div>
-        <nav className="tabs" aria-label="Folder sections">
+        <nav className="tabs" aria-label={t("Folder sections")}>
           <NavLink to={base} end className={tabClass}>
-            Files<span className="tab-count">{root.file_count.toLocaleString()}</span>
+            {t("Files")}<span className="tab-count">{root.file_count.toLocaleString()}</span>
           </NavLink>
           <NavLink to={`${base}/history`} className={tabClass}>
-            History
-          </NavLink>
+            {t("History")}</NavLink>
           <NavLink to={`${base}/index`} className={tabClass}>
-            Index and mode
-          </NavLink>
+            {t("Index and mode")}</NavLink>
         </nav>
       </header>
 
@@ -160,8 +154,8 @@ function FolderView({ root, tab }: { root: Root; tab: Tab }) {
             openMenu={menu.open}
             empty={
               isBusy(status)
-                ? "Files show up here as the scan finds them."
-                : "No files here. Check the ignore list under Index and mode."
+                ? t("Files show up here as the scan finds them.")
+                : t("No files here. Check the ignore list under Index and mode.")
             }
           />
           {menu.node}
@@ -197,7 +191,7 @@ function BusyLine({ root, status }: { root: Root; status: IndexStatus | undefine
     return (
       <p className="busy-line">
         <UnplugIcon size={14} />
-        Can't reach this folder right now. What Qorvii knows about it is kept.
+        {t("Can't reach this folder right now. What Qorvii knows about it is kept.")}
       </p>
     );
   }
@@ -206,10 +200,10 @@ function BusyLine({ root, status }: { root: Root; status: IndexStatus | undefine
     <p className="busy-line" role="status">
       <span className="spinner" />
       {status!.state === "indexing"
-        ? `Indexing ${status!.done.toLocaleString()} of ${plural(status!.total, "file")}…`
+        ? t("Indexing {done} of {total}…", { done: status!.done.toLocaleString(), total: plural(status!.total, "file") })
         : status!.state === "walking"
-          ? `Looking through the folder… ${plural(status!.found, "file")} found`
-          : "Waiting to scan…"}
+          ? t("Looking through the folder… {file} found", { file: plural(status!.found, "file") })
+          : t("Waiting to scan…")}
     </p>
   );
 }
@@ -220,17 +214,16 @@ function StatusCard({ root, status }: { root: Root; status: IndexStatus | undefi
   const stats = (
     <dl className="folder-stats">
       <div>
-        <dt>Files</dt>
+        <dt>{t("Files")}</dt>
         <dd>{root.file_count.toLocaleString()}</dd>
       </div>
       <div>
-        <dt>Size</dt>
+        <dt>{t("Size")}</dt>
         <dd>{formatBytes(root.total_size)}</dd>
       </div>
       <div>
-        <dt title="Files that were indexed and can't be found now. They're kept for 30 days in case they come back.">
-          Missing
-        </dt>
+        <dt title={t("Files that were indexed and can't be found now. They're kept for 30 days in case they come back.")}>
+          {t("Missing")}</dt>
         <dd>{root.missing_count.toLocaleString()}</dd>
       </div>
     </dl>
@@ -238,29 +231,27 @@ function StatusCard({ root, status }: { root: Root; status: IndexStatus | undefi
 
   let line: React.ReactNode;
   if (status?.state === "walking") {
-    line = <>Looking through the folder… {plural(status.found, "file")} found</>;
+    line = <>{t("Looking through the folder… {file} found", { file: plural(status.found, "file") })}</>;
   } else if (status?.state === "indexing") {
     line = (
       <>
-        Indexing {status.done.toLocaleString()} of {plural(status.total, "file")}
-      </>
+        {t("Indexing {done} of {total}…", { done: status.done.toLocaleString(), total: plural(status.total, "file") })}</>
     );
   } else if (status?.state === "queued") {
-    line = "Waiting to scan…";
+    line = t("Waiting to scan…");
   } else if (!root.online || status?.state === "offline") {
     line = (
       <span className="folder-offline">
         <UnplugIcon size={14} />
-        Can't reach this folder. If it's on an external disk, connect it. Everything indexed
-        stays as it is, and Qorvii picks it up again when it's back.
+        {t("Can't reach this folder. If it's on an external disk, connect it. Everything indexed stays as it is, and Qorvii picks it up again when it's back.")}
       </span>
     );
   } else if (status?.state === "error") {
-    line = <span className="err">The last scan failed: {status.message}</span>;
+    line = <span className="err">{t("The last scan failed: {message}", { message: status.message ?? "" })}</span>;
   } else if (root.last_scan_at) {
-    line = <>Up to date · watching for changes · last full scan {timeAgo(root.last_scan_at)}</>;
+    line = <>{t("Up to date · watching for changes · last full scan {when}", { when: timeAgo(root.last_scan_at) })}</>;
   } else {
-    line = "Not scanned yet";
+    line = t("Not scanned yet");
   }
 
   const pct =
@@ -269,32 +260,28 @@ function StatusCard({ root, status }: { root: Root; status: IndexStatus | undefi
       : undefined;
 
   return (
-    <section className="card" aria-label="Index status">
+    <section className="card" aria-label={t("Index status")}>
       {confirming && (
-        <Modal title={`Forget ${plural(root.missing_count, "missing file")}?`} onClose={() => setConfirming(false)}>
+        <Modal title={t("Forget {files}?", { files: plural(root.missing_count, "missing file") })} onClose={() => setConfirming(false)}>
           <p className="dialog-text">
-            Qorvii drops them from this folder now, with their workspace, tags and pins, instead of keeping them in
-            case they come back. Nothing on disk changes.
-          </p>
+            {t("Qorvii drops them from this folder now, with their workspace, tags and pins, instead of keeping them in case they come back. Nothing on disk changes.")}</p>
           {forget.error && <p className="form-error">{forget.error.message}</p>}
           <div className="dialog-actions">
             <button className="btn" onClick={() => setConfirming(false)} data-autofocus>
-              Cancel
-            </button>
+              {t("Cancel")}</button>
             <button
               className="btn danger"
               disabled={forget.isPending}
               onClick={() =>
                 forget.mutate(root.id, {
                   onSuccess: (n) => {
-                    toast(`Forgot ${plural(n, "file")}`);
+                    toast(t("Forgot {files}", { files: plural(n, "file") }));
                     setConfirming(false);
                   },
                 })
               }
             >
-              Forget
-            </button>
+              {t("Forget")}</button>
           </div>
         </Modal>
       )}
@@ -302,11 +289,9 @@ function StatusCard({ root, status }: { root: Root; status: IndexStatus | undefi
       {root.missing_count > 0 && (
         <p className="folder-forget">
           <span className="muted">
-            {plural(root.missing_count, "file")} can&rsquo;t be found. They are kept for a while in case they come back.
-          </span>
+            {t("{file} can’t be found. They are kept for a while in case they come back.", { file: plural(root.missing_count, "file") })}</span>
           <button className="btn" onClick={() => setConfirming(true)}>
-            Forget missing
-          </button>
+            {t("Forget missing")}</button>
         </p>
       )}
       <p className="folder-status" role="status">
@@ -330,13 +315,13 @@ function StatusCard({ root, status }: { root: Root; status: IndexStatus | undefi
 const MODES: { value: RootMode; title: string; body: string }[] = [
   {
     value: "index_only",
-    title: "Index only",
-    body: "Qorvii reads and watches this folder. Workspaces, tags and pins live in Qorvii only. Nothing on disk is ever changed.",
+    title: t("Index only"),
+    body: t("Qorvii reads and watches this folder. Workspaces, tags and pins live in Qorvii only. Nothing on disk is ever changed."),
   },
   {
     value: "managed",
-    title: "Managed",
-    body: "Everything in Index only, and Organize may move and rename files inside this folder, after you approve each plan. Every change is logged and can be undone.",
+    title: t("Managed"),
+    body: t("Everything in Index only, and Organize may move and rename files inside this folder, after you approve each plan. Every change is logged and can be undone."),
   },
 ];
 
@@ -345,7 +330,7 @@ function ModePicker({ root }: { root: Root }) {
   const name = useId();
   return (
     <section className="card" aria-labelledby={`${name}-h`}>
-      <h2 id={`${name}-h`}>Mode</h2>
+      <h2 id={`${name}-h`}>{t("Mode")}</h2>
       <div className="mode-options" role="radiogroup" aria-labelledby={`${name}-h`}>
         {MODES.map((m) => (
           <label key={m.value} className="mode-option">
@@ -359,7 +344,7 @@ function ModePicker({ root }: { root: Root }) {
             />
             <span>
               <strong>{m.title}</strong>
-              {m.value === "index_only" && <span className="default-tag">Default</span>}
+              {m.value === "index_only" && <span className="default-tag">{t("Default")}</span>}
               <span className="mode-body">{m.body}</span>
             </span>
           </label>
@@ -395,11 +380,9 @@ function RemoveDialog({ root, onClose }: { root: Root; onClose: () => void }) {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <h2 id={`${id}-title`}>Remove {root.display_path}?</h2>
+      <h2 id={`${id}-title`}>{t("Remove {path}?", { path: root.display_path })}</h2>
       <p className="dialog-text">
-        Qorvii forgets this folder and what it knows about its{" "}
-        {plural(root.file_count + root.missing_count, "file")}, such as workspace labels and tags.
-        Nothing on disk is touched. You can add the folder again later.
+        {t("Qorvii forgets this folder and what it knows about its {files}, such as workspace labels and tags. Nothing on disk is touched. You can add the folder again later.", { files: plural(root.file_count + root.missing_count, "file") })}
       </p>
       {remove.error && (
         <p className="form-error" role="alert">
@@ -408,8 +391,7 @@ function RemoveDialog({ root, onClose }: { root: Root; onClose: () => void }) {
       )}
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={onClose} autoFocus>
-          Cancel
-        </button>
+          {t("Cancel")}</button>
         <button
           type="button"
           className="btn danger"
@@ -423,8 +405,7 @@ function RemoveDialog({ root, onClose }: { root: Root; onClose: () => void }) {
             })
           }
         >
-          Remove folder
-        </button>
+          {t("Remove folder")}</button>
       </div>
     </dialog>
   );

@@ -10,6 +10,7 @@ import { FileTable, type OnSelect } from "./FileTable";
 import { BulkInspector } from "./BulkInspector";
 import { GroupedTable } from "./GroupedTable";
 
+import { t } from "../../i18n";
 const GROUP_KEY = "qorvii.files.groupByFolder";
 
 function loadGrouped() {
@@ -23,13 +24,13 @@ function loadGrouped() {
 function sortLabel({ key, desc }: FileSort) {
   switch (key) {
     case "modified":
-      return desc ? "Newest first" : "Oldest first";
+      return desc ? t("Newest first") : t("Oldest first");
     case "size":
-      return desc ? "Largest first" : "Smallest first";
+      return desc ? t("Largest first") : t("Smallest first");
     case "name":
-      return desc ? "Name, Z to A" : "Name, A to Z";
+      return desc ? t("Name, Z to A") : t("Name, A to Z");
     case "location":
-      return desc ? "Location, Z to A" : "Location, A to Z";
+      return desc ? t("Location, Z to A") : t("Location, A to Z");
   }
 }
 
@@ -130,13 +131,13 @@ export function FilesView({
   return (
     <div className="files-split">
     <div className="files-view">
-      <div className="chip-bar" role="toolbar" aria-label="Filter files">
+      <div className="chip-bar" role="toolbar" aria-label={t("Filter files")}>
         <button
           className={active === null ? "chip active" : "chip"}
           aria-pressed={active === null}
           onClick={() => setCategory(null)}
         >
-          All {facets.data?.total.toLocaleString() ?? ""}
+          {t("All")}{" "}{facets.data?.total.toLocaleString() ?? ""}
         </button>
         {counts.map((c) => (
           <button
@@ -150,8 +151,8 @@ export function FilesView({
         ))}
         {tag && (
           <span className="chip tag-filter">
-            Tag: {tag}
-            <button className="tag-chip-x" aria-label="Clear the tag filter" onClick={() => setTag(null)}>
+            {t("Tag:")}{" "}{tag}
+            <button className="tag-chip-x" aria-label={t("Clear the tag filter")} onClick={() => setTag(null)}>
               <XIcon size={11} />
             </button>
           </span>
@@ -161,29 +162,27 @@ export function FilesView({
           <button
             className="chip chip-danger"
             onClick={() => setConfirming(true)}
-            title="Drop every file listed here that can't be found, instead of waiting for it to age out"
+            title={t("Drop every file listed here that can't be found, instead of waiting for it to age out")}
           >
-            Forget all missing ({missing.toLocaleString()})
-          </button>
+            {t("Forget all missing ({toLocaleString})", { toLocaleString: missing.toLocaleString() })}</button>
         )}
         {groupable && (
           <button
             className={grouped ? "chip active" : "chip"}
             aria-pressed={grouped}
             onClick={toggleGrouped}
-            title="Show each folder's files in its own collapsible section"
+            title={t("Show each folder's files in its own collapsible section")}
           >
-            <FolderIcon size={13} /> Group by folder
-          </button>
+            <FolderIcon size={13} /> {" "}{t("Group by folder")}</button>
         )}
       </div>
 
       {confirming && (
-        <Modal title={`Forget ${plural(missing, "missing file")}?`} onClose={() => setConfirming(false)}>
+        <Modal title={t("Forget {files}?", { files: plural(missing, "missing file") })} onClose={() => setConfirming(false)}>
           <p className="dialog-text">
-            Qorvii drops the files it can&rsquo;t find{tag ? ` with the tag “${tag}”` : ""} from this list now, with
-            their workspace, tags and pins, instead of keeping them in case they come back. Files that are still
-            there stay, and nothing on disk changes.
+            {tag
+              ? t("Qorvii drops the files it can’t find with the tag “{tag}” from this list now, with their workspace, tags and pins, instead of keeping them in case they come back. Files that are still there stay, and nothing on disk changes.", { tag })
+              : t("Qorvii drops the files it can’t find from this list now, with their workspace, tags and pins, instead of keeping them in case they come back. Files that are still there stay, and nothing on disk changes.")}
           </p>
           {forget.error && (
             <p className="form-error" role="alert">
@@ -192,22 +191,20 @@ export function FilesView({
           )}
           <div className="dialog-actions">
             <button className="btn" onClick={() => setConfirming(false)} data-autofocus>
-              Cancel
-            </button>
+              {t("Cancel")}</button>
             <button
               className="btn danger"
               disabled={forget.isPending}
               onClick={() =>
                 forget.mutate(base, {
                   onSuccess: (n) => {
-                    toast(`Forgot ${plural(n, "file")}`);
+                    toast(t("Forgot {files}", { files: plural(n, "file") }));
                     setConfirming(false);
                   },
                 })
               }
             >
-              Forget
-            </button>
+              {t("Forget")}</button>
           </div>
         </Modal>
       )}
@@ -216,13 +213,13 @@ export function FilesView({
         <GroupedTable
           {...tableProps}
           filter={filter}
-          empty={tag || active ? "No files match these filters." : empty}
+          empty={tag || active ? t("No files match these filters.") : empty}
         />
       ) : (
         <FileTable
           {...tableProps}
           filter={filter}
-          empty={tag || active ? "No files match these filters." : empty}
+          empty={tag || active ? t("No files match these filters.") : empty}
         />
       )}
     </div>

@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { api } from "../lib/api";
 import { useIgnoreList, useSetIgnoreList } from "../lib/queries";
 
+import { t, tx } from "../i18n";
 /** The ignore list shared by every folder. Saving rescans them all. */
 export function IgnoreEditor() {
   const { data } = useIgnoreList();
@@ -17,14 +18,19 @@ export function IgnoreEditor() {
 
   return (
     <section className="card" aria-labelledby={`${id}-h`}>
-      <h2 id={`${id}-h`}>Ignore list</h2>
+      <h2 id={`${id}-h`}>{t("Ignore list")}</h2>
       <p className="card-intro">
-        Written like a <code>.gitignore</code> and applied to every folder, as if the file sat at
-        its top. <code>node_modules</code> or <code>*.tmp</code> match anywhere; <code>/build</code>{" "}
-        only at the top; <code>logs/</code> folders only; <code>**</code> any depth;{" "}
-        <code>!keep.tmp</code> brings a file back; <code>#</code> starts a comment. A full path like{" "}
-        <code>~/Downloads/old/</code> ignores just that file or folder. Case doesn't matter. Saving
-        rescans all folders.
+        {tx("Written like a {gitignore} and applied to every folder, as if the file sat at its top. {a} or {b} match anywhere; {c} only at the top; {d} folders only; {e} any depth; {f} brings a file back; {g} starts a comment. A full path like {h} ignores just that file or folder. Case doesn't matter. Saving rescans all folders.", {
+          gitignore: <code>.gitignore</code>,
+          a: <code>node_modules</code>,
+          b: <code>*.tmp</code>,
+          c: <code>/build</code>,
+          d: <code>logs/</code>,
+          e: <code>**</code>,
+          f: <code>!keep.tmp</code>,
+          g: <code>#</code>,
+          h: <code>~/Downloads/old/</code>,
+        })}
       </p>
       <textarea
         id={id}
@@ -48,21 +54,18 @@ export function IgnoreEditor() {
           className="btn"
           onClick={async () => setDraft((await api.ignoreDefaults()).join("\n"))}
         >
-          Use defaults
-        </button>
+          {t("Use defaults")}</button>
         <span className="spacer" />
         {dirty && (
           <button className="btn" onClick={() => setDraft(null)}>
-            Discard
-          </button>
+            {t("Discard")}</button>
         )}
         <button
           className="btn primary"
           disabled={!dirty || save.isPending}
           onClick={() => save.mutate(patterns, { onSuccess: () => setDraft(null) })}
         >
-          Save
-        </button>
+          {t("Save")}</button>
       </div>
     </section>
   );

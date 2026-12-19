@@ -3,6 +3,7 @@ import type { FileRow } from "../../lib/api";
 import { dirOf, useSetPinned } from "../../lib/files";
 import { REVEAL_LABEL, copyName, copyPath, fail, openFile, openTerminal, revealFile } from "../../lib/fileActions";
 
+import { t } from "../../i18n";
 export type MenuState = { file: FileRow; x: number; y: number };
 export type DialogState = { kind: "assign" | "tags" | "ignore-file" | "ignore-folder" | "forget"; file: FileRow };
 
@@ -73,36 +74,34 @@ export function FileMenu({
       ref={ref}
       className="menu"
       role="menu"
-      aria-label={`Actions for ${file.name}`}
+      aria-label={t("Actions for {name}", { name: file.name })}
       style={pos}
       onKeyDown={onKeyDown}
     >
       <Item onClick={run(() => openFile(file))} disabled={!there}>
-        Open
-      </Item>
+        {t("Open")}</Item>
       <Item onClick={run(() => revealFile(file))} disabled={!there}>
         {REVEAL_LABEL}
       </Item>
       <Item onClick={run(() => openTerminal(file))} disabled={!there}>
-        Open terminal in path
-      </Item>
-      <Item onClick={run(() => copyPath(file))}>Copy path</Item>
-      <Item onClick={run(() => copyName(file))}>Copy name</Item>
+        {t("Open terminal in path")}</Item>
+      <Item onClick={run(() => copyPath(file))}>{t("Copy path")}</Item>
+      <Item onClick={run(() => copyName(file))}>{t("Copy name")}</Item>
       <div className="menu-sep" role="separator" />
       <Item
         onClick={run(() =>
           pin.mutate({ id: file.id, pinned: !file.pinned }, { onError: fail }),
         )}
       >
-        {file.pinned ? "Unpin" : "Pin"}
+        {file.pinned ? t("Unpin") : t("Pin")}
       </Item>
-      <Item onClick={run(() => onDialog("assign"))}>Workspace…</Item>
-      <Item onClick={run(() => onDialog("tags"))}>Tags…</Item>
+      <Item onClick={run(() => onDialog("assign"))}>{t("Workspace…")}</Item>
+      <Item onClick={run(() => onDialog("tags"))}>{t("Tags…")}</Item>
       <div className="menu-sep" role="separator" />
-      {file.missing_since && <Item onClick={run(() => onDialog("forget"))}>Forget this file…</Item>}
-      <Item onClick={run(() => onDialog("ignore-file"))}>Ignore this file…</Item>
+      {file.missing_since && <Item onClick={run(() => onDialog("forget"))}>{t("Forget this file…")}</Item>}
+      <Item onClick={run(() => onDialog("ignore-file"))}>{t("Ignore this file…")}</Item>
       {folderName && (
-        <Item onClick={run(() => onDialog("ignore-folder"))}>Ignore folder “{folderName}”…</Item>
+        <Item onClick={run(() => onDialog("ignore-folder"))}>{t("Ignore folder “{folderName}”…", { folderName })}</Item>
       )}
     </div>
   );

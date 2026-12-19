@@ -6,6 +6,7 @@ import { plural } from "../lib/format";
 import { toast } from "../lib/toast";
 import { Modal } from "./Modal";
 
+import { t } from "../i18n";
 /** Links an added folder (as a whole) to a workspace, or unlinks it. */
 export function FolderWorkspaceDialog({ root, onClose }: { root: Root; onClose: () => void }) {
   const { data: workspaces } = useWorkspaces();
@@ -24,8 +25,8 @@ export function FolderWorkspaceDialog({ root, onClose }: { root: Root; onClose: 
         onSuccess: (n) => {
           toast(
             choice === null
-              ? `${root.display_path} is no longer linked · ${plural(n, "file")} changed`
-              : `${root.display_path} is linked to ${chosenName} · ${plural(n, "file")} changed`,
+              ? t("{path} is no longer linked · {files} changed", { path: root.display_path, files: plural(n, "file") })
+              : t("{path} is linked to {name} · {files} changed", { path: root.display_path, name: chosenName ?? "", files: plural(n, "file") }),
           );
           onClose();
         },
@@ -34,11 +35,11 @@ export function FolderWorkspaceDialog({ root, onClose }: { root: Root; onClose: 
   }
 
   return (
-    <Modal title="Workspace" onClose={onClose}>
+    <Modal title={t("Workspace")} onClose={onClose}>
       <p className="dialog-text">
-        For <strong className="break mono">{root.display_path}</strong>
+        {t("For")}{" "}<strong className="break mono">{root.display_path}</strong>
       </p>
-      <div className="choice-list" role="radiogroup" aria-label="Workspace">
+      <div className="choice-list" role="radiogroup" aria-label={t("Workspace")}>
         {options.map((w) => (
           <label key={w.id} className="choice">
             <input
@@ -50,7 +51,7 @@ export function FolderWorkspaceDialog({ root, onClose }: { root: Root; onClose: 
             />
             <span className="ws-dot" style={{ background: w.color ?? "var(--muted)" }} />
             <span className="choice-label">{w.name}</span>
-            {w.archived && <span className="muted small">Archived</span>}
+            {w.archived && <span className="muted small">{t("Archived")}</span>}
           </label>
         ))}
         <label className="choice">
@@ -62,13 +63,13 @@ export function FolderWorkspaceDialog({ root, onClose }: { root: Root; onClose: 
             data-autofocus={choice === null || undefined}
           />
           <span className="ws-dot hollow" />
-          <span className="choice-label muted">No workspace</span>
+          <span className="choice-label muted">{t("No workspace")}</span>
         </label>
       </div>
       <p className="check-hint">
         {choice === null
-          ? "Unlinks the folder and clears the workspace from its files."
-          : "Its files join now, and files that appear there later join too. Subfolders linked elsewhere keep their own workspace."}
+          ? t("Unlinks the folder and clears the workspace from its files.")
+          : t("Its files join now, and files that appear there later join too. Subfolders linked elsewhere keep their own workspace.")}
       </p>
 
       {assign.error && (
@@ -78,16 +79,14 @@ export function FolderWorkspaceDialog({ root, onClose }: { root: Root; onClose: 
       )}
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={onClose}>
-          Cancel
-        </button>
+          {t("Cancel")}</button>
         <button
           type="button"
           className="btn primary"
           onClick={save}
           disabled={assign.isPending || choice === root.workspace_id}
         >
-          Save
-        </button>
+          {t("Save")}</button>
       </div>
     </Modal>
   );

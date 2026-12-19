@@ -12,7 +12,7 @@
 }
 
 .tasks-ws-filter {
-  margin-left: auto;
+  margin-inline-start: auto;
   gap: 6px;
 }
 
@@ -50,7 +50,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 6px 6px 14px;
+  padding-block: 6px 6px;
+  padding-inline: 14px 6px;
   border: 1px solid var(--rule);
   border-radius: var(--radius-lg);
 }
@@ -91,7 +92,8 @@
   gap: 14px;
   align-items: center;
   height: 46px;
-  padding: 0 10px 0 16px;
+  padding-block: 0 0;
+  padding-inline: 16px 10px;
   border-top: 1px solid var(--rule);
   transition: background 0.4s;
 }
@@ -123,7 +125,7 @@
   padding: 0;
   border: 0;
   background: none;
-  text-align: left;
+  text-align: start;
   font: inherit;
   font-weight: 500;
   color: var(--ink);
@@ -292,7 +294,7 @@
 }
 
 .tasks-footer .btn {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 /* Priority colour: low green, medium amber, high red. */
@@ -314,7 +316,7 @@
   height: 8px;
   border-radius: 99px;
   background: var(--pri);
-  margin-right: 8px;
+  margin-inline-end: 8px;
   flex: none;
 }
 

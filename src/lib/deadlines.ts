@@ -12,6 +12,8 @@ import { daysUntil, dueMoment, formatDue, formatDueAt, formatTime, minutesUntil,
 import { useTasks } from "./tasks";
 import { toast } from "./toast";
 
+import { t } from "../i18n";
+import { plural } from "./format";
 export type AlertPrefs = {
   enabled: boolean;
   /** For tasks with a date only: days ahead to start alerting. */
@@ -29,9 +31,9 @@ export const MAX_LEAD_DAYS = 14;
 export const LEAD_MINUTE_OPTIONS = [5, 10, 15, 30, 60, 120, 180, 360, 1440];
 
 export function leadMinutesLabel(m: number) {
-  if (m >= 1440) return `${m / 1440} day before`;
-  if (m >= 60) return `${m / 60} ${m === 60 ? "hour" : "hours"} before`;
-  return `${m} minutes before`;
+  if (m >= 1440) return t("{days} before", { days: plural(m / 1440, "day") });
+  if (m >= 60) return t("{hours} before", { hours: plural(m / 60, "hour") });
+  return t("{m} minutes before", { m });
 }
 
 const listeners = new Set<() => void>();
@@ -93,26 +95,26 @@ export function dueSoon(tasks: Task[], p: Pick<AlertPrefs, "leadDays" | "leadMin
 }
 
 function minutesWording(m: number) {
-  if (m < 60) return `${m} min`;
+  if (m < 60) return t("{m} min", { m });
   const h = Math.floor(m / 60);
   const r = m % 60;
-  return r ? `${h} h ${r} min` : `${h} h`;
+  return r ? t("{h} h {r} min", { h, r }) : t("{h} h", { h });
 }
 
 /** How a due date reads in an alert: "overdue by 2 days", "due in 45 min". */
-export function dueWording(t: Pick<Task, "due" | "due_time">) {
-  const due = t.due!;
-  if (t.due_time) {
-    const m = minutesUntil(due, t.due_time);
-    if (m < 0) return m > -60 ? `overdue by ${minutesWording(-m)}` : `overdue since ${formatDueAt(due, t.due_time)}`;
-    if (m === 0) return "due now";
-    if (m < 24 * 60 && daysUntil(due) === 0) return `due in ${minutesWording(m)} (${formatTime(t.due_time)})`;
-    return `due ${formatDueAt(due, t.due_time)}`;
+export function dueWording(task: Pick<Task, "due" | "due_time">) {
+  const due = task.due!;
+  if (task.due_time) {
+    const m = minutesUntil(due, task.due_time);
+    if (m < 0) return m > -60 ? t("overdue by {m}", { m: minutesWording(-m) }) : t("overdue since {when}", { when: formatDueAt(due, task.due_time) });
+    if (m === 0) return t("due now");
+    if (m < 24 * 60 && daysUntil(due) === 0) return t("due in {m} ({time})", { m: minutesWording(m), time: formatTime(task.due_time) });
+    return t("due {when}", { when: formatDueAt(due, task.due_time) });
   }
   const d = daysUntil(due);
-  if (d < 0) return `overdue by ${-d} ${d === -1 ? "day" : "days"}`;
-  if (d === 0) return "due today";
-  return d === 1 ? "due tomorrow" : `due ${formatDue(due)}`;
+  if (d < 0) return t("overdue by {days}", { days: plural(-d, "day") });
+  if (d === 0) return t("due today");
+  return d === 1 ? t("due tomorrow") : t("due {when}", { when: formatDue(due) });
 }
 
 // A date-only task is announced once per day for the due date it has. A
@@ -194,12 +196,12 @@ async function osNotify(title: string, body: string) {
 async function announce(tasks: Task[]) {
   const body =
     tasks.length === 1
-      ? `“${tasks[0].title}” is ${dueWording(tasks[0])}.`
+      ? t("“{title}” is {when}.", { title: tasks[0].title, when: dueWording(tasks[0]) })
       : tasks
           .slice(0, 3)
-          .map((t) => `${t.title}: ${dueWording(t)}`)
-          .join("\n") + (tasks.length > 3 ? `\n…and ${tasks.length - 3} more` : "");
-  const title = tasks.length === 1 ? "Task deadline" : `${tasks.length} tasks near their deadline`;
+          .map((task) => t("{title}: {when}", { title: task.title, when: dueWording(task) }))
+          .join("\n") + (tasks.length > 3 ? "\n" + t("…and {n} more", { n: tasks.length - 3 }) : "");
+  const title = tasks.length === 1 ? t("Task deadline") : t("{n} tasks near their deadline", { n: tasks.length });
   const sent = await osNotify(title, body);
   if (!sent || document.hasFocus()) toast(tasks.length === 1 ? body : title);
 }

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { endTour, runTourFlow, useTourOpen } from "../../lib/tour";
 import { isMac } from "../../lib/search";
 import { Logo } from "../Logo";
 
+import { isRtl, t, tx } from "../../i18n";
 type Step = {
   /** `data-tour` value of the element to point at; none centers the card. */
   target?: string;
@@ -16,118 +17,104 @@ type Step = {
   action?: { label: string; flow: string; done: string };
 };
 
-const K = isMac ? "⌘K" : "Ctrl K";
+const K = isMac ? "⌘K" : t("Ctrl K");
 
-const STEPS: Step[] = [
-  {
-    title: "Welcome to Qorvii",
-    body: (
-      <>
-        <p>This short tour shows you where everything is, one step at a time. It takes about a minute.</p>
-        <p>
-          Use <kbd>→</kbd> and <kbd>←</kbd> to move, or <kbd>Esc</kbd> to close it. You can replay it any
-          time from Settings.
-        </p>
-      </>
-    ),
-  },
-  {
-    target: "folders",
-    title: "Step 1: Add a folder",
-    body: (
-      <>
-        <p>
-          Start with a folder you work in, such as Documents or a project folder. Press the folder
-          button next to <b>Folders</b> and pick it.
-        </p>
-        <p>Your files stay where they are. Qorvii only indexes their names, sizes and dates so you can find them.</p>
-      </>
-    ),
-    action: { label: "Add a folder now", flow: "add-folder", done: "Folder added. Now let's group your work." },
-  },
-  {
-    target: "workspaces",
-    title: "Step 2: Make a workspace",
-    body: (
-      <>
-        <p>
-          A workspace groups everything for one company, client or project: its folders, files, tasks,
-          notes and scripts.
-        </p>
-        <p>Press <b>+</b> next to Workspaces, give it a name, then link folders to it.</p>
-      </>
-    ),
-    action: { label: "Create a workspace now", flow: "new-workspace", done: "Workspace created." },
-  },
-  {
-    target: "search",
-    title: "Step 3: Search everything",
-    body: (
-      <p>
-        Press <kbd>{K}</kbd> from anywhere to find a file, folder, workspace, script or task by name. This
-        is the fastest way around the app.
-      </p>
-    ),
-  },
-  {
-    target: "home",
-    route: "/",
-    title: "Step 4: Home",
-    body: <p>Home shows what needs you today: tasks that are due, recent files and your workspaces at a glance.</p>,
-  },
-  {
-    target: "tasks",
-    route: "/tasks",
-    title: "Step 5: Tasks",
-    body: (
-      <p>
-        Write down what you need to do. Give each task a priority and a due date, and Qorvii reminds you
-        before it is due. Tasks can belong to a workspace.
-      </p>
-    ),
-  },
-  {
-    target: "notes",
-    route: "/notes",
-    title: "Step 6: Notes",
-    body: <p>Keep notes in Markdown, or draw a diagram. Like tasks, a note can belong to a workspace.</p>,
-  },
-  {
-    target: "global",
-    title: "Step 7: Pinned and scripts",
-    body: (
-      <>
-        <p>
-          <b>Pinned</b> keeps the files you open most one click away. Right-click any file and choose Pin.
-        </p>
-        <p>
-          <b>Script library</b> saves commands you run often, so you can start them with one click.
-        </p>
-      </>
-    ),
-  },
-  {
-    target: "settings",
-    route: "/settings",
-    title: "Step 8: Settings and AI tools",
-    body: (
-      <p>
-        Change the theme, reminders and shortcuts here. You can also connect an AI tool, so it can read
-        and add your notes and tasks.
-      </p>
-    ),
-  },
-  {
-    title: "You're ready",
-    body: (
-      <>
-        <p>The best first step is to add a folder. Everything else builds on it.</p>
-        <p>To see this tour again, open Settings and press <b>Replay the tour</b>.</p>
-      </>
-    ),
-    action: { label: "Add your first folder", flow: "add-folder", done: "Folder added." },
-  },
-];
+function buildSteps(): Step[] {
+  return [
+    {
+      title: t("Welcome to Qorvii"),
+      body: (
+        <>
+          <p>{t("This short tour shows you where everything is, one step at a time. It takes about a minute.")}</p>
+          <p>
+            {tx("Use {right} and {left} to move, or {esc} to close it. You can replay it any time from Settings.", {
+              right: <kbd>→</kbd>,
+              left: <kbd>←</kbd>,
+              esc: <kbd>{t("Esc")}</kbd>,
+            })}
+          </p>
+        </>
+      ),
+    },
+    {
+      target: "folders",
+      title: t("Step 1: Add a folder"),
+      body: (
+        <>
+          <p>{tx("Start with a folder you work in, such as Documents or a project folder. Press the folder button next to {folders} and pick it.", { folders: <b>{t("Folders")}</b> })}</p>
+          <p>{t("Your files stay where they are. Qorvii only indexes their names, sizes and dates so you can find them.")}</p>
+        </>
+      ),
+      action: { label: t("Add a folder now"), flow: "add-folder", done: t("Folder added. Now let's group your work.") },
+    },
+    {
+      target: "workspaces",
+      title: t("Step 2: Make a workspace"),
+      body: (
+        <>
+          <p>{t("A workspace groups everything for one company, client or project: its folders, files, tasks, notes and scripts.")}</p>
+          <p>{tx("Press {plus} next to Workspaces, give it a name, then link folders to it.", { plus: <b>+</b> })}</p>
+        </>
+      ),
+      action: { label: t("Create a workspace now"), flow: "new-workspace", done: t("Workspace created.") },
+    },
+    {
+      target: "search",
+      title: t("Step 3: Search everything"),
+      body: (
+        <p>{tx("Press {key} from anywhere to find a file, folder, workspace, script or task by name. This is the fastest way around the app.", { key: <kbd>{K}</kbd> })}</p>
+      ),
+    },
+    {
+      target: "home",
+      route: "/",
+      title: t("Step 4: Home"),
+      body: <p>{t("Home shows what needs you today: tasks that are due, recent files and your workspaces at a glance.")}</p>,
+    },
+    {
+      target: "tasks",
+      route: "/tasks",
+      title: t("Step 5: Tasks"),
+      body: (
+        <p>{t("Write down what you need to do. Give each task a priority and a due date, and Qorvii reminds you before it is due. Tasks can belong to a workspace.")}</p>
+      ),
+    },
+    {
+      target: "notes",
+      route: "/notes",
+      title: t("Step 6: Notes"),
+      body: <p>{t("Keep notes in Markdown, or draw a diagram. Like tasks, a note can belong to a workspace.")}</p>,
+    },
+    {
+      target: "global",
+      title: t("Step 7: Pinned and scripts"),
+      body: (
+        <>
+          <p>{tx("{pinned} keeps the files you open most one click away. Right-click any file and choose Pin.", { pinned: <b>{t("Pinned")}</b> })}</p>
+          <p>{tx("{library} saves commands you run often, so you can start them with one click.", { library: <b>{t("Script library")}</b> })}</p>
+        </>
+      ),
+    },
+    {
+      target: "settings",
+      route: "/settings",
+      title: t("Step 8: Settings and AI tools"),
+      body: (
+        <p>{t("Change the theme, reminders and shortcuts here. You can also connect an AI tool, so it can read and add your notes and tasks.")}</p>
+      ),
+    },
+    {
+      title: t("You're ready"),
+      body: (
+        <>
+          <p>{t("The best first step is to add a folder. Everything else builds on it.")}</p>
+          <p>{tx("To see this tour again, open Settings and press {replay}.", { replay: <b>{t("Replay the tour")}</b> })}</p>
+        </>
+      ),
+      action: { label: t("Add your first folder"), flow: "add-folder", done: t("Folder added.") },
+    },
+  ];
+}
 
 const PAD = 6;
 const CARD_W = 340;
@@ -147,6 +134,7 @@ function TourInner() {
   const [note, setNote] = useState<{ step: number; text: string } | null>(null);
   const [spot, setSpot] = useState<{ target: string; rect: DOMRect } | null>(null);
   const navigate = useNavigate();
+  const STEPS = useMemo(() => buildSteps(), []);
   const step = STEPS[i];
   const last = i === STEPS.length - 1;
 
@@ -181,8 +169,8 @@ function TourInner() {
       if (e.key === "Escape") {
         e.preventDefault();
         endTour();
-      } else if (e.key === "ArrowRight") next();
-      else if (e.key === "ArrowLeft") back();
+      } else if (e.key === (isRtl() ? "ArrowLeft" : "ArrowRight")) next();
+      else if (e.key === (isRtl() ? "ArrowRight" : "ArrowLeft")) back();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -231,7 +219,7 @@ function TourInner() {
       )}
       <div className="tour-card" style={cardStyle} key={i}>
         {!step.target && i === 0 && <Logo />}
-        <div className="tour-progress" aria-label={`Step ${i + 1} of ${STEPS.length}`}>
+        <div className="tour-progress" aria-label={t("Step {n} of {total}", { n: i + 1, total: STEPS.length })}>
           {STEPS.map((_, n) => (
             <span key={n} className={n <= i ? "on" : undefined} />
           ))}
@@ -250,18 +238,17 @@ function TourInner() {
         )}
         <div className="tour-nav">
           <button className="tour-skip" onClick={endTour}>
-            {last ? "Close" : "Skip tour"}
+            {last ? t("Close") : t("Skip tour")}
           </button>
           <span className="tour-count">
             {i + 1} / {STEPS.length}
           </span>
           {i > 0 && (
             <button className="btn" onClick={back}>
-              Back
-            </button>
+              {t("Back")}</button>
           )}
           <button className="btn primary" onClick={next} autoFocus>
-            {last ? "Finish" : i === 0 ? "Start" : "Next"}
+            {last ? t("Finish") : i === 0 ? t("Start") : t("Next")}
           </button>
         </div>
       </div>

@@ -117,7 +117,7 @@
 }
 
 .tour-count {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;

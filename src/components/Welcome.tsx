@@ -6,6 +6,7 @@ import { isMac } from "../lib/search";
 import { Logo } from "./Logo";
 import { FolderPlusIcon } from "./icons";
 
+import { t, tx } from "../i18n";
 export const WELCOMED_KEY = "qorvii.welcomed";
 
 /** First launch: one step, adding a folder. */
@@ -29,17 +30,14 @@ export function Welcome({ onDone }: { onDone: () => void }) {
     <div className="welcome">
       <div className="welcome-card">
         <Logo />
-        <h1>Welcome to Qorvii</h1>
+        <h1>{t("Welcome to Qorvii")}</h1>
         <p>
-          Add a folder you work in. Qorvii leaves your files where they are and indexes their names,
-          sizes and dates. It reads a small part of each file only to recognize it after a move or
-          rename. Nothing on disk changes unless you switch the folder to Managed and approve a plan.
-        </p>
+          {t("Add a folder you work in. Qorvii leaves your files where they are and indexes their names, sizes and dates. It reads a small part of each file only to recognize it after a move or rename. Nothing on disk changes unless you switch the folder to Managed and approve a plan.")}</p>
         <ol className="welcome-steps">
-          <li>Add a folder. Its files can be searched in seconds.</li>
-          <li>Make a workspace per company or project and link folders to it.</li>
+          <li>{t("Add a folder. Its files can be searched in seconds.")}</li>
+          <li>{t("Make a workspace per company or project and link folders to it.")}</li>
           <li>
-            Press <kbd>{isMac ? "⌘K" : "Ctrl K"}</kbd> to find any file, folder, script or task.
+            {tx("Press {key} to find any file, folder, script or task.", { key: <kbd>{isMac ? "⌘K" : "Ctrl K"}</kbd> })}
           </li>
         </ol>
         {add.error && (
@@ -50,11 +48,10 @@ export function Welcome({ onDone }: { onDone: () => void }) {
         <div className="welcome-actions">
           <button className="btn primary" onClick={addFolder} disabled={add.isPending}>
             <FolderPlusIcon />
-            Add your first folder
+            {t("Add your first folder")}
           </button>
           <button className="btn" onClick={onDone}>
-            Skip for now
-          </button>
+            {t("Skip for now")}</button>
         </div>
       </div>
     </div>

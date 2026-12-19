@@ -6,6 +6,7 @@ import { markQueued } from "../lib/indexer";
 import { toast } from "../lib/toast";
 import { Modal } from "./Modal";
 
+import { t } from "../i18n";
 /** After a folder is picked from the sidebar: add it, optionally linked to a workspace. */
 export function AddFolderDialog({
   path,
@@ -49,7 +50,7 @@ export function AddFolderDialog({
       {
         onSuccess: (l) => {
           if (!known.has(l.root_id)) markQueued(l.root_id);
-          toast(`${l.display_path} is linked to ${ws?.name ?? "the workspace"}`);
+          toast(t("{path} is linked to {name}", { path: l.display_path, name: ws?.name ?? t("the workspace") }));
           navigate(`/folders/${l.root_id}`);
           onAdded?.();
           onClose();
@@ -59,12 +60,12 @@ export function AddFolderDialog({
   }
 
   return (
-    <Modal title="Add folder" onClose={onClose}>
+    <Modal title={t("Add folder")} onClose={onClose}>
       <p className="dialog-text">
         <strong className="break mono">{path}</strong>
       </p>
-      <span className="field">Link to workspace</span>
-      <div className="choice-list" role="radiogroup" aria-label="Workspace">
+      <span className="field">{t("Link to workspace")}</span>
+      <div className="choice-list" role="radiogroup" aria-label={t("Workspace")}>
         <label className="choice">
           <input
             type="radio"
@@ -74,7 +75,7 @@ export function AddFolderDialog({
             data-autofocus
           />
           <span className="ws-dot hollow" />
-          <span className="choice-label muted">No workspace</span>
+          <span className="choice-label muted">{t("No workspace")}</span>
         </label>
         {options.map((w) => (
           <label key={w.id} className="choice">
@@ -90,7 +91,7 @@ export function AddFolderDialog({
         ))}
       </div>
       {choice !== null && (
-        <p className="check-hint">Its files join now, and files that appear there later join too.</p>
+        <p className="check-hint">{t("Its files join now, and files that appear there later join too.")}</p>
       )}
 
       {error && (
@@ -100,10 +101,9 @@ export function AddFolderDialog({
       )}
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={onClose}>
-          Cancel
-        </button>
+          {t("Cancel")}</button>
         <button type="button" className="btn primary" onClick={save} disabled={pending}>
-          {choice === null ? "Add" : "Add & link"}
+          {choice === null ? t("Add") : t("Add & link")}
         </button>
       </div>
     </Modal>

@@ -18,6 +18,7 @@ import { CommandDialog } from "../components/scripts/CommandDialog";
 import { Modal } from "../components/Modal";
 import { FolderPlusIcon, PlusIcon, RefreshIcon, XIcon } from "../components/icons";
 
+import { t, tx } from "../i18n";
 /** Every script file in the added folders, and saved commands. */
 export function ScriptsPage() {
   const scripts = useScripts();
@@ -45,7 +46,7 @@ export function ScriptsPage() {
     addFolder.mutate(path, {
       onSuccess: (f) => {
         markQueued(f.root_id);
-        toast(`${f.display_path} is a script folder: Organize leaves its files where they are`);
+        toast(t("{display_path} is a script folder: Organize leaves its files where they are", { display_path: f.display_path }));
       },
       onError: (e) => toast(e.message, { error: true }),
     });
@@ -59,10 +60,10 @@ export function ScriptsPage() {
       <header className="page-header">
         <div className="page-header-row">
           <div className="page-header-text">
-            <h1>Script library</h1>
+            <h1>{t("Script library")}</h1>
             <p>
               {scripts.data
-                ? `${plural(list.length, "script")} from your folders`
+                ? t("{scripts} from your folders", { scripts: plural(list.length, "script") })
                 : "…"}
             </p>
           </div>
@@ -70,39 +71,36 @@ export function ScriptsPage() {
             className="btn"
             onClick={() =>
               refresh.mutate(undefined, {
-                onSuccess: (s) => toast(`Read ${plural(s.headers_read, "header")} · ${plural(s.scripts, "script")}`),
+                onSuccess: (s) => toast(t("Read {headers} · {scripts}", { headers: plural(s.headers_read, "header"), scripts: plural(s.scripts, "script") })),
                 onError: (e) => toast(e.message, { error: true }),
               })
             }
             disabled={refresh.isPending}
-            title="Read script headers again"
+            title={t("Read script headers again")}
           >
             <RefreshIcon size={14} />
-            Refresh
-          </button>
+            {t("Refresh")}</button>
           <button className="btn" onClick={() => setEditing("new")}>
             <PlusIcon size={14} />
-            New command
-          </button>
+            {t("New command")}</button>
           <button
             className="btn primary"
             onClick={add}
             disabled={addFolder.isPending}
-            title="Keep a folder's scripts in place: Organize won't move files in it"
+            title={t("Keep a folder's scripts in place: Organize won't move files in it")}
           >
             <FolderPlusIcon />
-            Add script folder
-          </button>
+            {t("Add script folder")}</button>
         </div>
         {folderList.length > 0 && (
-          <div className="script-folders" aria-label="Script folders">
+          <div className="script-folders" aria-label={t("Script folders")}>
             {folderList.map((f) => (
               <span key={f.id} className="script-folder mono" title={f.path}>
                 {f.display_path}
                 <span className="count">{f.script_count}</span>
                 <button
-                  aria-label={`Stop keeping ${f.display_path} as a script folder`}
-                  title="Organize may move its files again. Its scripts stay, and nothing on disk changes."
+                  aria-label={t("Stop keeping {display_path} as a script folder", { display_path: f.display_path })}
+                  title={t("Organize may move its files again. Its scripts stay, and nothing on disk changes.")}
                   onClick={() => removeFolder.mutate(f.id)}
                 >
                   <XIcon size={12} />
@@ -118,9 +116,13 @@ export function ScriptsPage() {
           <div className="empty-state inset">{scripts.error.message}</div>
         ) : scripts.isPending ? null : list.length === 0 ? (
           <div className="empty-state inset">
-            Each <code>.py</code>, <code>.js</code>, <code>.sh</code> and <code>.ps1</code> file in your
-            folders becomes a script you can run here, as soon as it&rsquo;s indexed. A header like{" "}
-            <code># @param: HOST</code> adds a field for it.
+            {tx("Each {py}, {js}, {sh} and {ps1} file in your folders becomes a script you can run here, as soon as it’s indexed. A header like {header} adds a field for it.", {
+              py: <code>.py</code>,
+              js: <code>.js</code>,
+              sh: <code>.sh</code>,
+              ps1: <code>.ps1</code>,
+              header: <code># @param: HOST</code>,
+            })}
           </div>
         ) : (
           <ScriptsView
@@ -142,22 +144,19 @@ export function ScriptsPage() {
         />
       )}
       {deleting && (
-        <Modal title={`Delete ${deleting.name}?`} onClose={() => setDeleting(null)}>
+        <Modal title={t("Delete {name}?", { name: deleting.name })} onClose={() => setDeleting(null)}>
           <p className="muted" style={{ margin: 0 }}>
-            The saved command is removed. Nothing else changes.
-          </p>
+            {t("The saved command is removed. Nothing else changes.")}</p>
           {del.error && <p className="form-error">{del.error.message}</p>}
           <div className="dialog-actions">
             <button className="btn" onClick={() => setDeleting(null)}>
-              Cancel
-            </button>
+              {t("Cancel")}</button>
             <button
               className="btn danger"
               disabled={del.isPending}
               onClick={() => del.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
             >
-              Delete
-            </button>
+              {t("Delete")}</button>
           </div>
         </Modal>
       )}

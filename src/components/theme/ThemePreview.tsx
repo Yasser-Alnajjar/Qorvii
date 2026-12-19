@@ -1,6 +1,7 @@
 import { useMemo, type CSSProperties, type MouseEvent } from "react";
 import { themeVars, type ColorKey, type Theme } from "../../app/themes";
 
+import { t } from "../../i18n";
 type Props = {
   theme: Theme;
   /** The colour being hovered or focused in the editor: its parts are outlined. */
@@ -10,9 +11,9 @@ type Props = {
 };
 
 const ROWS = [
-  { title: "Ship the notes page", meta: "Today 17:00", pri: "High", state: "done" },
-  { title: "Review the theme editor", meta: "Tomorrow", pri: "Medium", state: "progress" },
-  { title: "Write the release notes", meta: "2 days late", pri: "Low", state: "late" },
+  { title: t("Ship the notes page"), meta: t("Today 17:00"), pri: t("High"), state: "done" },
+  { title: t("Review the theme editor"), meta: t("Tomorrow"), pri: t("Medium"), state: "progress" },
+  { title: t("Write the release notes"), meta: t("2 days late"), pri: t("Low"), state: "late" },
 ] as const;
 
 /** A small copy of the app painted with the theme being edited. Every part
@@ -36,54 +37,46 @@ export function ThemePreview({ theme, highlight, onPick }: Props) {
       data-hl={highlight ?? undefined}
       onClick={click}
       role="img"
-      aria-label={`Preview of the ${theme.name} theme. Click a part to edit its colour.`}
+      aria-label={t("Preview of the {name} theme. Click a part to edit its colour.", { name: theme.name })}
     >
       <aside className="tp-side" data-role="side">
         <div className="tp-brand">
           <span className="tp-logo" data-role="accent" />
-          <span data-role="ink">Qorvii</span>
+          <span data-role="ink">{t("Qorvii")}</span>
         </div>
         <div className="tp-search" data-role="rule">
-          <span data-role="muted">Search everything</span>
+          <span data-role="muted">{t("Search everything")}</span>
         </div>
         <div className="tp-nav" data-role="ink">
-          Home
-        </div>
+          {t("Home")}</div>
         <div className="tp-nav tp-active" data-role="accent">
-          Notes
-        </div>
+          {t("Notes")}</div>
         <div className="tp-nav" data-role="ink">
-          Tasks <span className="tp-count" data-role="chip">3</span>
+          {t("Tasks")}{" "}<span className="tp-count" data-role="chip">3</span>
         </div>
         <div className="tp-group" data-role="muted">
-          Workspaces
-        </div>
+          {t("Workspaces")}</div>
         <div className="tp-nav" data-role="ink">
-          <span className="tp-dot" data-role="accent" /> Falcon
-        </div>
+          <span className="tp-dot" data-role="accent" /> {" "}{t("Falcon")}</div>
       </aside>
 
       <main className="tp-main" data-role="bg">
         <div className="tp-head">
           <div>
             <div className="tp-h1" data-role="ink">
-              Tasks
-            </div>
+              {t("Tasks")}</div>
             <div className="tp-sub" data-role="muted">
-              One list of your own.
-            </div>
+              {t("One list of your own.")}</div>
           </div>
           <span className="tp-btn tp-primary" data-role="accent">
-            New task
-          </span>
+            {t("New task")}</span>
         </div>
 
         <div className="tp-seg" data-role="chip">
           <span className="tp-seg-on" data-role="bg">
-            All
-          </span>
-          <span data-role="muted">Open</span>
-          <span data-role="muted">Done</span>
+            {t("All")}</span>
+          <span data-role="muted">{t("Open")}</span>
+          <span data-role="muted">{t("Done")}</span>
         </div>
 
         <div className="tp-list" data-role="rule">
@@ -105,18 +98,17 @@ export function ThemePreview({ theme, highlight, onPick }: Props) {
 
         <div className="tp-actions">
           <span className="tp-btn tp-outline" data-role="rule">
-            <span data-role="ink">Cancel</span>
+            <span data-role="ink">{t("Cancel")}</span>
           </span>
           <span className="tp-btn tp-danger" data-role="danger">
-            Delete
-          </span>
+            {t("Delete")}</span>
           <span className="tp-input" data-role="rule">
-            <span data-role="muted">Title…</span>
+            <span data-role="muted">{t("Title…")}</span>
           </span>
         </div>
 
         <pre className="tp-code" data-role="chip">
-          <span data-role="ink">const theme = </span>
+          <span data-role="ink">{t("const theme =")}</span>
           <span data-role="accent">"{theme.name}"</span>
         </pre>
       </main>

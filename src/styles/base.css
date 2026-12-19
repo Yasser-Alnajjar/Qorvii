@@ -46,3 +46,31 @@ a {
 .muted {
   color: var(--muted);
 }
+
+/* Right to left (Arabic). Keys, paths and code stay left to right inside the line. */
+kbd,
+code,
+.mono,
+pre {
+  unicode-bidi: isolate;
+}
+kbd,
+pre,
+.mono {
+  direction: ltr;
+}
+[dir="rtl"] .history-btn svg,
+[dir="rtl"] .rtl-flip {
+  transform: scaleX(-1);
+}
+/* A closed chevron points toward the reading direction: left in Arabic. */
+[dir="rtl"] .folder-toggle .chev:not(.open),
+[dir="rtl"] .tree-chev .chev:not(.open),
+[dir="rtl"] .archived-toggle[aria-expanded="false"] .chevron {
+  transform: scaleX(-1);
+}
+[dir="rtl"] .folder-toggle .chev.open,
+[dir="rtl"] .tree-chev .chev.open,
+[dir="rtl"] .archived-toggle[aria-expanded="true"] .chevron {
+  transform: rotate(-90deg);
+}

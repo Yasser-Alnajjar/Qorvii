@@ -22,13 +22,13 @@
 .theme-chip i {
   width: 14px;
   height: 14px;
-  margin-right: -2px;
+  margin-inline-end: -2px;
   border-radius: 50%;
   border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
 }
 
 .theme-chip i:last-of-type {
-  margin-right: 4px;
+  margin-inline-end: 4px;
 }
 
 .theme-body {
@@ -67,7 +67,7 @@
   border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--ink);
-  text-align: left;
+  text-align: start;
   font-size: 12px;
 }
 
@@ -280,7 +280,7 @@
 .contrast-list em {
   width: 90px;
   font-style: normal;
-  text-align: right;
+  text-align: end;
 }
 
 .contrast-list .ok em {
@@ -333,7 +333,7 @@
   gap: 4px;
   padding: 12px 10px;
   background: var(--side);
-  border-right: 1px solid var(--rule);
+  border-inline-end: 1px solid var(--rule);
 }
 
 .tp-brand {
@@ -378,7 +378,7 @@
 }
 
 .tp-count {
-  margin-left: auto;
+  margin-inline-start: auto;
   padding: 0 6px;
   border-radius: 999px;
   background: var(--chip);

@@ -7,6 +7,7 @@ import { ChevronRightIcon, FolderIcon } from "../icons";
 import { Row, TableHead, type OnSelect } from "./FileTable";
 import { ForgetFolderDialog } from "./ForgetFolderDialog";
 
+import { t } from "../../i18n";
 const INDENT = 20;
 
 type Node = {
@@ -175,10 +176,9 @@ function DirNode({ node, depth, s }: { node: Node; depth: number; s: Shared }) {
           <button
             className="folder-forget-btn"
             onClick={() => s.onForget(node)}
-            title="Drop this folder's missing files from Qorvii"
+            title={t("Drop this folder's missing files from Qorvii")}
           >
-            Forget {node.missing.toLocaleString()} missing…
-          </button>
+            {t("Forget {toLocaleString} missing…", { toLocaleString: node.missing.toLocaleString() })}</button>
         )}
       </div>
       {open && (
@@ -233,8 +233,7 @@ function DirFiles({ node, depth, s }: { node: Node; depth: number; s: Shared }) 
             style={{ marginLeft: depth * INDENT }}
             onClick={() => setShown((n) => n + PAGE_SIZE)}
           >
-            Show more ({left.toLocaleString()} left)
-          </button>
+            {t("Show more ({toLocaleString} left)", { toLocaleString: left.toLocaleString() })}</button>
         </div>
       )}
     </>

@@ -4,17 +4,18 @@ import { readMarkdownFiles, useCreateNote } from "../../lib/notes";
 import { Modal } from "../Modal";
 import { DiagramIcon, NoteIcon, UploadIcon } from "../icons";
 
+import { t } from "../../i18n";
 const KINDS: { kind: NoteKind; name: string; hint: string; Icon: typeof NoteIcon }[] = [
   {
     kind: "markdown",
-    name: "Markdown note",
-    hint: "Write in Markdown with a live preview, or import .md files.",
+    name: t("Markdown note"),
+    hint: t("Write in Markdown with a live preview, or import .md files."),
     Icon: NoteIcon,
   },
   {
     kind: "diagram",
-    name: "Diagram",
-    hint: "A free whiteboard: shapes, arrows, text and sketches, like Miro.",
+    name: t("Diagram"),
+    hint: t("A free whiteboard: shapes, arrows, text and sketches, like Miro."),
     Icon: DiagramIcon,
   },
 ];
@@ -58,7 +59,7 @@ export function NewNoteDialog({
     try {
       const notes = await readMarkdownFiles(files);
       if (notes.length === 0) {
-        setError("Pick Markdown files (.md, .markdown or .txt)");
+        setError(t("Pick Markdown files (.md, .markdown or .txt)"));
         return;
       }
       const made: Note[] = [];
@@ -75,9 +76,9 @@ export function NewNoteDialog({
   }
 
   return (
-    <Modal title="New note" onClose={onClose} className="new-note-dialog">
+    <Modal title={t("New note")} onClose={onClose} className="new-note-dialog">
       <form onSubmit={submit}>
-        <div className="kind-grid" role="radiogroup" aria-label="Note type">
+        <div className="kind-grid" role="radiogroup" aria-label={t("Note type")}>
           {KINDS.map(({ kind: k, name, hint, Icon }) => (
             <button
               key={k}
@@ -97,14 +98,13 @@ export function NewNoteDialog({
         </div>
 
         <label className="field" htmlFor={titleId}>
-          Title
-        </label>
+          {t("Title")}</label>
         <input
           id={titleId}
           className="input"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder={kind === "markdown" ? "e.g. Meeting notes" : "e.g. System overview"}
+          placeholder={kind === "markdown" ? t("e.g. Meeting notes") : t("e.g. System overview")}
           maxLength={200}
           autoComplete="off"
           data-autofocus
@@ -128,22 +128,20 @@ export function NewNoteDialog({
                 className="btn"
                 disabled={busy}
                 onClick={() => fileRef.current?.click()}
-                title="Each file becomes its own note"
+                title={t("Each file becomes its own note")}
               >
                 <UploadIcon size={14} />
-                Import .md files
-              </button>
+                {t("Import .md files")}</button>
               <span className="spacer" />
             </>
           )}
           <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
+            {t("Cancel")}</button>
           <button className="btn primary" disabled={!title.trim() || busy || create.isPending}>
-            Create {kind === "markdown" ? "note" : "diagram"}
+            {t("Create")}{" "}{kind === "markdown" ? "note" : "diagram"}
           </button>
         </div>
-        {busy && <p className="muted small">Importing…</p>}
+        {busy && <p className="muted small">{t("Importing…")}</p>}
       </form>
     </Modal>
   );

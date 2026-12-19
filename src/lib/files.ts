@@ -13,15 +13,16 @@ import { useSyncExternalStore } from "react";
 import { api, type Category, type FileFilter, type FilePage, type FileRow, type FileSort } from "./api";
 import { queryKeys } from "./queries";
 
+import { t } from "../i18n";
 export const CATEGORY_LABELS: Record<Category, string> = {
-  contracts: "Contracts",
-  finance: "Finance",
-  documents: "Documents",
-  images: "Images",
-  code: "Code",
-  archives: "Archives",
-  media: "Media",
-  other: "Other",
+  contracts: t("Contracts"),
+  finance: t("Finance"),
+  documents: t("Documents"),
+  images: t("Images"),
+  code: t("Code"),
+  archives: t("Archives"),
+  media: t("Media"),
+  other: t("Other"),
 };
 
 /** Rows per request. The table asks only for the pages it shows. */
@@ -198,9 +199,9 @@ export function extBadge(f: Pick<FileRow, "ext">) {
 export type FileState = "normal" | "offline" | "missing";
 
 export const FILE_STATE_LABELS: Record<FileState, string> = {
-  normal: "Normal",
-  offline: "Offline",
-  missing: "Missing",
+  normal: t("Normal"),
+  offline: t("Offline"),
+  missing: t("Missing"),
 };
 
 /** Missing wins over Offline: a file that can't be found may just be on a disk that's away. */

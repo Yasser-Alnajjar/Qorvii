@@ -8,6 +8,7 @@ import { MarkdownEditor } from "./MarkdownEditor";
 import { ExpandIcon, PanelIcon, ShrinkIcon, TrashIcon } from "../icons";
 import { MOD } from "../../lib/search";
 
+import { t } from "../../i18n";
 /** Radix selects can't hold an empty value, so "no workspace" is this. */
 const NONE = "none";
 
@@ -15,10 +16,10 @@ const DiagramEditor = lazy(() => import("./DiagramEditor"));
 
 type SaveState = "saved" | "dirty" | "saving" | "error";
 const SAVE_LABELS: Record<SaveState, string> = {
-  saved: "Saved",
-  dirty: "Unsaved changes",
-  saving: "Saving…",
-  error: "Not saved. Retrying on the next change",
+  saved: t("Saved"),
+  dirty: t("Unsaved changes"),
+  saving: t("Saving…"),
+  error: t("Not saved. Retrying on the next change"),
 };
 
 /** Loads the open note. The editor is keyed by id so each note starts fresh. */
@@ -91,8 +92,8 @@ function LoadedNote({ note, onDelete, chrome }: { note: Note; onDelete: () => vo
           className="btn icon-btn"
           onClick={chrome.onToggleList}
           aria-pressed={chrome.listOpen}
-          aria-label={chrome.listOpen ? "Hide the notes list" : "Show the notes list"}
-          title={chrome.listOpen ? "Hide the notes list" : "Show the notes list"}
+          aria-label={chrome.listOpen ? t("Hide the notes list") : t("Show the notes list")}
+          title={chrome.listOpen ? t("Hide the notes list") : t("Show the notes list")}
         >
           <PanelIcon size={15} />
         </button>
@@ -100,7 +101,7 @@ function LoadedNote({ note, onDelete, chrome }: { note: Note; onDelete: () => vo
           className="note-title"
           value={title}
           maxLength={200}
-          aria-label="Title"
+          aria-label={t("Title")}
           onChange={(e) => setTitle(e.target.value)}
           onBlur={commitTitle}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
@@ -109,22 +110,22 @@ function LoadedNote({ note, onDelete, chrome }: { note: Note; onDelete: () => vo
           value={note.workspace_id === null ? NONE : String(note.workspace_id)}
           onValueChange={(v) => queue({ workspace_id: v === NONE ? null : Number(v) }, 0)}
         >
-          <SelectTrigger className="note-ws" aria-label="Workspace" title="Workspace this note belongs to">
+          <SelectTrigger className="note-ws" aria-label={t("Workspace")} title={t("Workspace this note belongs to")}>
             {current ? (
               <span className="task-ws">
                 <span className="ws-dot" style={{ background: current.color ?? "var(--muted)" }} />
                 {current.name}
               </span>
             ) : (
-              <span className="note-ws-none">No workspace</span>
+              <span className="note-ws-none">{t("No workspace")}</span>
             )}
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={NONE}>No workspace</SelectItem>
+            <SelectItem value={NONE}>{t("No workspace")}</SelectItem>
             {choices.map((w) => (
               <SelectItem key={w.id} value={String(w.id)}>
                 {w.name}
-                {w.archived ? " (archived)" : ""}
+                {w.archived ? t(" (archived)") : ""}
               </SelectItem>
             ))}
           </SelectContent>
@@ -137,12 +138,12 @@ function LoadedNote({ note, onDelete, chrome }: { note: Note; onDelete: () => vo
           className="btn icon-btn"
           onClick={chrome.onToggleFullscreen}
           aria-pressed={chrome.fullscreen}
-          aria-label={chrome.fullscreen ? "Exit full screen" : "Full screen"}
-          title={chrome.fullscreen ? `Exit full screen (Esc or ${MOD}⇧F)` : `Full screen (${MOD}⇧F)`}
+          aria-label={chrome.fullscreen ? t("Exit full screen") : t("Full screen")}
+          title={chrome.fullscreen ? t("Exit full screen (Esc or {MOD}⇧F)", { MOD }) : t("Full screen ({MOD}⇧F)", { MOD })}
         >
           {chrome.fullscreen ? <ShrinkIcon size={15} /> : <ExpandIcon size={15} />}
         </button>
-        <button className="btn" onClick={onDelete} aria-label="Delete note" title="Delete note">
+        <button className="btn" onClick={onDelete} aria-label={t("Delete note")} title={t("Delete note")}>
           <TrashIcon size={14} />
         </button>
       </div>
@@ -150,7 +151,7 @@ function LoadedNote({ note, onDelete, chrome }: { note: Note; onDelete: () => vo
         {note.kind === "markdown" ? (
           <MarkdownEditor initial={note.body} onChange={(body) => queue({ body })} />
         ) : (
-          <Suspense fallback={<div className="note-loading">Loading the whiteboard…</div>}>
+          <Suspense fallback={<div className="note-loading">{t("Loading the whiteboard…")}</div>}>
             <DiagramEditor initial={note.body} onChange={(body) => queue({ body }, 300)} />
           </Suspense>
         )}

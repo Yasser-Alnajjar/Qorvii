@@ -151,7 +151,7 @@
 
 .search-ws,
 .search-meta {
-  margin-left: auto;
+  margin-inline-start: auto;
   flex: none;
   display: flex;
   align-items: center;
@@ -187,7 +187,7 @@
   flex: none;
   width: 28px;
   height: 28px;
-  margin-right: -4px;
+  margin-inline-end: -4px;
   border: 0;
   border-radius: var(--radius-sm);
   background: none;

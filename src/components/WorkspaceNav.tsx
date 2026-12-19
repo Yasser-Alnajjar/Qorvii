@@ -7,6 +7,7 @@ import { ChevronRightIcon, FolderIcon, PlusIcon } from "./icons";
 import { WorkspaceDialog } from "./WorkspaceDialog";
 import { registerTourFlow } from "../lib/tour";
 
+import { t } from "../i18n";
 const navClass = ({ isActive }: { isActive: boolean }) =>
   isActive ? "nav-item active" : "nav-item";
 
@@ -45,11 +46,10 @@ export function WorkspaceNav() {
   return (
     <section className="nav-group" aria-labelledby="nav-workspaces" data-tour="workspaces">
       <div className="nav-group-title" id="nav-workspaces">
-        Workspaces
-        <button
+        {t("Workspaces")}<button
           className="icon-button"
-          aria-label="New workspace"
-          title="New workspace"
+          aria-label={t("New workspace")}
+          title={t("New workspace")}
           onClick={() => setCreating(true)}
         >
           <PlusIcon />
@@ -58,17 +58,15 @@ export function WorkspaceNav() {
 
       {isError ? (
         <p className="nav-empty err" title={error.message}>
-          Couldn't load workspaces
-        </p>
+          {t("Couldn't load workspaces")}</p>
       ) : data && active.length === 0 && archived.length === 0 ? (
         <button className="nav-empty nav-empty-action" onClick={() => setCreating(true)}>
-          No workspaces yet · Create one
-        </button>
+          {t("No workspaces yet · Create one")}</button>
       ) : (
         <>
-          <NavLink to="/files" className={navClass} title="Every file, in any workspace or none">
+          <NavLink to="/files" className={navClass} title={t("Every file, in any workspace or none")}>
             <FolderIcon size={15} />
-            <span className="nav-label">All Workspaces</span>
+            <span className="nav-label">{t("All Workspaces")}</span>
             {!!all.data?.total && <span className="count">{all.data.total.toLocaleString()}</span>}
           </NavLink>
           {active.map((w) => (
@@ -87,8 +85,7 @@ export function WorkspaceNav() {
             disabled={viewingArchived}
           >
             <ChevronRightIcon size={14} className="chevron" />
-            Archived
-            <span className="count">{archived.length}</span>
+            {t("Archived")}<span className="count">{archived.length}</span>
           </button>
           {showArchived && (
             <div id="nav-archived" className="nav-subgroup">

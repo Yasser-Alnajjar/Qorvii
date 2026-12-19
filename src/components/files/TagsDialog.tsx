@@ -4,6 +4,7 @@ import { useTagAdd, useTagRemove, useTags } from "../../lib/files";
 import { Modal } from "../Modal";
 import { XIcon } from "../icons";
 
+import { t, tx } from "../../i18n";
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
 
 /** Adds and removes a file's tags. Every change is saved right away. */
@@ -39,23 +40,23 @@ export function TagsDialog({ file, onClose }: { file: FileRow; onClose: () => vo
   }
 
   return (
-    <Modal title="Tags" onClose={onClose}>
+    <Modal title={t("Tags")} onClose={onClose}>
       <p className="dialog-text">
-        For <strong className="break">{file.name}</strong>. Tags live in Qorvii only.
+        {tx("For {name}. Tags live in Qorvii only.", { name: <strong className="break">{file.name}</strong> })}
       </p>
       <div className="tag-editor">
-        {tags.length === 0 && <span className="muted small">No tags yet</span>}
-        {tags.map((t) => (
-          <span key={t} className="tag-chip">
-            {t}
+        {tags.length === 0 && <span className="muted small">{t("No tags yet")}</span>}
+        {tags.map((tag) => (
+          <span key={tag} className="tag-chip">
+            {tag}
             <button
               className="tag-chip-x"
-              aria-label={`Remove tag ${t}`}
+              aria-label={t("Remove tag {tag}", { tag })}
               disabled={remove.isPending}
               onClick={() =>
                 remove.mutate(
-                  { ids: [file.id], name: t },
-                  { onSuccess: () => setTags((list) => list.filter((x) => x !== t)) },
+                  { ids: [file.id], name: tag },
+                  { onSuccess: () => setTags((list) => list.filter((x) => x !== tag)) },
                 )
               }
             >
@@ -72,11 +73,11 @@ export function TagsDialog({ file, onClose }: { file: FileRow; onClose: () => vo
             add.reset();
             setDraft(e.target.value);
           }}
-          placeholder="Add a tag and press Enter"
+          placeholder={t("Add a tag and press Enter")}
           maxLength={40}
           list={listId}
           autoFocus
-          aria-label="New tag"
+          aria-label={t("New tag")}
         />
         <datalist id={listId}>
           {offered.map((t) => (
@@ -84,8 +85,7 @@ export function TagsDialog({ file, onClose }: { file: FileRow; onClose: () => vo
           ))}
         </datalist>
         <button className="btn" type="submit" disabled={!draft.trim() || add.isPending}>
-          Add
-        </button>
+          {t("Add")}</button>
       </form>
       {error && (
         <p className="form-error" role="alert">
@@ -94,8 +94,7 @@ export function TagsDialog({ file, onClose }: { file: FileRow; onClose: () => vo
       )}
       <div className="dialog-actions">
         <button type="button" className="btn primary" onClick={onClose}>
-          Done
-        </button>
+          {t("Done")}</button>
       </div>
     </Modal>
   );

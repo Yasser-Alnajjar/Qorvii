@@ -10,6 +10,7 @@ import { toast } from "../../lib/toast";
 import { ArrowIcon, ChevronRightIcon, FolderIcon, XIcon } from "../icons";
 import { Checkbox } from "@/components/ui/checkbox";
 
+import { t } from "../../i18n";
 const ROW_LIMIT = 400;
 
 type TreeNode = { key: string; name: string; count: number; children: TreeNode[] };
@@ -166,24 +167,24 @@ export function OrganizePanel({
         {isTab ? (
           <p>
             {result
-              ? "Done. Undo puts the whole batch back."
-              : "This is the plan only: nothing has moved until you approve it."}
+              ? t("Done. Undo puts the whole batch back.")
+              : t("This is the plan only: nothing has moved until you approve it.")}
           </p>
         ) : (
           <>
             <h2 id="organize-title">
-              Organize <span className="mono">{title}</span>
+              {t("Organize")}{" "}<span className="mono">{title}</span>
             </h2>
             <p>
               {result
-                ? "Done. Undo puts the whole batch back."
-                : "Managed folder. This is the plan only: nothing has moved yet."}
+                ? t("Done. Undo puts the whole batch back.")
+                : t("Managed folder. This is the plan only: nothing has moved yet.")}
             </p>
           </>
         )}
       </div>
       {!isTab && (
-        <button className="icon-button bordered" aria-label="Close" onClick={onClose} disabled={apply.isPending}>
+        <button className="icon-button bordered" aria-label={t("Close")} onClick={onClose} disabled={apply.isPending}>
           <XIcon size={16} />
         </button>
       )}
@@ -197,7 +198,7 @@ export function OrganizePanel({
         <ApplyResult
           result={result}
           undoing={undo.pending}
-          doneLabel={isTab ? "Back to plan" : "Done"}
+          doneLabel={isTab ? t("Back to plan") : t("Done")}
           onUndo={() =>
             void undo.run(result.batches).then((ok) => {
               if (!ok) return;
@@ -219,30 +220,29 @@ export function OrganizePanel({
     <div className="organize-table" aria-busy={plan.isFetching}>
       <div className="organize-row organize-row-head">
         <Checkbox
-          aria-label="Include every change"
+          aria-label={t("Include every change")}
           checked={allOn ? true : someOn ? "indeterminate" : false}
           onCheckedChange={(c) => toggleVisible(c === true)}
           disabled={visible.length === 0}
         />
-        <span>Before</span>
+        <span>{t("Before")}</span>
         <span />
-        <span>After</span>
-        <span>Note</span>
+        <span>{t("After")}</span>
+        <span>{t("Note")}</span>
       </div>
       <div className="organize-rows">
         {plan.isPending ? (
-          <div className="organize-empty">Making the plan…</div>
+          <div className="organize-empty">{t("Making the plan…")}</div>
         ) : items.length === 0 ? (
           <div className="organize-empty">
-            Nothing to move: every file with a workspace is already where the template puts it.
-          </div>
+            {t("Nothing to move: every file with a workspace is already where the template puts it.")}</div>
         ) : (
           visible.slice(0, ROW_LIMIT).map((i) => {
             const off = excluded.has(i.file_id);
             const slash = i.to.lastIndexOf("/");
             return (
               <label key={i.file_id} className={off ? "organize-row off" : "organize-row"}>
-                <Checkbox checked={!off} onCheckedChange={() => toggle(i.file_id)} aria-label={`Include ${i.from}`} />
+                <Checkbox checked={!off} onCheckedChange={() => toggle(i.file_id)} aria-label={t("Include {from}", { from: i.from })} />
                 <span className="mono from" title={shown(i, i.from)}>
                   {shown(i, i.from)}
                 </span>
@@ -259,13 +259,13 @@ export function OrganizePanel({
       </div>
       <div className="organize-foot">
         {visible.length > ROW_LIMIT
-          ? `Showing ${ROW_LIMIT} of ${visible.length} · grouped by workspace`
+          ? t("Showing {ROW_LIMIT} of {v} · grouped by workspace", { ROW_LIMIT, v: visible.length })
           : visible.length > 0
-            ? `${plural(visible.length, "change")} · grouped by workspace`
+            ? t("{changes} · grouped by workspace", { changes: plural(visible.length, "change") })
             : p
-              ? `${plural(p.in_place, "file")} already in place`
+              ? t("{files} already in place", { files: plural(p.in_place, "file") })
               : ""}
-        {excluded.size > 0 && ` · ${excluded.size} left out`}
+        {excluded.size > 0 && t(" · {size} left out", { size: excluded.size })}
       </div>
     </div>
   );
@@ -277,7 +277,7 @@ export function OrganizePanel({
       <div className="organize-template">
         {!hideTemplate && (
           <>
-            <label htmlFor="organize-template">Template</label>
+            <label htmlFor="organize-template">{t("Template")}</label>
             <input
               id="organize-template"
               className="input mono"
@@ -292,7 +292,7 @@ export function OrganizePanel({
               }}
               spellCheck={false}
               autoComplete="off"
-              title="Placeholders: {workspace}, {category}, {year}, {name}"
+              title={t("Placeholders: {workspace}, {category}, {year}, {name}")}
             />
             {saved.length > 0 && (
               <Select
@@ -302,8 +302,8 @@ export function OrganizePanel({
                   setTemplate(pattern);
                 }}
               >
-                <SelectTrigger aria-label="Saved templates" className="organize-template-saved">
-                  <SelectValue placeholder="Saved templates" />
+                <SelectTrigger aria-label={t("Saved templates")} className="organize-template-saved">
+                  <SelectValue placeholder={t("Saved templates")} />
                 </SelectTrigger>
                 <SelectContent>
                   {saved.map((t) => (
@@ -323,8 +323,7 @@ export function OrganizePanel({
             navigate("/rules");
           }}
         >
-          Edit rules
-        </button>
+          {t("Edit rules")}</button>
       </div>
 
       {plan.isError ? (
@@ -334,25 +333,25 @@ export function OrganizePanel({
       ) : (
         <>
           <div className="organize-counts">
-            <Count n={p?.moves} label="files move" accent />
-            <Count n={p?.renames} label={p?.renames === 1 ? "rename" : "renames"} />
-            <Count n={p?.conflicts} label="name conflicts, numbered" warn />
+            <Count n={p?.moves} label={t("files move")} accent />
+            <Count n={p?.renames} label={p?.renames === 1 ? t("rename") : t("renames")} />
+            <Count n={p?.conflicts} label={t("name conflicts, numbered")} warn />
             <Count
               n={p?.unassigned}
-              label="left in place, no workspace"
-              title="Give these files a workspace, or add a rule, to organize them too"
+              label={t("left in place, no workspace")}
+              title={t("Give these files a workspace, or add a rule, to organize them too")}
             />
           </div>
 
           {isTab && items.length > 0 ? (
             <div className="organize-split">
-              <nav className="organize-tree" aria-label="Where files will go">
+              <nav className="organize-tree" aria-label={t("Where files will go")}>
                 <button
                   className={activeDir === null ? "tree-node active" : "tree-node"}
                   aria-pressed={activeDir === null}
                   onClick={() => setDir(null)}
                 >
-                  <span className="ellipsis">All changes</span>
+                  <span className="ellipsis">{t("All changes")}</span>
                   <span className="count">{items.length}</span>
                 </button>
                 {tree.map((n) => (
@@ -368,18 +367,17 @@ export function OrganizePanel({
       )}
 
       <div className="organize-actions">
-        <p>No file is deleted or overwritten. Undo puts the whole batch back.</p>
+        <p>{t("No file is deleted or overwritten. Undo puts the whole batch back.")}</p>
         {!isTab && (
           <button className="btn" onClick={onClose} disabled={apply.isPending}>
-            Cancel
-          </button>
+            {t("Cancel")}</button>
         )}
         <button
           className="btn primary"
           onClick={run}
           disabled={!p || chosen.length === 0 || apply.isPending || plan.isFetching}
         >
-          {apply.isPending ? "Moving…" : `Approve & apply ${changeSummary(chosen)}`}
+          {apply.isPending ? t("Moving…") : t("Approve & apply {chosen}", { chosen: changeSummary(chosen) })}
         </button>
       </div>
     </>
@@ -407,7 +405,7 @@ function TreeItem({
       <div className={active === node.key ? "tree-row active" : "tree-row"} style={{ paddingLeft: 4 + depth * 14 }}>
         <button
           className="tree-chev"
-          aria-label={open ? `Collapse ${node.name}` : `Expand ${node.name}`}
+          aria-label={open ? t("Collapse {name}", { name: node.name }) : t("Expand {name}", { name: node.name })}
           aria-expanded={has ? open : undefined}
           onClick={() => setOpen(!open)}
           disabled={!has}
@@ -433,13 +431,13 @@ function TreeItem({
 
 function note(i: PlanItem, wsName: Map<number, string>) {
   const base = i.numbered
-    ? "Name taken, numbered"
+    ? t("Name taken, numbered")
     : i.change === "move"
-      ? "Move"
+      ? t("Move")
       : i.change === "rename"
-        ? "Rename"
-        : "Move + rename";
-  return i.by_rule ? `${base} · ${wsName.get(i.workspace_id) ?? "rule"}` : base;
+        ? t("Rename")
+        : t("Move + rename");
+  return i.by_rule ? `${base} · ${wsName.get(i.workspace_id) ?? t("rule")}` : base;
 }
 
 function Count({
@@ -479,8 +477,8 @@ function ApplyResult({
   return (
     <>
       <div className="organize-counts two">
-        <Count n={result.done} label={result.done === 1 ? "file moved" : "files moved"} accent />
-        <Count n={result.skipped.length} label="skipped, changed since the plan" warn />
+        <Count n={result.done} label={result.done === 1 ? t("file moved") : t("files moved")} accent />
+        <Count n={result.skipped.length} label={t("skipped, changed since the plan")} warn />
       </div>
       {result.skipped.length > 0 && (
         <div className="organize-table">
@@ -495,10 +493,10 @@ function ApplyResult({
         </div>
       )}
       <div className="organize-actions">
-        <p>Each move is logged. You can also undo this batch later from the folder's History.</p>
+        <p>{t("Each move is logged. You can also undo this batch later from the folder's History.")}</p>
         {result.batches.length > 0 && (
           <button className="btn" onClick={onUndo} disabled={undoing}>
-            {undoing ? "Undoing…" : "Undo"}
+            {undoing ? t("Undoing…") : t("Undo")}
           </button>
         )}
         <button className="btn primary" onClick={onClose} data-autofocus>
@@ -514,5 +512,5 @@ function changeSummary(items: PlanItem[]) {
   const moves = items.filter((i) => i.change !== "rename").length;
   const renames = items.filter((i) => i.change !== "move").length;
   const parts = [moves > 0 && plural(moves, "move"), renames > 0 && plural(renames, "rename")].filter(Boolean);
-  return parts.join(" and ");
+  return parts.join(t(" and "));
 }

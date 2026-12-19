@@ -3,6 +3,7 @@ import { plural } from "../../lib/format";
 import { toast } from "../../lib/toast";
 import { Modal } from "../Modal";
 
+import { t } from "../../i18n";
 /** Confirms forgetting the missing files of a folder and everything under it. */
 export function ForgetFolderDialog({
   rootId,
@@ -20,12 +21,9 @@ export function ForgetFolderDialog({
   const forget = useForgetFolder();
 
   return (
-    <Modal title={`Forget ${plural(missing, "missing file")} in “${name}”?`} onClose={onClose}>
+    <Modal title={t("Forget {files} in “{name}”?", { files: plural(missing, "missing file"), name })} onClose={onClose}>
       <p className="dialog-text">
-        Qorvii drops the files it can&rsquo;t find in this folder and its subfolders now, with their workspace, tags
-        and pins, instead of keeping them in case they come back. Files that are still there stay, and nothing on
-        disk changes.
-      </p>
+        {t("Qorvii drops the files it can’t find in this folder and its subfolders now, with their workspace, tags and pins, instead of keeping them in case they come back. Files that are still there stay, and nothing on disk changes.")}</p>
       {forget.error && (
         <p className="form-error" role="alert">
           {forget.error.message}
@@ -33,8 +31,7 @@ export function ForgetFolderDialog({
       )}
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={onClose} autoFocus>
-          Cancel
-        </button>
+          {t("Cancel")}</button>
         <button
           type="button"
           className="btn danger"
@@ -44,15 +41,14 @@ export function ForgetFolderDialog({
               { rootId, relDir },
               {
                 onSuccess: (n) => {
-                  toast(`Forgot ${plural(n, "file")}`);
+                  toast(t("Forgot {files}", { files: plural(n, "file") }));
                   onClose();
                 },
               },
             )
           }
         >
-          Forget
-        </button>
+          {t("Forget")}</button>
       </div>
     </Modal>
   );

@@ -12,6 +12,7 @@ import { useFileMenu } from "../../components/files/useFileMenu";
 import { Modal } from "../../components/Modal";
 import { FolderIcon, FolderPlusIcon, XIcon } from "../../components/icons";
 
+import { t, tx } from "../../i18n";
 /** The Files tab: linked folders, pinned files, then every file. */
 export function WorkspaceFiles({ ws, onAddFolder }: { ws: Workspace; onAddFolder: () => void }) {
   const menu = useFileMenu();
@@ -24,7 +25,7 @@ export function WorkspaceFiles({ ws, onAddFolder }: { ws: Workspace; onAddFolder
   return (
     <div className="files-tab">
       {linked.data && linked.data.length > 0 && (
-        <div className="folder-cards" role="list" aria-label="Linked folders">
+        <div className="folder-cards" role="list" aria-label={t("Linked folders")}>
           {linked.data.map((l) => (
             <FolderCard
               key={l.id}
@@ -34,8 +35,7 @@ export function WorkspaceFiles({ ws, onAddFolder }: { ws: Workspace; onAddFolder
             />
           ))}
           <button className="folder-card folder-card-add" onClick={onAddFolder}>
-            <FolderPlusIcon size={15} /> Link folder
-          </button>
+            <FolderPlusIcon size={15} /> {" "}{t("Link folder")}</button>
         </div>
       )}
 
@@ -48,11 +48,14 @@ export function WorkspaceFiles({ ws, onAddFolder }: { ws: Workspace; onAddFolder
         openMenu={menu.open}
         empty={
           <>
-            No files in {ws.name} yet.{" "}
-            <button className="link-button" onClick={onAddFolder}>
-              Add a folder
-            </button>{" "}
-            to it, or open a folder from the sidebar and choose Workspace… on its files.
+            {tx("No files in {name} yet. {add} to it, or open a folder from the sidebar and choose Workspace… on its files.", {
+              name: ws.name,
+              add: (
+                <button className="link-button" onClick={onAddFolder}>
+                  {t("Add a folder")}
+                </button>
+              ),
+            })}
           </>
         }
       />
@@ -67,20 +70,20 @@ export function WorkspaceFiles({ ws, onAddFolder }: { ws: Workspace; onAddFolder
 function FolderCard({ link, root, onUnlink }: { link: LinkedFolder; root: Root | undefined; onUnlink: () => void }) {
   const status = useIndexStatus(link.root_id);
   const badge = isBusy(status) ? (
-    <span className="mode-badge busy" aria-label="Indexing">
+    <span className="mode-badge busy" aria-label={t("Indexing")}>
       <span className="spinner" />
     </span>
   ) : root && !root.online ? (
-    <span className="mode-badge offline">Offline</span>
+    <span className="mode-badge offline">{t("Offline")}</span>
   ) : root?.mode === "managed" ? (
-    <span className="mode-badge managed">Managed</span>
+    <span className="mode-badge managed">{t("Managed")}</span>
   ) : root ? (
-    <span className="mode-badge">Index only</span>
+    <span className="mode-badge">{t("Index only")}</span>
   ) : null;
 
   return (
     <div className="folder-card" role="listitem">
-      <Link to={`/folders/${link.root_id}`} className="folder-card-main" title={`Open ${link.path}`}>
+      <Link to={`/folders/${link.root_id}`} className="folder-card-main" title={t("Open {path}", { path: link.path })}>
         <span className="folder-card-top">
           <FolderIcon size={14} />
           <span className="mono ellipsis">{link.display_path}</span>
@@ -90,7 +93,7 @@ function FolderCard({ link, root, onUnlink }: { link: LinkedFolder; root: Root |
           {badge}
         </span>
       </Link>
-      <button className="tag-chip-x" aria-label={`Unlink ${link.display_path}`} title="Unlink from this workspace" onClick={onUnlink}>
+      <button className="tag-chip-x" aria-label={t("Unlink {display_path}", { display_path: link.display_path })} title={t("Unlink from this workspace")} onClick={onUnlink}>
         <XIcon size={11} />
       </button>
     </div>
@@ -100,11 +103,9 @@ function FolderCard({ link, root, onUnlink }: { link: LinkedFolder; root: Root |
 function UnlinkDialog({ link, ws, onClose }: { link: LinkedFolder; ws: Workspace; onClose: () => void }) {
   const unlink = useUnlinkFolder();
   return (
-    <Modal title={`Unlink ${link.display_path}?`} onClose={onClose}>
+    <Modal title={t("Unlink {display_path}?", { display_path: link.display_path })} onClose={onClose}>
       <p className="dialog-text">
-        Its {plural(link.file_count, "file")} leave {ws.name}, and new files there won't join it any
-        more. Files you put in another workspace by hand stay there. Nothing on disk changes.
-      </p>
+        {t("Its {file} leave {name}, and new files there won't join it any more. Files you put in another workspace by hand stay there. Nothing on disk changes.", { file: plural(link.file_count, "file"), name: ws.name })}</p>
       {unlink.error && (
         <p className="form-error" role="alert">
           {unlink.error.message}
@@ -112,8 +113,7 @@ function UnlinkDialog({ link, ws, onClose }: { link: LinkedFolder; ws: Workspace
       )}
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={onClose} autoFocus>
-          Cancel
-        </button>
+          {t("Cancel")}</button>
         <button
           type="button"
           className="btn danger"
@@ -121,14 +121,13 @@ function UnlinkDialog({ link, ws, onClose }: { link: LinkedFolder; ws: Workspace
           onClick={() =>
             unlink.mutate(link.id, {
               onSuccess: () => {
-                toast(`${link.display_path} unlinked`);
+                toast(t("{display_path} unlinked", { display_path: link.display_path }));
                 onClose();
               },
             })
           }
         >
-          Unlink
-        </button>
+          {t("Unlink")}</button>
       </div>
     </Modal>
   );

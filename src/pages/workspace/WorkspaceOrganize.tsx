@@ -6,6 +6,7 @@ import { useSavedTemplate, useTemplates } from "../../lib/organize";
 import { TemplateSelect } from "../../components/organize/TemplateSelect";
 import { OrganizePanel } from "../../components/organize/OrganizePanel";
 
+import { t, tx } from "../../i18n";
 const noop = () => undefined;
 
 /** The Organize tab: the plan for this workspace's files, in the page instead of a modal. */
@@ -21,15 +22,13 @@ export function WorkspaceOrganize({ ws }: { ws: Workspace }) {
   if (roots.data && !hasManaged) {
     return (
       <div className="empty-state">
-        Organize moves files, so it needs a folder in Managed mode that you can reach. Switch a folder to Managed under
-        its Index and mode tab.
-      </div>
+        {t("Organize moves files, so it needs a folder in Managed mode that you can reach. Switch a folder to Managed under its Index and mode tab.")}</div>
     );
   }
   return (
     <div className="organize-tab">
       <div className="workspace-template-pick">
-        <label>Template for this workspace</label>
+        <label>{t("Template for this workspace")}</label>
         <TemplateSelect
           value={ws.template_id}
           onChange={(id) =>
@@ -40,12 +39,12 @@ export function WorkspaceOrganize({ ws }: { ws: Workspace }) {
               },
             )
           }
-          noneLabel="General template"
+          noneLabel={t("General template")}
         />
       </div>
       {pattern && (
         <p className="field-hint">
-          Files here follow <code>{pattern}</code>. A rule with its own template still comes first.
+          {tx("Files here follow {pattern}. A rule with its own template still comes first.", { pattern: <code>{pattern}</code> })}
         </p>
       )}
       <OrganizePanel scope={{ workspace_id: ws.id }} title={ws.name} variant="tab" hideTemplate onClose={noop} />

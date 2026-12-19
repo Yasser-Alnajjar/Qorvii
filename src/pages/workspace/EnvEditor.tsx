@@ -4,6 +4,7 @@ import { useUpdateWorkspace } from "../../lib/queries";
 import { ENV_KEY_RE, parseDotenv } from "../../lib/workspace";
 import { PlusIcon, XIcon } from "../../components/icons";
 
+import { t, tx } from "../../i18n";
 type Row = EnvVar & { rid: number };
 
 let nextRid = 1;
@@ -23,9 +24,9 @@ function rowErrors(rows: Row[]): Map<number, string> {
   for (const r of rows) {
     const key = r.key.trim();
     if (key === "" && r.value === "") continue;
-    if (key === "") errors.set(r.rid, "Needs a name");
-    else if (!ENV_KEY_RE.test(key)) errors.set(r.rid, "Use letters, digits and _, not starting with a digit");
-    else if (seen.has(key)) errors.set(r.rid, `${key} is already set above`);
+    if (key === "") errors.set(r.rid, t("Needs a name"));
+    else if (!ENV_KEY_RE.test(key)) errors.set(r.rid, t("Use letters, digits and _, not starting with a digit"));
+    else if (seen.has(key)) errors.set(r.rid, t("{key} is already set above", { key }));
     seen.add(key);
   }
   return errors;
@@ -101,18 +102,16 @@ export function EnvEditor({ ws }: { ws: Workspace }) {
   return (
     <section className="env-editor" aria-labelledby="env-title" onKeyDown={onKeyDown}>
       <div className="env-intro">
-        <h2 id="env-title">Environment variables</h2>
+        <h2 id="env-title">{t("Environment variables")}</h2>
         <p className="muted">
-          Scripts in this workspace get these as environment variables. Values are stored as plain
-          text, so keep passwords and tokens for secrets in the keychain (M6). Paste a <span className="mono">.env</span>{" "}
-          file into a name field to add many at once.
+          {tx("Scripts in this workspace get these as environment variables. Values are stored as plain text, so keep passwords and tokens for secrets in the keychain (M6). Paste a {env} file into a name field to add many at once.", { env: <span className="mono">.env</span> })}
         </p>
       </div>
 
       <div className="env-table" ref={listRef}>
         <div className="env-head" aria-hidden="true">
-          <span>Name</span>
-          <span>Value</span>
+          <span>{t("Name")}</span>
+          <span>{t("Value")}</span>
           <span />
         </div>
         {rows.map((r, i) => {
@@ -124,7 +123,7 @@ export function EnvEditor({ ws }: { ws: Workspace }) {
                 className="input mono"
                 value={r.key}
                 placeholder={i === 0 ? "API_URL" : "NAME"}
-                aria-label={`Name of variable ${i + 1}`}
+                aria-label={t("Name of variable {v}", { v: i + 1 })}
                 aria-invalid={!!err}
                 spellCheck={false}
                 autoComplete="off"
@@ -135,8 +134,8 @@ export function EnvEditor({ ws }: { ws: Workspace }) {
               <input
                 className="input mono"
                 value={r.value}
-                placeholder={i === 0 ? "https://staging.example.com" : "value"}
-                aria-label={`Value of ${r.key.trim() || `variable ${i + 1}`}`}
+                placeholder={i === 0 ? "https://staging.example.com" : t("value")}
+                aria-label={t("Value of {name}", { name: r.key.trim() || t("variable {n}", { n: i + 1 }) })}
                 spellCheck={false}
                 autoComplete="off"
                 autoCapitalize="off"
@@ -150,8 +149,8 @@ export function EnvEditor({ ws }: { ws: Workspace }) {
               />
               <button
                 className="icon-button"
-                aria-label={`Remove ${r.key.trim() || `variable ${i + 1}`}`}
-                title="Remove"
+                aria-label={t("Remove {name}", { name: r.key.trim() || t("variable {n}", { n: i + 1 }) })}
+                title={t("Remove")}
                 onClick={() => remove(r.rid)}
               >
                 <XIcon size={14} />
@@ -165,8 +164,7 @@ export function EnvEditor({ ws }: { ws: Workspace }) {
       <div className="env-actions">
         <button className="btn" onClick={addRow}>
           <PlusIcon size={14} />
-          Add variable
-        </button>
+          {t("Add variable")}</button>
         {update.error && (
           <p className="form-error" role="alert">
             {update.error.message}
@@ -175,15 +173,13 @@ export function EnvEditor({ ws }: { ws: Workspace }) {
         <span className="spacer" />
         {dirty && (
           <>
-            <span className="muted small">Unsaved changes</span>
+            <span className="muted small">{t("Unsaved changes")}</span>
             <button className="btn" onClick={discard} disabled={update.isPending}>
-              Discard
-            </button>
+              {t("Discard")}</button>
           </>
         )}
         <button className="btn primary" onClick={save} disabled={!canSave}>
-          Save
-        </button>
+          {t("Save")}</button>
       </div>
     </section>
   );

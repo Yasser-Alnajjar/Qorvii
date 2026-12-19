@@ -4,6 +4,7 @@ import { plural } from "../../lib/format";
 import { useCreateTemplate, useDeleteTemplate, useTemplates, useUpdateTemplate } from "../../lib/organize";
 import { PencilIcon, TrashIcon } from "../icons";
 
+import { t, tx } from "../../i18n";
 const EMPTY: TemplateInput = { name: "", pattern: "" };
 
 /** Named templates: make one once, then pick it on a rule or a workspace. */
@@ -13,26 +14,30 @@ export function TemplateLibrary() {
 
   return (
     <section className="template-library" aria-labelledby="template-library-title">
-      <h2 id="template-library-title">Templates</h2>
+      <h2 id="template-library-title">{t("Templates")}</h2>
       <p className="field-hint">
-        A template says where files go. Use <code>{"{workspace}"}</code>, <code>{"{category}"}</code>,{" "}
-        <code>{"{year}"}</code> and <code>{"{name}"}</code>, ending with <code>{"{name}"}</code>. A rule's template wins
-        over its workspace's, and that wins over the general one in the Organize panel.
+        {tx("A template says where files go. Use {workspace}, {category}, {year} and {name}, ending with {name2}. A rule's template wins over its workspace's, and that wins over the general one in the Organize panel.", {
+          workspace: <code>{"{workspace}"}</code>,
+          category: <code>{"{category}"}</code>,
+          year: <code>{"{year}"}</code>,
+          name: <code>{"{name}"}</code>,
+          name2: <code>{"{name}"}</code>,
+        })}
       </p>
-      <TemplateForm key="new" initial={EMPTY} submitLabel="Add template" />
+      <TemplateForm key="new" initial={EMPTY} submitLabel={t("Add template")} />
       {templates.isError ? (
         <p className="form-error">{templates.error.message}</p>
       ) : templates.data && templates.data.length === 0 ? (
-        <div className="empty-state">No templates yet.</div>
+        <div className="empty-state">{t("No templates yet.")}</div>
       ) : (
         <ul className="rule-list">
-          {(templates.data ?? []).map((t) =>
-            editing === t.id ? (
-              <li key={t.id}>
-                <TemplateForm initial={t} id={t.id} submitLabel="Save" onDone={() => setEditing(null)} />
+          {(templates.data ?? []).map((tpl) =>
+            editing === tpl.id ? (
+              <li key={tpl.id}>
+                <TemplateForm initial={tpl} id={tpl.id} submitLabel={t("Save")} onDone={() => setEditing(null)} />
               </li>
             ) : (
-              <TemplateRow key={t.id} template={t} onEdit={() => setEditing(t.id)} />
+              <TemplateRow key={tpl.id} template={tpl} onEdit={() => setEditing(tpl.id)} />
             ),
           )}
         </ul>
@@ -41,21 +46,21 @@ export function TemplateLibrary() {
   );
 }
 
-function TemplateRow({ template: t, onEdit }: { template: SavedTemplate; onEdit: () => void }) {
+function TemplateRow({ template: tpl, onEdit }: { template: SavedTemplate; onEdit: () => void }) {
   const del = useDeleteTemplate();
   return (
     <li className="rule-row">
-      <strong className="template-name">{t.name}</strong>
-      <code className="rule-pattern">{t.pattern}</code>
-      <span className="muted rule-priority">{t.used_by > 0 ? `Used ${plural(t.used_by, "time")}` : "Not used"}</span>
-      <button className="icon-button" aria-label={`Edit template ${t.name}`} onClick={onEdit}>
+      <strong className="template-name">{tpl.name}</strong>
+      <code className="rule-pattern">{tpl.pattern}</code>
+      <span className="muted rule-priority">{tpl.used_by > 0 ? t("Used {times}", { times: plural(tpl.used_by, "time") }) : t("Not used")}</span>
+      <button className="icon-button" aria-label={t("Edit template {name}", { name: tpl.name })} onClick={onEdit}>
         <PencilIcon size={14} />
       </button>
       <button
         className="icon-button"
-        aria-label={`Delete template ${t.name}`}
-        title={t.used_by > 0 ? "Rules and workspaces using it go back to the general template" : undefined}
-        onClick={() => del.mutate(t.id)}
+        aria-label={t("Delete template {name}", { name: tpl.name })}
+        title={tpl.used_by > 0 ? t("Rules and workspaces using it go back to the general template") : undefined}
+        onClick={() => del.mutate(tpl.id)}
         disabled={del.isPending}
       >
         <TrashIcon size={14} />
@@ -98,16 +103,16 @@ function TemplateForm({
     <form className="template-form" onSubmit={submit}>
       <input
         className="input"
-        aria-label="Template name"
-        placeholder="Invoices by year"
+        aria-label={t("Template name")}
+        placeholder={t("Invoices by year")}
         value={v.name}
         onChange={(e) => setV({ ...v, name: e.target.value })}
         autoComplete="off"
       />
       <input
         className="input mono"
-        aria-label="Template"
-        placeholder="{workspace}/Invoices/{year}/{name}"
+        aria-label={t("Template")}
+        placeholder={t("{workspace}/Invoices/{year}/{name}")}
         value={v.pattern}
         onChange={(e) => setV({ ...v, pattern: e.target.value })}
         spellCheck={false}
@@ -115,8 +120,7 @@ function TemplateForm({
       />
       {onDone && (
         <button type="button" className="btn" onClick={onDone}>
-          Cancel
-        </button>
+          {t("Cancel")}</button>
       )}
       <button type="submit" className="btn primary" disabled={!v.name.trim() || !v.pattern.trim() || pending}>
         {submitLabel}

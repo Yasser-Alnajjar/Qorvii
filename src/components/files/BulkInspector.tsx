@@ -15,6 +15,7 @@ import { toast } from "../../lib/toast";
 import { Modal } from "../Modal";
 import { PinIcon, XIcon } from "../icons";
 
+import { t, tx } from "../../i18n";
 const PREVIEW = 6;
 
 /** What can be done to several selected files at once. Nothing here touches the disk. */
@@ -27,17 +28,17 @@ export function BulkInspector({ files, onClose }: { files: FileRow[]; onClose: (
     pin.mutate(
       { ids, pinned },
       {
-        onSuccess: () => toast(`${pinned ? "Pinned" : "Unpinned"} ${plural(ids.length, "file")}`),
+        onSuccess: () => toast(t(pinned ? "Pinned {files}" : "Unpinned {files}", { files: plural(ids.length, "file") })),
         onError: fail,
       },
     );
   }
 
   return (
-    <aside className="file-inspector" aria-label={`${files.length} files selected`}>
+    <aside className="file-inspector" aria-label={t("{file} selected", { file: plural(files.length, "file") })}>
       <header className="fi-head">
-        <h2 className="fi-name">{plural(files.length, "file")} selected</h2>
-        <button className="icon-button" onClick={onClose} aria-label="Clear selection" title="Clear selection (Esc)">
+        <h2 className="fi-name">{t("{file} selected", { file: plural(files.length, "file") })}</h2>
+        <button className="icon-button" onClick={onClose} aria-label={t("Clear selection")} title={t("Clear selection (Esc)")}>
           <XIcon size={15} />
         </button>
       </header>
@@ -51,24 +52,20 @@ export function BulkInspector({ files, onClose }: { files: FileRow[]; onClose: (
             </span>
           </li>
         ))}
-        {files.length > PREVIEW && <li className="muted">and {files.length - PREVIEW} more</li>}
+        {files.length > PREVIEW && <li className="muted">{t("and {n} more", { n: files.length - PREVIEW })}</li>}
       </ul>
 
       <div className="fi-actions">
         <button className="btn" onClick={() => setPinned(true)} disabled={pin.isPending}>
-          <PinIcon size={13} /> Pin all
-        </button>
+          <PinIcon size={13} /> {" "}{t("Pin all")}</button>
         <button className="btn" onClick={() => setPinned(false)} disabled={pin.isPending}>
-          Unpin all
-        </button>
+          {t("Unpin all")}</button>
         <button className="btn" onClick={() => setDialog("workspace")}>
-          Workspace…
-        </button>
+          {t("Workspace…")}</button>
         <button className="btn" onClick={() => setDialog("tags")}>
-          Tags…
-        </button>
+          {t("Tags…")}</button>
       </div>
-      <p className="muted small">Ctrl/⌘-click adds or removes a file. Shift-click selects a range.</p>
+      <p className="muted small">{t("Ctrl/⌘-click adds or removes a file. Shift-click selects a range.")}</p>
 
       {dialog === "workspace" && <BulkWorkspaceDialog files={files} onClose={() => setDialog(null)} />}
       {dialog === "tags" && <BulkTagsDialog files={files} onClose={() => setDialog(null)} />}
@@ -86,23 +83,23 @@ function BulkWorkspaceDialog({ files, onClose }: { files: FileRow[]; onClose: ()
   const options = workspaces.filter((w) => !w.archived || inUse.has(w.id));
 
   return (
-    <Modal title="Workspace" onClose={onClose}>
+    <Modal title={t("Workspace")} onClose={onClose}>
       <p className="dialog-text">
-        For <strong>{plural(files.length, "file")}</strong>
+        {t("For")}{" "}{" "}<strong>{plural(files.length, "file")}</strong>
       </p>
-      <div className="choice-list" role="radiogroup" aria-label="Workspace">
+      <div className="choice-list" role="radiogroup" aria-label={t("Workspace")}>
         {options.map((w) => (
           <label key={w.id} className="choice">
             <input type="radio" name={name} checked={choice === w.id} onChange={() => setChoice(w.id)} />
             <span className="ws-dot" style={{ background: w.color ?? "var(--muted)" }} />
             <span className="choice-label">{w.name}</span>
-            {w.archived && <span className="muted small">Archived</span>}
+            {w.archived && <span className="muted small">{t("Archived")}</span>}
           </label>
         ))}
         <label className="choice">
           <input type="radio" name={name} checked={choice === null} onChange={() => setChoice(null)} />
           <span className="ws-dot hollow" />
-          <span className="choice-label muted">No workspace</span>
+          <span className="choice-label muted">{t("No workspace")}</span>
         </label>
       </div>
       {assign.error && (
@@ -112,8 +109,7 @@ function BulkWorkspaceDialog({ files, onClose }: { files: FileRow[]; onClose: ()
       )}
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={onClose}>
-          Cancel
-        </button>
+          {t("Cancel")}</button>
         <button
           type="button"
           className="btn primary"
@@ -123,15 +119,14 @@ function BulkWorkspaceDialog({ files, onClose }: { files: FileRow[]; onClose: ()
               { ids: files.map((f) => f.id), workspaceId: choice ?? null },
               {
                 onSuccess: (n) => {
-                  toast(`${plural(n, "file")} updated`);
+                  toast(t("{files} updated", { files: plural(n, "file") }));
                   onClose();
                 },
               },
             )
           }
         >
-          Save
-        </button>
+          {t("Save")}</button>
       </div>
     </Modal>
   );
@@ -172,28 +167,27 @@ function BulkTagsDialog({ files, onClose }: { files: FileRow[]; onClose: () => v
   }
 
   return (
-    <Modal title="Tags" onClose={onClose}>
+    <Modal title={t("Tags")} onClose={onClose}>
       <p className="dialog-text">
-        For <strong>{plural(files.length, "file")}</strong>. Adding puts the tag on all of them; ✕ takes it off all of
-        them.
+        {tx("For {files}. Adding puts the tag on all of them; ✕ takes it off all of them.", { files: <strong>{plural(files.length, "file")}</strong> })}
       </p>
       <div className="tag-editor">
-        {tags.length === 0 && <span className="muted small">No tags yet</span>}
-        {tags.map(([t, n]) => (
-          <span key={t} className="tag-chip" title={n === files.length ? "On every selected file" : `On ${n} of ${files.length}`}>
-            {t}
+        {tags.length === 0 && <span className="muted small">{t("No tags yet")}</span>}
+        {tags.map(([tag, n]) => (
+          <span key={tag} className="tag-chip" title={n === files.length ? t("On every selected file") : t("On {n} of {total}", { n, total: files.length })}>
+            {tag}
             {n < files.length && <span className="muted"> {n}/{files.length}</span>}
             <button
               className="tag-chip-x"
-              aria-label={`Remove tag ${t} from all`}
+              aria-label={t("Remove tag {tag} from all", { tag })}
               disabled={remove.isPending}
               onClick={() =>
                 remove.mutate(
-                  { ids, name: t },
+                  { ids, name: tag },
                   {
                     onSuccess: () => {
-                      setRemoved((r) => [...r, t]);
-                      setAdded((a) => a.filter((x) => x !== t));
+                      setRemoved((r) => [...r, tag]);
+                      setAdded((a) => a.filter((x) => x !== tag));
                     },
                   },
                 )
@@ -212,11 +206,11 @@ function BulkTagsDialog({ files, onClose }: { files: FileRow[]; onClose: () => v
             add.reset();
             setDraft(e.target.value);
           }}
-          placeholder="Add a tag to all and press Enter"
+          placeholder={t("Add a tag to all and press Enter")}
           maxLength={40}
           list={listId}
           autoFocus
-          aria-label="New tag"
+          aria-label={t("New tag")}
         />
         <datalist id={listId}>
           {(all.data ?? []).map((t) => (
@@ -224,8 +218,7 @@ function BulkTagsDialog({ files, onClose }: { files: FileRow[]; onClose: () => v
           ))}
         </datalist>
         <button className="btn" type="submit" disabled={!draft.trim() || add.isPending}>
-          Add
-        </button>
+          {t("Add")}</button>
       </form>
       {error && (
         <p className="form-error" role="alert">
@@ -234,8 +227,7 @@ function BulkTagsDialog({ files, onClose }: { files: FileRow[]; onClose: () => v
       )}
       <div className="dialog-actions">
         <button type="button" className="btn primary" onClick={onClose}>
-          Done
-        </button>
+          {t("Done")}</button>
       </div>
     </Modal>
   );

@@ -382,7 +382,8 @@
   align-items: center;
   gap: 12px;
   max-width: min(560px, calc(100vw - 48px));
-  padding: 8px 10px 8px 14px;
+  padding-block: 8px 8px;
+  padding-inline: 14px 10px;
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   background: var(--bg);
@@ -461,7 +462,7 @@
   background: none;
   color: var(--ink);
   font-size: 13px;
-  text-align: left;
+  text-align: start;
 }
 
 .tree-node:hover {
@@ -475,7 +476,7 @@
 }
 
 .tree-node .count {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--muted);
   font-size: 12px;
   font-weight: 400;

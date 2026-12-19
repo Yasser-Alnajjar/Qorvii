@@ -13,6 +13,7 @@ import { IgnoreEditor } from "../components/IgnoreEditor";
 import { AiToolsCard } from "../components/AiToolsCard";
 import { startTour } from "../lib/tour";
 
+import { t, setLangPref, useLangPref, type LangPref } from "../i18n";
 const DEFAULT_SHORTCUT = "CommandOrControl+Shift+K";
 
 function useSettings() {
@@ -29,7 +30,7 @@ function useSaveSettings() {
 
 /** `CommandOrControl+Shift+K` as this computer shows it: ⌘⇧K or Ctrl+Shift+K. */
 function shortcutLabel(s: string) {
-  if (!s) return "Off";
+  if (!s) return t("Off");
   const parts = s.split("+");
   if (!isMac) return parts.map((p) => (/^(CommandOrControl|CmdOrCtrl)$/i.test(p) ? "Ctrl" : p)).join("+");
   const sym: Record<string, string> = {
@@ -71,8 +72,8 @@ export function SettingsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>Settings</h1>
-        <p>Saved on this computer only.</p>
+        <h1>{t("Settings")}</h1>
+        <p>{t("Saved on this computer only.")}</p>
       </header>
       <div className="page-body folder-body settings-body">
         <Appearance />
@@ -83,20 +84,20 @@ export function SettingsPage() {
           <>
             <ShortcutCard current={settings.data.global_shortcut} />
             <NumberCard
-              title="Missing files"
-              intro="When a file disappears, Qorvii keeps its workspace, tags and notes for a while in case it comes back, such as an unplugged disk or a sync that hasn't finished."
-              label="Keep for"
-              unit="days"
+              title={t("Missing files")}
+              intro={t("When a file disappears, Qorvii keeps its workspace, tags and notes for a while in case it comes back, such as an unplugged disk or a sync that hasn't finished.")}
+              label={t("Keep for")}
+              unit={t("days")}
               value={settings.data.missing_days}
               min={1}
               max={3650}
               toPatch={(n) => ({ missing_days: n })}
             />
             <NumberCard
-              title="Scripts"
-              intro="A run that goes on longer than this is stopped, along with anything it started. 0 means no limit."
-              label="Stop after"
-              unit="minutes"
+              title={t("Scripts")}
+              intro={t("A run that goes on longer than this is stopped, along with anything it started. 0 means no limit.")}
+              label={t("Stop after")}
+              unit={t("minutes")}
               value={Math.round(settings.data.script_timeout_secs / 60)}
               min={0}
               max={7 * 24 * 60}
@@ -106,27 +107,23 @@ export function SettingsPage() {
         ) : null}
         <AiToolsCard />
         <section className="card">
-          <h2>Organize</h2>
+          <h2>{t("Organize")}</h2>
           <p className="card-intro">
-            Rules give files a workspace and a category when Organize plans where they go.
-          </p>
+            {t("Rules give files a workspace and a category when Organize plans where they go.")}</p>
           <Link className="btn" to="/rules">
-            Edit rules
-          </Link>
+            {t("Edit rules")}</Link>
         </section>
         <IgnoreEditor />
         <section className="card">
-          <h2>Getting started</h2>
+          <h2>{t("Getting started")}</h2>
           <p className="card-intro">
-            A short tour of the window, step by step: adding a folder, workspaces, search, tasks and notes.
-          </p>
+            {t("A short tour of the window, step by step: adding a folder, workspaces, search, tasks and notes.")}</p>
           <button className="btn" onClick={startTour}>
-            Replay the tour
-          </button>
+            {t("Replay the tour")}</button>
         </section>
         {info.data && (
           <p className="muted settings-about">
-            Qorvii {info.data.version} · schema {info.data.schema_version} ·{" "}
+            {t("Qorvii")}{" "}{info.data.version} {" "}{t("· schema")}{" "}{info.data.schema_version} ·{" "}
             <span className="mono">{info.data.db_path}</span>
           </p>
         )}
@@ -136,20 +133,28 @@ export function SettingsPage() {
 }
 
 const THEMES: { value: ThemePref; label: string }[] = [
-  { value: "light", label: "Light" },
-  { value: "system", label: "System" },
-  { value: "dark", label: "Dark" },
+  { value: "light", label: t("Light") },
+  { value: "system", label: t("System") },
+  { value: "dark", label: t("Dark") },
+];
+
+// Each language is named in itself, so it can be found whatever the app shows now.
+const LANGUAGES: { value: LangPref; label: string }[] = [
+  { value: "system", label: t("System") },
+  { value: "en", label: "English" },
+  { value: "ar", label: "العربية" },
 ];
 
 function Appearance() {
   const [theme, setTheme] = useThemePref();
+  const lang = useLangPref();
   const current = activeTheme(useThemes());
   return (
     <section className="card">
-      <h2>Appearance</h2>
+      <h2>{t("Appearance")}</h2>
       <div className="settings-row">
-        <span className="settings-label">Mode</span>
-        <div className="segmented" role="radiogroup" aria-label="Mode">
+        <span className="settings-label">{t("Mode")}</span>
+        <div className="segmented" role="radiogroup" aria-label={t("Mode")}>
           {THEMES.map((t) => (
             <button
               key={t.value}
@@ -164,16 +169,31 @@ function Appearance() {
         </div>
       </div>
       <div className="settings-row">
-        <span className="settings-label">Theme</span>
+        <span className="settings-label">{t("Language")}</span>
+        <div className="segmented" role="radiogroup" aria-label={t("Language")}>
+          {LANGUAGES.map((l) => (
+            <button
+              key={l.value}
+              role="radio"
+              aria-checked={lang === l.value}
+              className={lang === l.value ? "active" : undefined}
+              onClick={() => lang !== l.value && setLangPref(l.value)}
+            >
+              {l.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="settings-row">
+        <span className="settings-label">{t("Theme")}</span>
         <span className="theme-chip">
           {[current.colors.bg, current.colors.side, current.colors.accent].map((c) => (
             <i key={c} style={{ background: c }} />
           ))}
-          {current.name}
+          {t(current.name)}
         </span>
         <Link className="btn" to="/settings/theme">
-          Choose or edit themes
-        </Link>
+          {t("Choose or edit themes")}</Link>
       </div>
     </section>
   );
@@ -187,15 +207,15 @@ function ShortcutCard({ current }: { current: string }) {
     save.mutate(
       { global_shortcut: s },
       {
-        onSuccess: (r) => toast(r.global_shortcut ? `Search opens with ${shortcutLabel(r.global_shortcut)}` : "Shortcut turned off"),
+        onSuccess: (r) => toast(r.global_shortcut ? t("Search opens with {global_shortcut}", { global_shortcut: shortcutLabel(r.global_shortcut) }) : t("Shortcut turned off")),
       },
     );
 
   return (
     <section className="card">
-      <h2>Search shortcut</h2>
+      <h2>{t("Search shortcut")}</h2>
       <p className="card-intro">
-        Opens Qorvii with search ready from any app. Inside Qorvii, {isMac ? "⌘K" : "Ctrl+K"} always works.
+        {t("Opens Qorvii with search ready from any app. Inside Qorvii, {key} always works.", { key: isMac ? "⌘K" : "Ctrl+K" })}
       </p>
       <div className="settings-row">
         <button
@@ -215,19 +235,17 @@ function ShortcutCard({ current }: { current: string }) {
               if (acc !== current) set(acc);
             }
           }}
-          aria-label="Search shortcut. Click, then press the keys."
+          aria-label={t("Search shortcut. Click, then press the keys.")}
         >
-          {recording ? "Press the keys…" : <kbd>{shortcutLabel(current)}</kbd>}
+          {recording ? t("Press the keys…") : <kbd>{shortcutLabel(current)}</kbd>}
         </button>
         {current !== DEFAULT_SHORTCUT && (
           <button className="btn" onClick={() => set(DEFAULT_SHORTCUT)} disabled={save.isPending}>
-            Use {shortcutLabel(DEFAULT_SHORTCUT)}
-          </button>
+            {t("Use {DEFAULT_SHORTCUT}", { DEFAULT_SHORTCUT: shortcutLabel(DEFAULT_SHORTCUT) })}</button>
         )}
         {current && (
           <button className="btn" onClick={() => set("")} disabled={save.isPending}>
-            Turn off
-          </button>
+            {t("Turn off")}</button>
         )}
       </div>
       {save.error && (
@@ -273,7 +291,7 @@ function NumberCard({
     save.mutate(toPatch(n), {
       onSuccess: () => {
         setDraft(null);
-        toast(`${title}: saved`);
+        toast(t("{title}: saved", { title }));
       },
     });
   }
@@ -304,8 +322,7 @@ function NumberCard({
       </label>
       {!valid && (
         <p className="form-error">
-          Use a whole number from {min} to {max}.
-        </p>
+          {t("Use a whole number from {min} to {max}.", { min, max })}</p>
       )}
       {save.error && <p className="form-error">{save.error.message}</p>}
     </section>
@@ -315,29 +332,28 @@ function NumberCard({
 function DeadlineAlerts() {
   const [prefs, setPrefs] = useAlertPrefs();
   const options = Array.from({ length: MAX_LEAD_DAYS + 1 }, (_, i) => i);
-  const label = (n: number) => (n === 0 ? "On the day it's due" : n === 1 ? "1 day before" : `${n} days before`);
+  const label = (n: number) => (n === 0 ? t("On the day it's due") : n === 1 ? t("1 day before") : t("{n} days before", { n }));
   return (
     <section className="card">
-      <h2>Deadline alerts</h2>
+      <h2>{t("Deadline alerts")}</h2>
       <p className="card-intro">
-        Get a notification when an open task is nearly due. A task with a time alerts once before that time and once when it arrives. A task with only a date alerts once a day. Overdue tasks are included.
-      </p>
+        {t("Get a notification when an open task is nearly due. A task with a time alerts once before that time and once when it arrives. A task with only a date alerts once a day. Overdue tasks are included.")}</p>
       <div className="settings-row">
-        <span className="settings-label">Alerts</span>
+        <span className="settings-label">{t("Alerts")}</span>
         <Switch
           checked={prefs.enabled}
           onCheckedChange={(enabled) => setPrefs({ enabled })}
-          aria-label="Deadline alerts"
+          aria-label={t("Deadline alerts")}
         />
       </div>
       <div className="settings-row">
-        <span className="settings-label">Timed tasks</span>
+        <span className="settings-label">{t("Timed tasks")}</span>
         <Select
           value={String(prefs.leadMinutes)}
           onValueChange={(v) => setPrefs({ leadMinutes: Number(v) })}
           disabled={!prefs.enabled}
         >
-          <SelectTrigger className="w-48" aria-label="How long before a task's time to alert">
+          <SelectTrigger className="w-48" aria-label={t("How long before a task's time to alert")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -350,13 +366,13 @@ function DeadlineAlerts() {
         </Select>
       </div>
       <div className="settings-row">
-        <span className="settings-label">Date only</span>
+        <span className="settings-label">{t("Date only")}</span>
         <Select
           value={String(prefs.leadDays)}
           onValueChange={(v) => setPrefs({ leadDays: Number(v) })}
           disabled={!prefs.enabled}
         >
-          <SelectTrigger className="w-48" aria-label="When to start alerting">
+          <SelectTrigger className="w-48" aria-label={t("When to start alerting")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

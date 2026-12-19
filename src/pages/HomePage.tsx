@@ -8,10 +8,11 @@ import { useRoots, useWorkspaces } from "../lib/queries";
 import { useScripts } from "../lib/scripts";
 import { compareTasks, PRIORITY_LABELS, STATUS_LABELS, useTasks } from "../lib/tasks";
 
+import { t, locale } from "../i18n";
 function greeting(h = new Date().getHours()) {
-  if (h < 12) return "Good morning";
-  if (h < 18) return "Good afternoon";
-  return "Good evening";
+  if (h < 12) return t("Good morning");
+  if (h < 18) return t("Good afternoon");
+  return t("Good evening");
 }
 
 /** Today as `YYYY-MM-DD` in local time, to compare with task due dates. */
@@ -22,19 +23,19 @@ function todayKey(d = new Date()) {
 
 function formatDue(due: string, today: string, time: string | null) {
   if (time) return formatDueAt(due, time);
-  if (due === today) return "Today";
+  if (due === today) return t("Today");
   const d = new Date(`${due}T00:00:00`);
-  return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return d.toLocaleDateString(locale(), { day: "numeric", month: "short" });
 }
 
 const RUN_LABELS: Record<RunStatus, string> = {
-  running: "Running",
-  ok: "Succeeded",
-  failed: "Failed",
-  stopped: "Stopped",
-  timeout: "Timed out",
-  error: "Error",
-  interrupted: "Interrupted",
+  running: t("Running"),
+  ok: t("Succeeded"),
+  failed: t("Failed"),
+  stopped: t("Stopped"),
+  timeout: t("Timed out"),
+  error: t("Error"),
+  interrupted: t("Interrupted"),
 };
 
 /** A read-only overview: what's open, what's indexed, what ran lately. */
@@ -69,31 +70,29 @@ export function HomePage() {
       <header className="page-header">
         <h1>{greeting()}</h1>
         <p>
-          {new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
+          {new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}
         </p>
       </header>
 
       <div className="page-body home">
         <dl className="home-stats">
-          <Stat label="Open tasks" value={open.length} note={overdue ? `${overdue} overdue` : undefined} warn={!!overdue} />
-          <Stat label="Workspaces" value={active.length} note={workspaces.length > active.length ? `${workspaces.length - active.length} archived` : undefined} />
-          <Stat label="Folders" value={roots.length} note={offline ? `${offline} offline` : undefined} warn={!!offline} />
-          <Stat label="Files indexed" value={files} note={formatBytes(size)} />
-          <Stat label="Pinned" value={pins.length} />
-          <Stat label="Scripts" value={scripts.length} />
+          <Stat label={t("Open tasks")} value={open.length} note={overdue ? t("{overdue} overdue", { overdue }) : undefined} warn={!!overdue} />
+          <Stat label={t("Workspaces")} value={active.length} note={workspaces.length > active.length ? t("{v} archived", { v: workspaces.length - active.length }) : undefined} />
+          <Stat label={t("Folders")} value={roots.length} note={offline ? t("{offline} offline", { offline }) : undefined} warn={!!offline} />
+          <Stat label={t("Files indexed")} value={files} note={formatBytes(size)} />
+          <Stat label={t("Pinned")} value={pins.length} />
+          <Stat label={t("Scripts")} value={scripts.length} />
         </dl>
 
         <div className="home-grid">
           <section className="card home-card">
             <div className="home-card-head">
-              <h2>Up next</h2>
+              <h2>{t("Up next")}</h2>
               <Link to="/tasks" className="home-more">
-                All tasks
-              </Link>
+                {t("All tasks")}</Link>
             </div>
             <p className="home-sub">
-              {inProgress} in progress · {dueToday} due today · {overdue} overdue
-            </p>
+              {t("{inProgress} in progress · {dueToday} due today · {overdue} overdue", { inProgress, dueToday, overdue })}</p>
             {upNext.length ? (
               <ul className="home-list">
                 {upNext.map((t) => (
@@ -101,13 +100,13 @@ export function HomePage() {
                 ))}
               </ul>
             ) : (
-              <p className="home-empty">Nothing open. Enjoy the quiet.</p>
+              <p className="home-empty">{t("Nothing open. Enjoy the quiet.")}</p>
             )}
           </section>
 
           <section className="card home-card">
             <div className="home-card-head">
-              <h2>Workspaces</h2>
+              <h2>{t("Workspaces")}</h2>
             </div>
             {active.length ? (
               <ul className="home-list">
@@ -124,20 +123,20 @@ export function HomePage() {
                 ))}
               </ul>
             ) : (
-              <p className="home-empty">No workspaces yet.</p>
+              <p className="home-empty">{t("No workspaces yet.")}</p>
             )}
           </section>
 
           <section className="card home-card">
             <div className="home-card-head">
-              <h2>Folders</h2>
+              <h2>{t("Folders")}</h2>
             </div>
             {roots.length ? (
               <ul className="home-list">
                 {roots.map((r) => (
                   <li key={r.id}>
                     <Link to={`/folders/${r.id}`} className="home-row">
-                      <span className={r.online ? "home-status ok" : "home-status off"} title={r.online ? "Online" : "Offline"} />
+                      <span className={r.online ? "home-status ok" : "home-status off"} title={r.online ? t("Online") : t("Offline")} />
                       <span className="home-row-main">
                         <span className="ellipsis">{r.name}</span>
                         <span className="home-row-path mono ellipsis">{r.display_path}</span>
@@ -146,23 +145,22 @@ export function HomePage() {
                         <span>
                           {plural(r.file_count, "file")} · {formatBytes(r.total_size)}
                         </span>
-                        <span>{r.last_scan_at ? `Scanned ${timeAgo(r.last_scan_at)}` : "Not scanned yet"}</span>
+                        <span>{r.last_scan_at ? t("Scanned {last_scan_at}", { last_scan_at: timeAgo(r.last_scan_at) }) : t("Not scanned yet")}</span>
                       </span>
                     </Link>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="home-empty">No folders added yet.</p>
+              <p className="home-empty">{t("No folders added yet.")}</p>
             )}
           </section>
 
           <section className="card home-card">
             <div className="home-card-head">
-              <h2>Recent runs</h2>
+              <h2>{t("Recent runs")}</h2>
               <Link to="/scripts" className="home-more">
-                Script library
-              </Link>
+                {t("Script library")}</Link>
             </div>
             {recentRuns.length ? (
               <ul className="home-list">
@@ -177,7 +175,7 @@ export function HomePage() {
                 ))}
               </ul>
             ) : (
-              <p className="home-empty">No scripts have run yet.</p>
+              <p className="home-empty">{t("No scripts have run yet.")}</p>
             )}
           </section>
         </div>

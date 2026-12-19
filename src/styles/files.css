@@ -43,7 +43,7 @@
 }
 
 .num {
-  text-align: right;
+  text-align: end;
 }
 
 .break {
@@ -85,11 +85,11 @@
 .chip.tag-filter {
   border-color: var(--acc);
   color: var(--acc);
-  padding-right: 6px;
+  padding-inline-end: 6px;
 }
 
 .chip-bar-note {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--muted);
   font-size: 13px;
 }
@@ -135,7 +135,8 @@
   grid-template-columns: var(--cols);
   gap: 12px;
   align-items: center;
-  padding: 0 10px 0 16px;
+  padding-block: 0 0;
+  padding-inline: 16px 10px;
 }
 
 .ftable-head {
@@ -161,7 +162,7 @@
 }
 
 .ftable-head .num .th-sort {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .ftable-head .num {
@@ -345,7 +346,7 @@ button.tag-chip:hover {
   border: 1px solid var(--rule);
   border-radius: var(--radius-lg);
   background: var(--bg);
-  text-align: left;
+  text-align: start;
   min-width: 0;
 }
 
@@ -404,7 +405,8 @@ button.tag-chip:hover {
   align-items: flex-start;
   gap: 6px;
   min-width: 0;
-  padding: 10px 8px 10px 12px;
+  padding-block: 10px 10px;
+  padding-inline: 12px 8px;
   border: 1px solid var(--rule);
   border-radius: var(--radius-lg);
   background: var(--bg);
@@ -440,7 +442,7 @@ button.tag-chip:hover {
 }
 
 .folder-card-sub .mode-badge {
-  margin-left: 0;
+  margin-inline-start: 0;
 }
 
 .folder-card-add {
@@ -487,7 +489,7 @@ button.tag-chip:hover {
   border: 0;
   border-radius: 6px;
   background: none;
-  text-align: left;
+  text-align: start;
   font-size: 13.5px;
 }
 
@@ -586,7 +588,7 @@ button.tag-chip:hover {
 }
 
 .tag-editor .tag-chip {
-  padding-right: 3px;
+  padding-inline-end: 3px;
 }
 
 .tag-add {
@@ -638,7 +640,7 @@ button.tag-chip:hover {
   font: inherit;
   font-weight: 500;
   color: inherit;
-  text-align: left;
+  text-align: start;
 }
 
 .fname:hover:not(:disabled) {
@@ -671,11 +673,11 @@ button.tag-chip:hover {
   gap: 8px;
   border: 0;
   background: none;
-  padding-right: 16px;
-  margin-left: 16px;
+  padding-inline-end: 16px;
+  margin-inline-start: 16px;
   color: var(--ink);
   font: inherit;
-  text-align: left;
+  text-align: start;
 }
 
 .folder-row:hover {
@@ -693,7 +695,7 @@ button.tag-chip:hover {
 
 .folder-forget-btn {
   flex: none;
-  margin-right: 16px;
+  margin-inline-end: 16px;
   padding: 2px 8px;
   border: 1px solid var(--rule);
   border-radius: var(--radius-sm);
@@ -713,7 +715,7 @@ button.tag-chip:hover {
 }
 
 .folder-count {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--muted);
   font-size: 12.5px;
   white-space: nowrap;
@@ -721,7 +723,7 @@ button.tag-chip:hover {
 
 .more-row {
   display: flex;
-  padding-left: 16px;
+  padding-inline-start: 16px;
 }
 
 /* State column */
@@ -812,7 +814,7 @@ button.tag-chip:hover {
   .file-inspector {
     position: absolute;
     top: 0;
-    right: 0;
+    inset-inline-end: 0;
     bottom: 0;
     z-index: 5;
     width: min(340px, 100%);

@@ -16,6 +16,7 @@ import {
   type Theme,
 } from "./themes";
 
+import { t } from "../i18n";
 export type ThemePref = "light" | "dark" | "system";
 
 const MODE_KEY = "qorvii.theme";
@@ -69,7 +70,7 @@ function migrateAccent(state: ThemeState): ThemeState {
     const from = BUILTIN_THEMES.find((t) => t.id === DEFAULT_IDS[base]) as Theme;
     return {
       id: newThemeId(),
-      name: `${from.name} · custom accent`,
+      name: t("{name} · custom accent", { name: from.name }),
       base,
       colors: { ...from.colors, accent: legacy.toLowerCase() },
     };
@@ -144,7 +145,7 @@ export function duplicateTheme(id: string): string | null {
   if (!from) return null;
   const copy: Theme = {
     id: newThemeId(),
-    name: `${from.name.slice(0, 30)} copy`,
+    name: t("{v} copy", { v: from.name.slice(0, 30) }),
     base: from.base,
     colors: { ...from.colors },
   };

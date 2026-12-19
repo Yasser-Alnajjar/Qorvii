@@ -5,9 +5,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Note, type NoteKind, type NotePatch } from "./api";
 import { queryKeys } from "./queries";
 
+import { t } from "../i18n";
 export const KIND_LABELS: Record<NoteKind, string> = {
-  markdown: "Markdown",
-  diagram: "Diagram",
+  markdown: t("Markdown"),
+  diagram: t("Diagram"),
 };
 
 const noteKey = (id: number) => [...queryKeys.notes, "one", id] as const;

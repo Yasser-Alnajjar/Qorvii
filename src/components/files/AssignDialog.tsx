@@ -7,6 +7,7 @@ import { toast } from "../../lib/toast";
 import { Modal } from "../Modal";
 import { Checkbox } from "@/components/ui/checkbox";
 
+import { t } from "../../i18n";
 /** Puts a file, or the whole folder it's in, in a workspace. */
 export function AssignDialog({ file, onClose }: { file: FileRow; onClose: () => void }) {
   const { data: workspaces } = useWorkspaces();
@@ -30,8 +31,8 @@ export function AssignDialog({ file, onClose }: { file: FileRow; onClose: () => 
           onSuccess: (n) => {
             toast(
               choice === null
-                ? `${file.location} is no longer linked · ${plural(n, "file")} changed`
-                : `${file.location} is linked to ${chosenName} · ${plural(n, "file")} changed`,
+                ? t("{path} is no longer linked · {files} changed", { path: file.location, files: plural(n, "file") })
+                : t("{path} is linked to {name} · {files} changed", { path: file.location, name: chosenName ?? "", files: plural(n, "file") }),
             );
             onClose();
           },
@@ -46,11 +47,11 @@ export function AssignDialog({ file, onClose }: { file: FileRow; onClose: () => 
   }
 
   return (
-    <Modal title="Workspace" onClose={onClose}>
+    <Modal title={t("Workspace")} onClose={onClose}>
       <p className="dialog-text">
-        For <strong className="break">{file.name}</strong>
+        {t("For")}{" "}<strong className="break">{file.name}</strong>
       </p>
-      <div className="choice-list" role="radiogroup" aria-label="Workspace">
+      <div className="choice-list" role="radiogroup" aria-label={t("Workspace")}>
         {options.map((w) => (
           <label key={w.id} className="choice">
             <input
@@ -61,7 +62,7 @@ export function AssignDialog({ file, onClose }: { file: FileRow; onClose: () => 
             />
             <span className="ws-dot" style={{ background: w.color ?? "var(--muted)" }} />
             <span className="choice-label">{w.name}</span>
-            {w.archived && <span className="muted small">Archived</span>}
+            {w.archived && <span className="muted small">{t("Archived")}</span>}
           </label>
         ))}
         <label className="choice">
@@ -72,18 +73,18 @@ export function AssignDialog({ file, onClose }: { file: FileRow; onClose: () => 
             onChange={() => setChoice(null)}
           />
           <span className="ws-dot hollow" />
-          <span className="choice-label muted">No workspace</span>
+          <span className="choice-label muted">{t("No workspace")}</span>
         </label>
       </div>
 
       <label className="check-row">
         <Checkbox checked={wholeFolder} onCheckedChange={(c) => setWholeFolder(c === true)} className="mt-[3px]" />
         <span>
-          The whole folder <span className="mono">{file.location}</span>
+          {t("The whole folder")}{" "}<span className="mono">{file.location}</span>
           <span className="check-hint">
             {choice === null
-              ? "Unlinks the folder and clears the workspace from its files."
-              : "Its files join now, and files that appear there later join too."}
+              ? t("Unlinks the folder and clears the workspace from its files.")
+              : t("Its files join now, and files that appear there later join too.")}
           </span>
         </span>
       </label>
@@ -95,16 +96,14 @@ export function AssignDialog({ file, onClose }: { file: FileRow; onClose: () => 
       )}
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={onClose}>
-          Cancel
-        </button>
+          {t("Cancel")}</button>
         <button
           type="button"
           className="btn primary"
           onClick={save}
           disabled={pending || (!wholeFolder && choice === file.workspace_id)}
         >
-          Save
-        </button>
+          {t("Save")}</button>
       </div>
     </Modal>
   );

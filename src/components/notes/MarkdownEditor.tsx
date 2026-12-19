@@ -3,11 +3,12 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
+import { t } from "../../i18n";
 type Mode = "edit" | "split" | "preview";
 const MODES: { id: Mode; label: string }[] = [
-  { id: "edit", label: "Edit" },
-  { id: "split", label: "Split" },
-  { id: "preview", label: "Preview" },
+  { id: "edit", label: t("Edit") },
+  { id: "split", label: t("Split") },
+  { id: "preview", label: t("Preview") },
 ];
 
 /** A Markdown source box beside its rendered preview. */
@@ -18,7 +19,7 @@ export function MarkdownEditor({ initial, onChange }: { initial: string; onChang
   return (
     <div className="md-editor">
       <div className="md-toolbar">
-        <div className="segmented" role="tablist" aria-label="View">
+        <div className="segmented" role="tablist" aria-label={t("View")}>
           {MODES.map((m) => (
             <button
               key={m.id}
@@ -32,8 +33,7 @@ export function MarkdownEditor({ initial, onChange }: { initial: string; onChang
           ))}
         </div>
         <span className="muted small">
-          {text.trim() ? text.trim().split(/\s+/).length.toLocaleString() : 0} words
-        </span>
+          {text.trim() ? text.trim().split(/\s+/).length.toLocaleString() : 0} {" "}{t("words")}</span>
       </div>
       <div className={`md-panes ${mode}`}>
         {mode !== "preview" && (
@@ -41,8 +41,8 @@ export function MarkdownEditor({ initial, onChange }: { initial: string; onChang
             className="md-source"
             value={text}
             spellCheck={false}
-            placeholder="Write Markdown here: # heading, **bold**, - list, `code`, tables, [ ] tasks"
-            aria-label="Markdown"
+            placeholder={t("Write Markdown here: # heading, **bold**, - list, `code`, tables, [ ] tasks")}
+            aria-label={t("Markdown")}
             onChange={(e) => {
               setText(e.target.value);
               onChange(e.target.value);
@@ -72,7 +72,7 @@ export function MarkdownEditor({ initial, onChange }: { initial: string; onChang
                 {text}
               </ReactMarkdown>
             ) : (
-              <p className="muted">Nothing to preview yet.</p>
+              <p className="muted">{t("Nothing to preview yet.")}</p>
             )}
           </article>
         )}

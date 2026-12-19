@@ -3,6 +3,7 @@ import { useBatches, useUndo } from "../../lib/organize";
 import { formatRunTime } from "../../lib/scripts";
 import { toast } from "../../lib/toast";
 
+import { t } from "../../i18n";
 /** Past Organize batches for a folder, each with Undo. */
 export function OrganizeHistory({ rootId }: { rootId: number }) {
   const batches = useBatches(rootId);
@@ -13,27 +14,25 @@ export function OrganizeHistory({ rootId }: { rootId: number }) {
   if (batches.data.length === 0) {
     return (
       <div className="empty-state">
-        Nothing organized here yet. Each time you apply a plan, it shows here and can be undone.
-      </div>
+        {t("Nothing organized here yet. Each time you apply a plan, it shows here and can be undone.")}</div>
     );
   }
 
   return (
-    <ul className="batch-list" aria-label="Organize history">
+    <ul className="batch-list" aria-label={t("Organize history")}>
       {batches.data.map((b) => {
         const partly = b.status === "applied" && b.undone > 0;
         return (
           <li key={b.id} className="batch">
             <div className="batch-text">
               <strong>
-                {plural(b.moved, "file")} organized · {formatRunTime(b.created_at)}
-              </strong>
+                {t("{file} organized · {created_at}", { file: plural(b.moved, "file"), created_at: formatRunTime(b.created_at) })}</strong>
               <span className="mono muted">{b.template}</span>
               {b.status === "undone" ? (
-                <span className="muted">Undone {b.undone_at ? formatRunTime(b.undone_at) : ""}</span>
+                <span className="muted">{t("Undone")}{" "} {b.undone_at ? formatRunTime(b.undone_at) : ""}</span>
               ) : partly ? (
                 <span className="warn-text">
-                  {b.undone} put back; {b.moved - b.undone} changed since and stayed. Undo tries them again.
+                  {t("{done} put back; {rest} changed since and stayed. Undo tries them again.", { done: b.undone, rest: b.moved - b.undone })}
                 </span>
               ) : null}
             </div>
@@ -46,19 +45,22 @@ export function OrganizeHistory({ rootId }: { rootId: number }) {
                     onSuccess: (r) =>
                       toast(
                         r.complete
-                          ? `Put back ${plural(r.restored, "file")}`
-                          : `Put back ${plural(r.restored, "file")}; ${r.skipped.length} changed since and stayed: ${r.skipped
-                              .slice(0, 3)
-                              .map((s) => s.path)
-                              .join(", ")}`,
+                          ? t("Put back {files}", { files: plural(r.restored, "file") })
+                          : t("Put back {files}; {left} changed since and stayed: {paths}", {
+                              files: plural(r.restored, "file"),
+                              left: r.skipped.length,
+                              paths: r.skipped
+                                .slice(0, 3)
+                                .map((s) => s.path)
+                                .join(", "),
+                            }),
                         { error: !r.complete },
                       ),
                     onError: (e) => toast(e.message, { error: true }),
                   })
                 }
               >
-                Undo
-              </button>
+                {t("Undo")}</button>
             )}
           </li>
         );

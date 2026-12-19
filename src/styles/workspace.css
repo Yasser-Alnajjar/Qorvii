@@ -41,7 +41,7 @@
 }
 
 .nav-subgroup .nav-item {
-  padding-left: 30px;
+  padding-inline-start: 30px;
   color: var(--muted);
 }
 
@@ -52,7 +52,7 @@
 .nav-empty-action {
   border: 0;
   background: none;
-  text-align: left;
+  text-align: start;
   margin: 0;
 }
 
@@ -81,7 +81,7 @@
 .page-header-text {
   flex: 1 1 260px;
   min-width: 0;
-  margin-right: 8px;
+  margin-inline-end: 8px;
 }
 
 .page-header-text h1 {

@@ -3,6 +3,7 @@ import type { Script } from "../../lib/api";
 import { useDeleteSecret, useSetSecret } from "../../lib/scripts";
 import { Modal } from "../Modal";
 
+import { t } from "../../i18n";
 /** Saves or removes one secret in the system keychain. Never shows the value. */
 export function SecretDialog({
   script,
@@ -30,17 +31,16 @@ export function SecretDialog({
   }
 
   return (
-    <Modal title={isSet ? `Change ${name}` : `Set ${name}`} onClose={onClose}>
+    <Modal title={isSet ? t("Change {name}", { name }) : t("Set {name}", { name })} onClose={onClose}>
       <form onSubmit={submit}>
         <p className="muted" style={{ margin: "0 0 4px" }}>
-          Saved in the system keychain, not in Qorvii's database.{" "}
+          {t("Saved in the system keychain, not in Qorvii's database.")}{" "}
           {workspaceName
-            ? `Every script in ${workspaceName} that uses ${name} gets it.`
-            : `Every script without a workspace that uses ${name} gets it.`}
+            ? t("Every script in {workspaceName} that uses {name} gets it.", { workspaceName, name })
+            : t("Every script without a workspace that uses {name} gets it.", { name })}
         </p>
         <label className="field" htmlFor="secret-value">
-          Value
-        </label>
+          {t("Value")}</label>
         <input
           id="secret-value"
           className="input mono"
@@ -50,7 +50,7 @@ export function SecretDialog({
             setValue(e.target.value);
             set.reset();
           }}
-          placeholder={isSet ? "New value" : ""}
+          placeholder={isSet ? t("New value") : ""}
           data-autofocus
           autoComplete="off"
           spellCheck={false}
@@ -68,16 +68,13 @@ export function SecretDialog({
               disabled={pending}
               onClick={() => del.mutate({ scriptId: script.id, name }, { onSuccess: onClose })}
             >
-              Remove
-            </button>
+              {t("Remove")}</button>
           )}
           <span className="spacer" />
           <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
+            {t("Cancel")}</button>
           <button type="submit" className="btn primary" disabled={!value || pending}>
-            Save
-          </button>
+            {t("Save")}</button>
         </div>
       </form>
     </Modal>

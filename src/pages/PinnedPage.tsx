@@ -4,6 +4,7 @@ import { FilesView } from "../components/files/FilesView";
 import { useFileMenu } from "../components/files/useFileMenu";
 import { PinnedCards } from "../components/files/PinnedCards";
 
+import { t } from "../i18n";
 /** Pinned files from every workspace and folder. */
 export function PinnedPage() {
   const pins = usePins();
@@ -13,8 +14,8 @@ export function PinnedPage() {
   return (
     <>
       <header className="page-header">
-        <h1>Pinned</h1>
-        <p>{pins.data ? `${plural(n, "file")} you keep at hand` : "…"}</p>
+        <h1>{t("Pinned")}</h1>
+        <p>{pins.data ? t("{files} you keep at hand", { files: plural(n, "file") }) : "…"}</p>
       </header>
       <div className="page-body fill">
         <PinnedCards files={pins.data ?? []} openMenu={menu.open} />
@@ -22,7 +23,7 @@ export function PinnedPage() {
           scope={{ pinned: true }}
           showWorkspace
           openMenu={menu.open}
-          empty="Nothing pinned yet. Choose Pin from a file's ⋯ menu to keep it here."
+          empty={t("Nothing pinned yet. Choose Pin from a file's ⋯ menu to keep it here.")}
         />
         {menu.node}
       </div>

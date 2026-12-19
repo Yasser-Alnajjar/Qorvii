@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { normalizeHex, type ColorKey } from "../../app/themes";
 
+import { t } from "../../i18n";
 type Props = {
   colorKey: ColorKey;
   label: string;
@@ -34,12 +35,12 @@ export function ThemeColorRow({ colorKey, label, hint, value, disabled, selected
       onBlurCapture={() => onHover(null)}
       onClick={() => onSelect(colorKey)}
     >
-      <label className="color-swatch" style={{ background: value }} title={`Pick ${label.toLowerCase()}`}>
+      <label className="color-swatch" style={{ background: value }} title={t("Pick {toLowerCase}", { toLowerCase: label.toLowerCase() })}>
         <input
           type="color"
           value={value}
           disabled={disabled}
-          aria-label={`${label} colour`}
+          aria-label={t("{label} colour", { label })}
           onChange={(e) => onChange(e.target.value)}
         />
       </label>
@@ -53,7 +54,7 @@ export function ThemeColorRow({ colorKey, label, hint, value, disabled, selected
         disabled={disabled}
         maxLength={7}
         spellCheck={false}
-        aria-label={`${label} hex code`}
+        aria-label={t("{label} hex code", { label })}
         aria-invalid={invalid}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}

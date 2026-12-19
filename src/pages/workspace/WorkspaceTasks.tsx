@@ -4,14 +4,15 @@ import { useWorkspaces } from "../../lib/queries";
 import { compareTasks, useTasks } from "../../lib/tasks";
 import { AddTask, TaskRow } from "../TasksPage";
 
+import { t, tc } from "../../i18n";
 type StatusFilter = "open" | TaskStatus | "all";
 
 const STATUS_TABS: { id: StatusFilter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "open", label: "Open" },
-  { id: "todo", label: "Todo" },
-  { id: "in_progress", label: "In progress" },
-  { id: "done", label: "Done" },
+  { id: "all", label: t("All") },
+  { id: "open", label: tc("filter", "Open") },
+  { id: "todo", label: t("Todo") },
+  { id: "in_progress", label: t("In progress") },
+  { id: "done", label: t("Done") },
 ];
 
 const matches = (t: Task, f: StatusFilter) =>
@@ -33,7 +34,7 @@ export function WorkspaceTasks({ ws }: { ws: Workspace }) {
   return (
     <div className="tasks-body workspace-tasks">
       <div className="tasks-toolbar">
-        <div className="segmented" role="tablist" aria-label="Status">
+        <div className="segmented" role="tablist" aria-label={t("Status")}>
           {STATUS_TABS.map((t) => (
             <button
               key={t.id}
@@ -59,15 +60,15 @@ export function WorkspaceTasks({ ws }: { ws: Workspace }) {
         }}
       />
 
-      <div className="task-list" role="list" aria-label={`Tasks in ${ws.name}`}>
+      <div className="task-list" role="list" aria-label={t("Tasks in {name}", { name: ws.name })}>
         {tasks.isError && (
           <p className="form-error task-empty">{tasks.error.message}</p>
         )}
         {tasks.data && rows.length === 0 && (
           <div className="task-empty">
             {mine.length === 0
-              ? `No tasks in ${ws.name} yet. Add one above.`
-              : "Nothing here. Add a task above."}
+              ? t("No tasks in {name} yet. Add one above.", { name: ws.name })
+              : t("Nothing here. Add a task above.")}
           </div>
         )}
         {rows.map((t) => (

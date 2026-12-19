@@ -21,6 +21,7 @@ import { CodeIcon, FolderIcon, SearchIcon } from "../icons";
 import { StatusIcon } from "../tasks/StatusIcon";
 import { STATUS_LABELS } from "../../lib/tasks";
 
+import { t, tc } from "../../i18n";
 type Item =
   | { type: "file"; key: string; file: FileRow }
   | { type: "folder"; key: string; folder: FolderHit }
@@ -28,11 +29,11 @@ type Item =
   | { type: "task"; key: string; task: TaskHit };
 
 const KINDS: { kind: SearchKind | undefined; label: string }[] = [
-  { kind: undefined, label: "Everything" },
-  { kind: "files", label: "Files" },
-  { kind: "folders", label: "Folders" },
-  { kind: "scripts", label: "Scripts" },
-  { kind: "tasks", label: "Tasks" },
+  { kind: undefined, label: t("Everything") },
+  { kind: "files", label: t("Files") },
+  { kind: "folders", label: t("Folders") },
+  { kind: "scripts", label: t("Scripts") },
+  { kind: "tasks", label: t("Tasks") },
 ];
 
 /** The ⌘K palette. Rendered once in the shell; open state lives in lib/search. */
@@ -136,7 +137,7 @@ function Palette() {
     if (item.type === "folder") {
       const { root_id, rel_dir, path } = item.folder;
       if (how === "copy") {
-        void navigator.clipboard.writeText(path).then(() => toast("Path copied"), fail);
+        void navigator.clipboard.writeText(path).then(() => toast(t("Path copied")), fail);
         return;
       }
       closeSearch();
@@ -146,7 +147,7 @@ function Palette() {
     }
     if (how === "copy") {
       const text = item.type === "script" ? item.script.location : null;
-      if (text) void navigator.clipboard.writeText(text).then(() => toast("Path copied"));
+      if (text) void navigator.clipboard.writeText(text).then(() => toast(t("Path copied")));
       return;
     }
     closeSearch();
@@ -201,7 +202,7 @@ function Palette() {
     <dialog
       ref={dialog}
       className="palette"
-      aria-label="Search"
+      aria-label={t("Search")}
       onClose={closeSearch}
       onClick={(e) => {
         if (e.target === e.currentTarget) closeSearch();
@@ -214,8 +215,8 @@ function Palette() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Search files, scripts and tasks"
-          aria-label="Search"
+          placeholder={t("Search files, scripts and tasks")}
+          aria-label={t("Search")}
           role="combobox"
           aria-expanded={items.length > 0}
           aria-controls="search-results"
@@ -223,10 +224,10 @@ function Palette() {
           spellCheck={false}
           autoComplete="off"
         />
-        <kbd>esc</kbd>
+        <kbd>{t("esc")}</kbd>
       </label>
 
-      <div className="palette-filters" role="group" aria-label="Filters">
+      <div className="palette-filters" role="group" aria-label={t("Filters")}>
         {KINDS.map((k) => (
           <button
             key={k.label}
@@ -244,7 +245,7 @@ function Palette() {
           <button
             className={wsOnly ? "chip active" : "chip"}
             aria-pressed={wsOnly}
-            title={`Only ${hereWs.name}`}
+            title={t("Only {name}", { name: hereWs.name })}
             onClick={() => {
               setWsOnly((v) => !v);
               input.current?.focus();
@@ -262,19 +263,19 @@ function Palette() {
             input.current?.focus();
           }}
         >
-          {archived ? "Archived included" : "+ Archived"}
+          {archived ? t("Archived included") : t("+ Archived")}
         </button>
       </div>
 
       <div className="palette-results" id="search-results" role="listbox" ref={list}>
         {!hasQuery && (
-          <p className="palette-note">Type to search file names, paths, tags, scripts and tasks.</p>
+          <p className="palette-note">{t("Type to search file names, paths, tags, scripts and tasks.")}</p>
         )}
         {results.isError && hasQuery && (
           <p className="palette-note err">{results.error.message}</p>
         )}
         {data && data.files.length > 0 && (
-          <Group title="Files">
+          <Group title={t("Files")}>
             {data.files.map((f) =>
               row(
                 { type: "file", key: `f${f.id}`, file: f },
@@ -285,8 +286,8 @@ function Palette() {
                   <WsLabel ws={f.workspace_id ? wsById.get(f.workspace_id) : undefined} />
                   <button
                     className="search-folder-btn"
-                    title={`Open the folder (${isMac ? "⌥↵" : "Alt+↵"})`}
-                    aria-label={`Open the folder ${f.name} is in`}
+                    title={t("Open the folder ({key})", { key: isMac ? "⌥↵" : "Alt+↵" })}
+                    aria-label={t("Open the folder {name} is in", { name: f.name })}
                     onClick={(e) => {
                       e.stopPropagation();
                       run({ type: "file", key: `f${f.id}`, file: f }, "folder");
@@ -301,7 +302,7 @@ function Palette() {
           </Group>
         )}
         {data && data.folders.length > 0 && (
-          <Group title="Folders">
+          <Group title={t("Folders")}>
             {data.folders.map((d) =>
               row(
                 { type: "folder", key: folderKey(d), folder: d },
@@ -316,14 +317,14 @@ function Palette() {
           </Group>
         )}
         {data && data.scripts.length > 0 && (
-          <Group title="Scripts">
+          <Group title={t("Scripts")}>
             {data.scripts.map((s) =>
               row(
                 { type: "script", key: `s${s.id}`, script: s },
                 <>
                   <CodeIcon size={16} className="search-icon" />
                   <span className="search-name">{s.name}</span>
-                  <span className="search-path mono">{s.location ?? "Saved command"}</span>
+                  <span className="search-path mono">{s.location ?? t("Saved command")}</span>
                   <WsLabel ws={s.workspace_id ? wsById.get(s.workspace_id) : undefined} />
                 </>,
               ),
@@ -331,7 +332,7 @@ function Palette() {
           </Group>
         )}
         {data && data.tasks.length > 0 && (
-          <Group title="Tasks">
+          <Group title={t("Tasks")}>
             {data.tasks.map((t) =>
               row(
                 { type: "task", key: `t${t.id}`, task: t },
@@ -352,34 +353,33 @@ function Palette() {
           </Group>
         )}
         {data && items.length === 0 && (
-          <p className="palette-note">Nothing matches “{deferred.trim()}”.</p>
+          <p className="palette-note">{t("Nothing matches “{trim}”.", { trim: deferred.trim() })}</p>
         )}
         {data && data.archived_matches > 0 && (
           <p className="palette-note">
-            {plural(data.archived_matches, "more match", "more matches")} in archived workspaces.{" "}
+            {t("{matches} in archived workspaces.", { matches: plural(data.archived_matches, "more match", "more matches") })}{" "}
             <button className="link-button" onClick={() => setArchived(true)}>
-              Turn on Archived
-            </button>{" "}
-            to see them.
+              {t("Turn on Archived")}</button>{" "}
+            {t("to see them.")}
           </p>
         )}
       </div>
 
       <footer className="palette-footer">
         <span>
-          <kbd>↑ ↓</kbd> move
+          <kbd>↑ ↓</kbd> {" "}{tc("palette", "move")}
         </span>
         <span>
-          <kbd>↵</kbd> open
+          <kbd>↵</kbd> {" "}{t("open")}
         </span>
         <span>
-          <kbd>{isMac ? "⌥↵" : "Alt+↵"}</kbd> open folder
+          <kbd>{isMac ? "⌥↵" : t("Alt+↵")}</kbd> {" "}{t("open folder")}
         </span>
         <span>
-          <kbd>{isMac ? "⌘↵" : "Ctrl+↵"}</kbd> {isMac ? "show in Finder" : "show in Explorer"}
+          <kbd>{isMac ? "⌘↵" : t("Ctrl+↵")}</kbd> {isMac ? t("show in Finder") : t("show in Explorer")}
         </span>
         <span>
-          <kbd>{MOD}C</kbd> copy path
+          <kbd>{MOD}C</kbd> {" "}{t("copy path")}
         </span>
       </footer>
     </dialog>

@@ -8,6 +8,7 @@ import { FolderPlusIcon } from "./icons";
 import { AddFolderDialog } from "./AddFolderDialog";
 import { registerTourFlow } from "../lib/tour";
 
+import { t } from "../i18n";
 const navClass = ({ isActive }: { isActive: boolean }) =>
   isActive ? "nav-item folder-item active" : "nav-item folder-item";
 
@@ -57,11 +58,10 @@ export function FolderNav() {
   return (
     <section className="nav-group" aria-labelledby="nav-folders" data-tour="folders">
       <div className="nav-group-title" id="nav-folders">
-        Folders
-        <button
+        {t("Folders")}<button
           className="icon-button"
-          aria-label="Add folder"
-          title="Add folder"
+          aria-label={t("Add folder")}
+          title={t("Add folder")}
           onClick={() => void addFolder()}
           disabled={add.isPending}
         >
@@ -71,12 +71,10 @@ export function FolderNav() {
 
       {isError ? (
         <p className="nav-empty err" title={error.message}>
-          Couldn't load folders
-        </p>
+          {t("Couldn't load folders")}</p>
       ) : data && data.length === 0 ? (
         <button className="nav-empty nav-empty-action" onClick={() => void addFolder()}>
-          No folders yet · Add one
-        </button>
+          {t("No folders yet · Add one")}</button>
       ) : (
         data?.map((r) => <FolderLink key={r.id} root={r} />)
       )}
@@ -108,15 +106,15 @@ function FolderLink({ root }: { root: Root }) {
         {root.name}
       </span>
       {isBusy(status) ? (
-        <span className="mode-badge busy" aria-label="Indexing">
+        <span className="mode-badge busy" aria-label={t("Indexing")}>
           <span className="spinner" />
         </span>
       ) : !root.online ? (
-        <span className="mode-badge offline">Offline</span>
+        <span className="mode-badge offline">{t("Offline")}</span>
       ) : root.mode === "managed" ? (
-        <span className="mode-badge managed">Managed</span>
+        <span className="mode-badge managed">{t("Managed")}</span>
       ) : (
-        <span className="mode-badge">Index only</span>
+        <span className="mode-badge">{t("Index only")}</span>
       )}
     </NavLink>
   );

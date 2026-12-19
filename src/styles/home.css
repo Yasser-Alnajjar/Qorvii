@@ -134,7 +134,7 @@ a.home-row:hover {
   display: flex;
   align-items: center;
   gap: 8px;
-  text-align: right;
+  text-align: end;
   font-size: 12px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;

@@ -4,10 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type NewTask, type Priority, type Task, type TaskPatch, type TaskStatus } from "./api";
 import { queryKeys } from "./queries";
 
+import { t } from "../i18n";
 export const STATUS_LABELS: Record<TaskStatus, string> = {
-  todo: "Todo",
-  in_progress: "In progress",
-  done: "Done",
+  todo: t("Todo"),
+  in_progress: t("In progress"),
+  done: t("Done"),
 };
 
 /** What clicking the circle does: Todo → In progress → Done → Todo. */
@@ -17,7 +18,7 @@ export const NEXT_STATUS: Record<TaskStatus, TaskStatus> = {
   done: "todo",
 };
 
-export const PRIORITY_LABELS: Record<Priority, string> = { 3: "High", 2: "Medium", 1: "Low" };
+export const PRIORITY_LABELS: Record<Priority, string> = { 3: t("High"), 2: t("Medium"), 1: t("Low") };
 
 const STATUS_ORDER: Record<TaskStatus, number> = { in_progress: 0, todo: 1, done: 2 };
 

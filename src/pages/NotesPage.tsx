@@ -12,9 +12,10 @@ import { NoteEditor } from "../components/notes/NoteEditor";
 import { NewNoteDialog } from "../components/notes/NewNoteDialog";
 import { DiagramIcon, NoteIcon, PlusIcon } from "../components/icons";
 
+import { t } from "../i18n";
 type KindFilter = "all" | NoteKind;
 const FILTERS: { id: KindFilter; label: string }[] = [
-  { id: "all", label: "All" },
+  { id: "all", label: t("All") },
   { id: "markdown", label: KIND_LABELS.markdown },
   { id: "diagram", label: KIND_LABELS.diagram },
 ];
@@ -148,8 +149,7 @@ export function NotesView({ workspace }: { workspace?: Workspace }) {
           <span className="muted">{notes.data ? plural(all.length, "note") : "…"}</span>
           <button className="btn primary" onClick={() => setCreating(true)}>
             <PlusIcon size={14} />
-            New note
-          </button>
+            {t("New note")}</button>
         </div>
       )}
       <div className={embedded ? "notes-embed" : "page-body fill flush"}>
@@ -158,13 +158,12 @@ export function NotesView({ workspace }: { workspace?: Workspace }) {
         ) : notes.isPending ? null : all.length === 0 ? (
           <div className="empty-state inset">
             {workspace
-              ? `No notes in ${workspace.name} yet. Make one here, or open a note in Notes and choose this workspace.`
-              : "No notes yet. Make a Markdown note, import .md files, or draw a diagram."}
+              ? t("No notes in {name} yet. Make one here, or open a note in Notes and choose this workspace.", { name: workspace.name })
+              : t("No notes yet. Make a Markdown note, import .md files, or draw a diagram.")}
             <div style={{ marginTop: 14 }}>
               <button className="btn primary" onClick={() => setCreating(true)}>
                 <PlusIcon size={14} />
-                New note
-              </button>
+                {t("New note")}</button>
             </div>
           </div>
         ) : (
@@ -173,19 +172,19 @@ export function NotesView({ workspace }: { workspace?: Workspace }) {
             <aside className="note-list">
               <input
                 className="input"
-                placeholder="Search notes"
-                aria-label="Search notes"
+                placeholder={t("Search notes")}
+                aria-label={t("Search notes")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
               {!workspace && (
                 <Select value={wsFilter} onValueChange={setWsFilter}>
-                  <SelectTrigger aria-label="Workspace" title="Show notes from one workspace">
+                  <SelectTrigger aria-label={t("Workspace")} title={t("Show notes from one workspace")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">Any workspace</SelectItem>
-                    <SelectItem value="none">No workspace</SelectItem>
+                    <SelectItem value="all">{t("Any workspace")}</SelectItem>
+                    <SelectItem value="none">{t("No workspace")}</SelectItem>
                     {(workspaces ?? [])
                       .filter((w) => !w.archived)
                       .map((w) => (
@@ -196,7 +195,7 @@ export function NotesView({ workspace }: { workspace?: Workspace }) {
                   </SelectContent>
                 </Select>
               )}
-              <div className="segmented" role="tablist" aria-label="Type">
+              <div className="segmented" role="tablist" aria-label={t("Type")}>
                 {FILTERS.map((f) => (
                   <button
                     key={f.id}
@@ -209,8 +208,8 @@ export function NotesView({ workspace }: { workspace?: Workspace }) {
                   </button>
                 ))}
               </div>
-              <div className="note-items" role="listbox" aria-label="Notes">
-                {shown.length === 0 && <p className="muted small note-none">No note matches.</p>}
+              <div className="note-items" role="listbox" aria-label={t("Notes")}>
+                {shown.length === 0 && <p className="muted small note-none">{t("No note matches.")}</p>}
                 {shown.map((n) => (
                   <NoteItem
                     key={n.id}
@@ -252,14 +251,12 @@ export function NotesView({ workspace }: { workspace?: Workspace }) {
         />
       )}
       {toDelete && (
-        <Modal title={`Delete “${toDelete.title}”?`} onClose={() => setDeleting(null)}>
+        <Modal title={t("Delete “{title}”?", { title: toDelete.title })} onClose={() => setDeleting(null)}>
           <p className="muted" style={{ margin: 0 }}>
-            The note is removed for good.
-          </p>
+            {t("The note is removed for good.")}</p>
           <div className="dialog-actions">
             <button className="btn" onClick={() => setDeleting(null)}>
-              Cancel
-            </button>
+              {t("Cancel")}</button>
             <button
               className="btn danger"
               disabled={del.isPending}
@@ -270,8 +267,7 @@ export function NotesView({ workspace }: { workspace?: Workspace }) {
                 })
               }
             >
-              Delete
-            </button>
+              {t("Delete")}</button>
           </div>
         </Modal>
       )}
@@ -283,13 +279,12 @@ export function NotesView({ workspace }: { workspace?: Workspace }) {
       <header className="page-header">
         <div className="page-header-row">
           <div className="page-header-text">
-            <h1>Notes</h1>
-            <p>{notes.data ? `${plural(all.length, "note")}: Markdown text and diagrams` : "…"}</p>
+            <h1>{t("Notes")}</h1>
+            <p>{notes.data ? t("{notes}: Markdown text and diagrams", { notes: plural(all.length, "note") }) : "…"}</p>
           </div>
           <button className="btn primary" onClick={() => setCreating(true)}>
             <PlusIcon size={14} />
-            New note
-          </button>
+            {t("New note")}</button>
         </div>
       </header>
       {body}
@@ -314,7 +309,7 @@ function NoteItem({
       <Icon size={15} />
       <span className="note-item-text">
         <strong>{note.title}</strong>
-        <span>{note.preview || (note.kind === "diagram" ? "Diagram" : "Empty note")}</span>
+        <span>{note.preview || (note.kind === "diagram" ? t("Diagram") : t("Empty note"))}</span>
         <em>
           {ws && <span className="ws-dot" style={{ background: ws.color ?? "var(--muted)" }} />}
           {ws ? `${ws.name} · ` : ""}

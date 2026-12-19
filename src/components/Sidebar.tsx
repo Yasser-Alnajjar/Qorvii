@@ -25,6 +25,7 @@ import {
   TasksIcon,
 } from "./icons";
 
+import { t } from "../i18n";
 const navClass = ({ isActive }: { isActive: boolean }) =>
   isActive ? "nav-item active" : "nav-item";
 
@@ -38,17 +39,17 @@ export function Sidebar() {
     <aside className="sidebar">
       <div className="brand">
         <Logo />
-        <span className="brand-name">Qorvii</span>
-        <div className="history-nav" role="group" aria-label="Page history">
-          <button className="history-btn" onClick={goBack} disabled={!canBack} aria-label="Back" title={`Back (${MOD}[)`}>
+        <span className="brand-name">{t("Qorvii")}</span>
+        <div className="history-nav" role="group" aria-label={t("Page history")}>
+          <button className="history-btn" onClick={goBack} disabled={!canBack} aria-label={t("Back")} title={t("Back ({MOD}[)", { MOD })}>
             <BackIcon size={16} />
           </button>
           <button
             className="history-btn"
             onClick={goForward}
             disabled={!canForward}
-            aria-label="Forward"
-            title={`Forward (${MOD}])`}
+            aria-label={t("Forward")}
+            title={t("Forward ({MOD}])", { MOD })}
           >
             <ForwardIcon size={16} />
           </button>
@@ -57,24 +58,20 @@ export function Sidebar() {
 
       <button className="search-button" onClick={openSearch} data-tour="search">
         <SearchIcon />
-        Search everything
-        <kbd>{isMac ? "⌘K" : "Ctrl K"}</kbd>
+        {t("Search everything")}<kbd>{isMac ? "⌘K" : t("Ctrl K")}</kbd>
       </button>
 
-      <nav className="nav-group" aria-label="Main" style={{ marginTop: -8 }}>
+      <nav className="nav-group" aria-label={t("Main")} style={{ marginTop: -8 }}>
         <NavLink to="/" end className={navClass} style={{ fontWeight: 500 }} data-tour="home">
           <HomeIcon />
-          Home
-        </NavLink>
+          {t("Home")}</NavLink>
         <NavLink to="/tasks" className={navClass} style={{ fontWeight: 500 }} data-tour="tasks">
           <TasksIcon />
-          Tasks
-          {!!openTasks && <span className="count">{openTasks}</span>}
+          {t("Tasks")}{!!openTasks && <span className="count">{openTasks}</span>}
         </NavLink>
         <NavLink to="/notes" className={navClass} style={{ fontWeight: 500 }} data-tour="notes">
           <NoteIcon />
-          Notes
-          {!!notes.data?.length && <span className="count">{notes.data.length}</span>}
+          {t("Notes")}{!!notes.data?.length && <span className="count">{notes.data.length}</span>}
         </NavLink>
       </nav>
       <WorkspaceNav />
@@ -82,19 +79,16 @@ export function Sidebar() {
 
       <section className="nav-group" aria-labelledby="nav-global" data-tour="global">
         <div className="nav-group-title" id="nav-global">
-          Global
-        </div>
+          {t("Global")}</div>
         <NavLink to="/pinned" className={navClass}>
           <PinIcon />
-          Pinned
-          {!!pins.data?.length && (
+          {t("Pinned")}{!!pins.data?.length && (
             <span className="count">{pins.data.length}</span>
           )}
         </NavLink>
         <NavLink to="/scripts" className={navClass}>
           <CodeIcon />
-          Script library
-          {!!scripts.data?.length && (
+          {t("Script library")}{!!scripts.data?.length && (
             <span className="count">{scripts.data.length}</span>
           )}
         </NavLink>
@@ -103,8 +97,7 @@ export function Sidebar() {
       <div className="sidebar-footer">
         <NavLink to="/settings" className={navClass} data-tour="settings">
           <GearIcon />
-          Settings
-        </NavLink>
+          {t("Settings")}</NavLink>
         <McpStatus />
         <StatusLine />
       </div>
@@ -117,9 +110,9 @@ const themeOptions: {
   label: string;
   Icon: typeof SunIcon;
 }[] = [
-  { value: "light", label: "Light theme", Icon: SunIcon },
-  { value: "system", label: "System theme", Icon: MonitorIcon },
-  { value: "dark", label: "Dark theme", Icon: MoonIcon },
+  { value: "light", label: t("Light theme"), Icon: SunIcon },
+  { value: "system", label: t("System theme"), Icon: MonitorIcon },
+  { value: "dark", label: t("Dark theme"), Icon: MoonIcon },
 ];
 
 function StatusLine() {
@@ -130,16 +123,14 @@ function StatusLine() {
     <div className="status-line">
       {info.isError ? (
         <span className="err" title={info.error.message}>
-          Backend unavailable
-        </span>
+          {t("Backend unavailable")}</span>
       ) : info.data ? (
         <span title={info.data.db_path}>
-          v{info.data.version} · schema {info.data.schema_version}
-        </span>
+          {t("v{version} · schema {schema_version}", { version: info.data.version, schema_version: info.data.schema_version })}</span>
       ) : (
         <span>…</span>
       )}
-      <div className="theme-switch" role="group" aria-label="Theme">
+      <div className="theme-switch" role="group" aria-label={t("Theme")}>
         {themeOptions.map(({ value, label, Icon }) => (
           <button
             key={value}
@@ -165,12 +156,17 @@ function McpStatus() {
   const n = clients.length;
   const readOnly = n > 0 && clients.every((c) => c.read_only);
   const text =
-    n === 0 ? "No AI tool connected" : `${n === 1 ? "1 AI tool" : `${n} AI tools`} connected${readOnly ? " · read only" : ""}`;
+    n === 0
+      ? t("No AI tool connected")
+      : (readOnly ? t("{n} connected · read only") : t("{n} connected")).replace(
+          "{n}",
+          n === 1 ? t("1 AI tool") : t("{n} AI tools", { n }),
+        );
   return (
     <NavLink
       to="/settings"
       className="mcp-status"
-      title={n === 0 ? "AI tools connect through MCP. Set one up in Settings." : "An AI tool is using Qorvii's MCP server"}
+      title={n === 0 ? t("AI tools connect through MCP. Set one up in Settings.") : t("An AI tool is using Qorvii's MCP server")}
     >
       <span className={n > 0 ? "mcp-dot on" : "mcp-dot"} aria-hidden="true" />
       <span role="status">{text}</span>

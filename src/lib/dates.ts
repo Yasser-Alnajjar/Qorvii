@@ -1,3 +1,4 @@
+import { locale, t } from "../i18n";
 // Calendar dates as tasks store them: `YYYY-MM-DD`, in local time.
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -41,13 +42,13 @@ export function minutesUntil(due: string, time: string, now = new Date()) {
 /** `13:30` as "1:30 PM". */
 export function formatTime(time: string) {
   const [h, m] = time.split(":").map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? t("AM") : t("PM")}`;
 }
 
 /** "9 Dec 1:30 PM": the date as a date, in other years with the year. */
 export function formatDueAt(due: string, time: string, now = new Date()) {
   const d = fromIso(due);
-  const date = d.toLocaleDateString(undefined, {
+  const date = d.toLocaleDateString(locale(), {
     day: "numeric",
     month: "short",
     ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
@@ -58,11 +59,11 @@ export function formatDueAt(due: string, time: string, now = new Date()) {
 /** "Today", "Tomorrow", "Yesterday", "Dec 20", or "Jan 5, 2028" in other years. */
 export function formatDue(due: string, now = new Date()) {
   const diff = daysUntil(due, now);
-  if (diff === 0) return "Today";
-  if (diff === 1) return "Tomorrow";
-  if (diff === -1) return "Yesterday";
+  if (diff === 0) return t("Today");
+  if (diff === 1) return t("Tomorrow");
+  if (diff === -1) return t("Yesterday");
   const d = fromIso(due);
-  return d.toLocaleDateString(undefined, {
+  return d.toLocaleDateString(locale(), {
     day: "numeric",
     month: "short",
     ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
