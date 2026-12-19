@@ -25,6 +25,7 @@ import "./styles/organize.css";
 import "./styles/settings.css";
 import "./styles/theme.css";
 import "./styles/home.css";
+import "./styles/tour.css";
 import "./styles/motion.css";
 
 import { initTheme } from "./app/theme";

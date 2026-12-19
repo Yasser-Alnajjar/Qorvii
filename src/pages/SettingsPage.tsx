@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { IgnoreEditor } from "../components/IgnoreEditor";
 import { AiToolsCard } from "../components/AiToolsCard";
+import { startTour } from "../lib/tour";
 
 const DEFAULT_SHORTCUT = "CommandOrControl+Shift+K";
 
@@ -114,6 +115,15 @@ export function SettingsPage() {
           </Link>
         </section>
         <IgnoreEditor />
+        <section className="card">
+          <h2>Getting started</h2>
+          <p className="card-intro">
+            A short tour of the window, step by step: adding a folder, workspaces, search, tasks and notes.
+          </p>
+          <button className="btn" onClick={startTour}>
+            Replay the tour
+          </button>
+        </section>
         {info.data && (
           <p className="muted settings-about">
             Qorvii {info.data.version} · schema {info.data.schema_version} ·{" "}

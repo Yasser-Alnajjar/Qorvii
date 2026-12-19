@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, useNavigate } from "react-router";
 import type { Root } from "../lib/api";
 import { useAddRoot, useRoots, useWorkspaces } from "../lib/queries";
@@ -6,6 +6,7 @@ import { isBusy, markQueued, useIndexStatus } from "../lib/indexer";
 import { pickFolder } from "../lib/pickFolder";
 import { FolderPlusIcon } from "./icons";
 import { AddFolderDialog } from "./AddFolderDialog";
+import { registerTourFlow } from "../lib/tour";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   isActive ? "nav-item folder-item active" : "nav-item folder-item";
@@ -18,32 +19,50 @@ export function FolderNav() {
   const workspaces = useWorkspaces();
   const [picked, setPicked] = useState<string | null>(null);
 
-  async function addFolder() {
+  // Settles the tour's wait when the link-to-workspace dialog closes.
+  const settle = useRef<((added: boolean) => void) | null>(null);
+  const added = useRef(false);
+
+  /** Resolves when the person is done: true if a folder was added. */
+  async function addFolder(): Promise<boolean> {
     add.reset();
     const path = await pickFolder();
-    if (!path) return;
+    if (!path) return false;
     // With workspaces around, offer to link the new folder to one.
     if (workspaces.data?.some((w) => !w.archived)) {
+      added.current = false;
       setPicked(path);
-      return;
+      return new Promise((resolve) => {
+        settle.current = resolve;
+      });
     }
-    add.mutate(path, {
-      onSuccess: (root) => {
-        markQueued(root.id);
-        navigate(`/folders/${root.id}`);
-      },
-    });
+    try {
+      const root = await add.mutateAsync(path);
+      markQueued(root.id);
+      navigate(`/folders/${root.id}`);
+      return true;
+    } catch {
+      return false; // shown below through add.error
+    }
   }
 
+  function closePicked() {
+    setPicked(null);
+    settle.current?.(added.current);
+    settle.current = null;
+  }
+
+  useEffect(() => registerTourFlow("add-folder", addFolder));
+
   return (
-    <section className="nav-group" aria-labelledby="nav-folders">
+    <section className="nav-group" aria-labelledby="nav-folders" data-tour="folders">
       <div className="nav-group-title" id="nav-folders">
         Folders
         <button
           className="icon-button"
           aria-label="Add folder"
           title="Add folder"
-          onClick={addFolder}
+          onClick={() => void addFolder()}
           disabled={add.isPending}
         >
           <FolderPlusIcon />
@@ -55,7 +74,7 @@ export function FolderNav() {
           Couldn't load folders
         </p>
       ) : data && data.length === 0 ? (
-        <button className="nav-empty nav-empty-action" onClick={addFolder}>
+        <button className="nav-empty nav-empty-action" onClick={() => void addFolder()}>
           No folders yet · Add one
         </button>
       ) : (
@@ -68,7 +87,15 @@ export function FolderNav() {
         </p>
       )}
 
-      {picked && <AddFolderDialog path={picked} onClose={() => setPicked(null)} />}
+      {picked && (
+        <AddFolderDialog
+          path={picked}
+          onClose={closePicked}
+          onAdded={() => {
+            added.current = true;
+          }}
+        />
+      )}
     </section>
   );
 }

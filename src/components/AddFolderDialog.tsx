@@ -7,7 +7,16 @@ import { toast } from "../lib/toast";
 import { Modal } from "./Modal";
 
 /** After a folder is picked from the sidebar: add it, optionally linked to a workspace. */
-export function AddFolderDialog({ path, onClose }: { path: string; onClose: () => void }) {
+export function AddFolderDialog({
+  path,
+  onClose,
+  onAdded,
+}: {
+  path: string;
+  onClose: () => void;
+  /** Called before onClose when the folder was added or linked. */
+  onAdded?: () => void;
+}) {
   const { data: workspaces } = useWorkspaces();
   const roots = useRoots();
   const add = useAddRoot();
@@ -27,6 +36,7 @@ export function AddFolderDialog({ path, onClose }: { path: string; onClose: () =
         onSuccess: (root) => {
           markQueued(root.id);
           navigate(`/folders/${root.id}`);
+          onAdded?.();
           onClose();
         },
       });
@@ -41,6 +51,7 @@ export function AddFolderDialog({ path, onClose }: { path: string; onClose: () =
           if (!known.has(l.root_id)) markQueued(l.root_id);
           toast(`${l.display_path} is linked to ${ws?.name ?? "the workspace"}`);
           navigate(`/folders/${l.root_id}`);
+          onAdded?.();
           onClose();
         },
       },

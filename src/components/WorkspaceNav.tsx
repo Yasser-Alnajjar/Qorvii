@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, useMatch, useNavigate } from "react-router";
 import type { Workspace } from "../lib/api";
 import { useWorkspaces } from "../lib/queries";
 import { useFacets } from "../lib/files";
 import { ChevronRightIcon, FolderIcon, PlusIcon } from "./icons";
 import { WorkspaceDialog } from "./WorkspaceDialog";
+import { registerTourFlow } from "../lib/tour";
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
   isActive ? "nav-item active" : "nav-item";
@@ -18,6 +19,23 @@ export function WorkspaceNav() {
   const match = useMatch("/workspaces/:id/*");
   const all = useFacets({});
 
+  // The tour's "Create a workspace now": open the dialog, wait for it to close.
+  const settle = useRef<((saved: boolean) => void) | null>(null);
+  const saved = useRef(false);
+  useEffect(
+    () =>
+      registerTourFlow(
+        "new-workspace",
+        () =>
+          new Promise((resolve) => {
+            saved.current = false;
+            settle.current = resolve;
+            setCreating(true);
+          }),
+      ),
+    [],
+  );
+
   const active = data?.filter((w) => !w.archived) ?? [];
   const archived = data?.filter((w) => w.archived) ?? [];
   // Viewing an archived workspace keeps its group open so the selection is visible.
@@ -25,7 +43,7 @@ export function WorkspaceNav() {
   const showArchived = archivedOpen || viewingArchived;
 
   return (
-    <section className="nav-group" aria-labelledby="nav-workspaces">
+    <section className="nav-group" aria-labelledby="nav-workspaces" data-tour="workspaces">
       <div className="nav-group-title" id="nav-workspaces">
         Workspaces
         <button
@@ -84,8 +102,15 @@ export function WorkspaceNav() {
 
       {creating && (
         <WorkspaceDialog
-          onClose={() => setCreating(false)}
-          onSaved={(ws) => navigate(`/workspaces/${ws.id}`)}
+          onClose={() => {
+            setCreating(false);
+            settle.current?.(saved.current);
+            settle.current = null;
+          }}
+          onSaved={(ws) => {
+            saved.current = true;
+            navigate(`/workspaces/${ws.id}`);
+          }}
         />
       )}
     </section>

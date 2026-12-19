@@ -1,0 +1,142 @@
+/* The getting-started tour: a spotlight on one part of the window and a card beside it. */
+
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+
+.tour-dim {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.45);
+}
+
+/* The huge shadow dims everything except the hole. */
+.tour-spot {
+  position: absolute;
+  border-radius: var(--radius);
+  box-shadow:
+    0 0 0 2px var(--acc),
+    0 0 0 9999px rgb(0 0 0 / 0.45);
+  pointer-events: none;
+  transition:
+    left var(--dur-slow) var(--ease-out),
+    top var(--dur-slow) var(--ease-out),
+    width var(--dur-slow) var(--ease-out),
+    height var(--dur-slow) var(--ease-out);
+}
+
+.tour-card {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 18px 18px 14px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: item-in var(--dur-slow) var(--ease-out) backwards;
+}
+
+.tour-progress {
+  display: flex;
+  gap: 4px;
+}
+
+.tour-progress span {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--rule);
+}
+
+.tour-progress span.on {
+  background: var(--acc);
+}
+
+.tour-card h2 {
+  margin: 2px 0 0;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+
+.tour-body p {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.tour-body p:last-child {
+  margin-bottom: 0;
+}
+
+.tour-body b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.tour-body kbd {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  padding: 1px 6px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--side);
+  color: var(--ink);
+}
+
+.tour-action {
+  align-self: flex-start;
+  border-color: var(--acc);
+  color: var(--acc);
+}
+
+.tour-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.tour-skip {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.tour-skip:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.tour-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-spot,
+  .tour-card {
+    transition: none;
+    animation: none;
+  }
+}
+
+.tour-note {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  background: var(--hi);
+  color: var(--acc);
+  font-size: 13px;
+  font-weight: 500;
+}

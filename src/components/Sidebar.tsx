@@ -55,23 +55,23 @@ export function Sidebar() {
         </div>
       </div>
 
-      <button className="search-button" onClick={openSearch}>
+      <button className="search-button" onClick={openSearch} data-tour="search">
         <SearchIcon />
         Search everything
         <kbd>{isMac ? "⌘K" : "Ctrl K"}</kbd>
       </button>
 
       <nav className="nav-group" aria-label="Main" style={{ marginTop: -8 }}>
-        <NavLink to="/" end className={navClass} style={{ fontWeight: 500 }}>
+        <NavLink to="/" end className={navClass} style={{ fontWeight: 500 }} data-tour="home">
           <HomeIcon />
           Home
         </NavLink>
-        <NavLink to="/tasks" className={navClass} style={{ fontWeight: 500 }}>
+        <NavLink to="/tasks" className={navClass} style={{ fontWeight: 500 }} data-tour="tasks">
           <TasksIcon />
           Tasks
           {!!openTasks && <span className="count">{openTasks}</span>}
         </NavLink>
-        <NavLink to="/notes" className={navClass} style={{ fontWeight: 500 }}>
+        <NavLink to="/notes" className={navClass} style={{ fontWeight: 500 }} data-tour="notes">
           <NoteIcon />
           Notes
           {!!notes.data?.length && <span className="count">{notes.data.length}</span>}
@@ -80,7 +80,7 @@ export function Sidebar() {
       <WorkspaceNav />
       <FolderNav />
 
-      <section className="nav-group" aria-labelledby="nav-global">
+      <section className="nav-group" aria-labelledby="nav-global" data-tour="global">
         <div className="nav-group-title" id="nav-global">
           Global
         </div>
@@ -101,7 +101,7 @@ export function Sidebar() {
       </section>
 
       <div className="sidebar-footer">
-        <NavLink to="/settings" className={navClass}>
+        <NavLink to="/settings" className={navClass} data-tour="settings">
           <GearIcon />
           Settings
         </NavLink>

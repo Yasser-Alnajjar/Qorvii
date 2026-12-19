@@ -12,6 +12,8 @@ import { ContextMenuHost } from "./ContextMenu";
 import { useDeadlineAlerts } from "../lib/deadlines";
 import { Welcome, WELCOMED_KEY } from "./Welcome";
 import { goBack, goForward } from "../lib/navHistory";
+import { Tour } from "./tour/Tour";
+import { startTour, tourSeen } from "../lib/tour";
 
 export function Shell() {
   useDeadlineAlerts();
@@ -67,6 +69,8 @@ export function Shell() {
   const dismissWelcome = () => {
     localStorage.setItem(WELCOMED_KEY, "1");
     setWelcomed(true);
+    // Right after the welcome, walk a new user through the window.
+    if (!tourSeen()) startTour();
   };
 
   return (
@@ -79,6 +83,7 @@ export function Shell() {
       <UndoBar />
       <ToastHost />
       <ContextMenuHost />
+      <Tour />
     </div>
   );
 }
