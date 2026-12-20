@@ -958,4 +958,17 @@ export const ar: Record<string, string> = {
   "Install it from Settings.": "ثبّته من الإعدادات.",
   "“{name}” finished": "انتهى “{name}”",
   "“{name}” failed": "فشل “{name}”",
+  // Workspace Overview tab
+  "Overview": "نظرة عامة",
+  "Recent notes": "أحدث الملاحظات",
+  "All notes": "كل الملاحظات",
+  "Files by type": "الملفات حسب النوع",
+  "All files": "كل الملفات",
+  "No notes in this workspace yet.": "لا توجد ملاحظات في مساحة العمل هذه بعد.",
+  "No files in this workspace yet. Link a folder to add some.": "لا توجد ملفات في مساحة العمل هذه بعد. اربط مجلدًا لإضافة ملفات.",
+  "No folders linked yet.": "لم يُربط أي مجلد بعد.",
+  "{done} done": "{done} منجزة",
+  "{missing} missing": "{missing} مفقودة",
+  "Add a task to {name}, press Enter": "أضف مهمة إلى {name}، ثم اضغط Enter",
+  "Untitled": "بلا عنوان",
 };

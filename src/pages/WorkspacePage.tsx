@@ -19,10 +19,11 @@ import { useNotes } from "../lib/notes";
 import { useTasks } from "../lib/tasks";
 import { WorkspaceOrganize } from "./workspace/WorkspaceOrganize";
 import { WorkspaceIgnore } from "./workspace/WorkspaceIgnore";
+import { WorkspaceOverview } from "./workspace/WorkspaceOverview";
 
 import { t, tc } from "../i18n";
 import { PageTitle } from "../components/PageTitle";
-const TABS = ["files", "organize", "scripts", "tasks", "notes", "env", "ignore"] as const;
+const TABS = ["overview", "files", "organize", "scripts", "tasks", "notes", "env", "ignore"] as const;
 type Tab = (typeof TABS)[number];
 
 const tabClass = ({ isActive }: { isActive: boolean }) => (isActive ? "tab active" : "tab");
@@ -33,7 +34,8 @@ export function WorkspacePage() {
   const tab = params.tab as Tab | undefined;
   const { data: ws, isPending, isError, error } = useWorkspace(id);
 
-  if (tab !== undefined && !TABS.includes(tab)) {
+  // Overview lives at the workspace's own path, so its tab shows as active.
+  if (tab !== undefined && (tab === "overview" || !TABS.includes(tab))) {
     return <Navigate to={`/workspaces/${id}`} replace />;
   }
   if (isPending) return null;
@@ -49,7 +51,7 @@ export function WorkspacePage() {
   }
 
   // `key` resets drafts (like the Env editor) when switching workspaces.
-  return <WorkspaceView key={ws.id} ws={ws} tab={tab ?? "files"} />;
+  return <WorkspaceView key={ws.id} ws={ws} tab={tab ?? "overview"} />;
 }
 
 function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
@@ -139,6 +141,8 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
 
         <nav className="tabs" aria-label={t("Workspace sections")}>
           <NavLink to={base} end className={tabClass}>
+            {t("Overview")}</NavLink>
+          <NavLink to={`${base}/files`} className={tabClass}>
             {t("Files")}</NavLink>
           <NavLink to={`${base}/organize`} className={tabClass}>
             {t("Organize")}</NavLink>
@@ -187,6 +191,7 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
           </p>
         )}
 
+        {tab === "overview" && <WorkspaceOverview ws={ws} />}
         {tab === "files" && <WorkspaceFiles ws={ws} onAddFolder={addFolder} />}
         {tab === "organize" && <WorkspaceOrganize ws={ws} />}
         {tab === "scripts" && <WorkspaceScripts ws={ws} />}

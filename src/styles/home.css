@@ -269,3 +269,77 @@ a.home-row:hover {
   flex: 1 1 320px;
   min-width: 0;
 }
+
+/* A workspace's Overview tab reuses Home's cards. */
+.ws-overview .home-stats {
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+}
+
+.ws-overview-btn {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ws-overview-btn:hover {
+  background: color-mix(in srgb, var(--hi) 60%, transparent);
+}
+
+.ws-overview-bars {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ws-overview-bars li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.ws-overview-bar-label {
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-overview-bar-track {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--chip);
+  overflow: hidden;
+}
+
+.ws-overview-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent, var(--acc));
+  transform-origin: left center;
+  animation: ws-bar-in var(--dur-slow) var(--ease-out) backwards;
+}
+
+[dir="rtl"] .ws-overview-bar-fill {
+  transform-origin: right center;
+}
+
+@keyframes ws-bar-in {
+  from { transform: scaleX(0); }
+}
+
+.ws-overview-bar-count {
+  min-width: 3ch;
+  text-align: end;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}

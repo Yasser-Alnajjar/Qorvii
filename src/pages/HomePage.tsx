@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import type { RunStatus, Script, Task } from "../lib/api";
+import type { Script } from "../lib/api";
 import { usePins } from "../lib/files";
-import { formatDueAt } from "../lib/dates";
 import { isLate } from "../lib/deadlines";
 import { formatBytes, parseSqlTime, plural, timeAgo } from "../lib/format";
 import { useRoots, useWorkspaces } from "../lib/queries";
 import { useScripts } from "../lib/scripts";
-import { compareTasks, PRIORITY_LABELS, STATUS_LABELS, useCreateTask, useTasks } from "../lib/tasks";
+import { compareTasks, useCreateTask, useTasks } from "../lib/tasks";
+import { RUN_LABELS, todayKey } from "../lib/overview";
+import { Stat, TaskLine } from "../components/overview/OverviewParts";
 import { MOD, openSearch } from "../lib/search";
 import { runTourFlow, startTour, useTourDone, useTourOpen } from "../lib/tour";
 import { toast } from "../lib/toast";
@@ -20,29 +21,6 @@ function greeting(h = new Date().getHours()) {
   if (h < 18) return t("Good afternoon");
   return t("Good evening");
 }
-
-/** Today as `YYYY-MM-DD` in local time, to compare with task due dates. */
-function todayKey(d = new Date()) {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
-function formatDue(due: string, today: string, time: string | null) {
-  if (time) return formatDueAt(due, time);
-  if (due === today) return t("Today");
-  const d = new Date(`${due}T00:00:00`);
-  return d.toLocaleDateString(locale(), { day: "numeric", month: "short" });
-}
-
-const RUN_LABELS: Record<RunStatus, string> = {
-  running: t("Running"),
-  ok: t("Succeeded"),
-  failed: t("Failed"),
-  stopped: t("Stopped"),
-  timeout: t("Timed out"),
-  error: t("Error"),
-  interrupted: t("Interrupted"),
-};
 
 /** Offers the tour on Home until the person has gone through it to the end. */
 function GettingStarted() {
@@ -255,30 +233,5 @@ function QuickActions() {
         <SearchIcon size={15} /> {t("Search")} <kbd>{MOD}K</kbd>
       </button>
     </div>
-  );
-}
-
-function Stat({ label, value, note, warn }: { label: string; value: number; note?: string; warn?: boolean }) {
-  return (
-    <div className="home-stat">
-      <dt>{label}</dt>
-      <dd>{value.toLocaleString()}</dd>
-      {note && <span className={warn ? "home-stat-note warn" : "home-stat-note"}>{note}</span>}
-    </div>
-  );
-}
-
-function TaskLine({ task: t, today, wsColor }: { task: Task; today: string; wsColor: string | null | undefined }) {
-  const late = isLate(t);
-  return (
-    <li className="home-row static">
-      <span className={`home-task-dot ${t.status}`} title={STATUS_LABELS[t.status]} />
-      <span className="home-row-main ellipsis">{t.title}</span>
-      <span className="home-row-meta">
-        {wsColor !== undefined && wsColor !== null && <span className="ws-dot" style={{ background: wsColor }} />}
-        <span className={`home-pri p${t.priority}`}>{PRIORITY_LABELS[t.priority]}</span>
-        {t.due && <span className={late ? "home-due late" : "home-due"}>{formatDue(t.due, today, t.due_time)}</span>}
-      </span>
-    </li>
   );
 }
