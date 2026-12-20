@@ -149,7 +149,7 @@ function LoadedNote({ note, onDelete, chrome }: { note: Note; onDelete: () => vo
       </div>
       <div className="note-canvas">
         {note.kind === "markdown" ? (
-          <MarkdownEditor initial={note.body} onChange={(body) => queue({ body })} />
+          <MarkdownEditor initial={note.body} title={title} onChange={(body) => queue({ body })} />
         ) : (
           <Suspense fallback={<div className="note-loading">{t("Loading the whiteboard…")}</div>}>
             <DiagramEditor initial={note.body} onChange={(body) => queue({ body }, 300)} />

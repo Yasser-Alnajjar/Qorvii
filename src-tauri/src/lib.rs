@@ -141,6 +141,7 @@ pub fn run() {
             commands::note_create,
             commands::note_update,
             commands::note_delete,
+            commands::note_export,
             commands::script_list,
             commands::script_runs,
             commands::script_run_log,

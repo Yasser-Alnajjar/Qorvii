@@ -7,7 +7,7 @@ import { queryKeys } from "./queries";
 
 import { t } from "../i18n";
 export const KIND_LABELS: Record<NoteKind, string> = {
-  markdown: t("Markdown"),
+  markdown: t("Document"),
   diagram: t("Diagram"),
 };
 

@@ -83,7 +83,7 @@ function buildSteps(): Step[] {
       target: "notes",
       route: "/notes",
       title: t("Step 6: Notes"),
-      body: <p>{t("Keep notes in Markdown, or draw a diagram. Like tasks, a note can belong to a workspace.")}</p>,
+      body: <p>{t("Write documents with tables, or draw a diagram. Like tasks, a note can belong to a workspace.")}</p>,
     },
     {
       target: "global",

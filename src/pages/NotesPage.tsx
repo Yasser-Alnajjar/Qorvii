@@ -188,7 +188,7 @@ export function NotesView({ workspace }: { workspace?: Workspace }) {
           <div className="empty-state inset">
             {workspace
               ? t("No notes in {name} yet. Make one here, or open a note in Notes and choose this workspace.", { name: workspace.name })
-              : t("No notes yet. Make a Markdown note, import .md files, or draw a diagram.")}
+              : t("No notes yet. Make a document, import .md files, or draw a diagram.")}
             <div style={{ marginTop: 14 }}>
               <button className="btn primary" onClick={() => setCreating(true)}>
                 <PlusIcon size={14} />
@@ -310,7 +310,7 @@ export function NotesView({ workspace }: { workspace?: Workspace }) {
         <div className="page-header-row">
           <div className="page-header-text">
             <PageTitle>{t("Notes")}</PageTitle>
-            <p>{notes.data ? t("{notes}: Markdown text and diagrams", { notes: plural(all.length, "note") }) : "…"}</p>
+            <p>{notes.data ? t("{notes}: documents and diagrams", { notes: plural(all.length, "note") }) : "…"}</p>
           </div>
           <button className="btn primary" onClick={() => setCreating(true)}>
             <PlusIcon size={14} />

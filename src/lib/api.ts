@@ -549,6 +549,8 @@ export const api = {
   noteCreate: (input: NewNote) => call<Note>("note_create", { input }),
   noteUpdate: (id: number, patch: NotePatch) => call<Note>("note_update", { id, patch }),
   noteDelete: (id: number) => call<void>("note_delete", { id }),
+  /** Writes an exported note to the path the user picked in the save dialog. */
+  noteExport: (path: string, contents: string) => call<void>("note_export", { path, contents }),
 
   scriptList: (workspaceId: number | null = null) => call<Script[]>("script_list", { workspaceId }),
   scriptRuns: (id: number) => call<RunSummary[]>("script_runs", { id }),

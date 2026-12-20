@@ -8,8 +8,8 @@ import { t } from "../../i18n";
 const KINDS: { kind: NoteKind; name: string; hint: string; Icon: typeof NoteIcon }[] = [
   {
     kind: "markdown",
-    name: t("Markdown note"),
-    hint: t("Write in Markdown with a live preview, or import .md files."),
+    name: t("Document"),
+    hint: t("Write like in Word: headings, lists and tables. Or import .md files."),
     Icon: NoteIcon,
   },
   {

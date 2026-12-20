@@ -615,6 +615,31 @@ pub async fn note_delete(db: State<'_, Db>, id: i64) -> AppResult<()> {
     db.call(move |c| notes::delete(c, id)).await
 }
 
+/// Writes an exported note to the file the user picked in the save dialog.
+/// Only the export formats' extensions are allowed, so the UI can't be made
+/// to overwrite anything else.
+#[tauri::command]
+pub async fn note_export(path: String, contents: String) -> AppResult<()> {
+    let path = std::path::PathBuf::from(path);
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase);
+    let allowed = matches!(
+        ext.as_deref(),
+        Some("md" | "markdown" | "html" | "htm" | "doc" | "txt")
+    );
+    if !path.is_absolute() || !allowed {
+        return Err(AppError::Invalid(
+            "Notes can only be exported to .md, .doc, .html or .txt files".into(),
+        ));
+    }
+    tauri::async_runtime::spawn_blocking(move || std::fs::write(&path, contents))
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))??;
+    Ok(())
+}
+
 // Scripts
 
 #[tauri::command]
