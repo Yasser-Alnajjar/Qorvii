@@ -1,5 +1,6 @@
 // Tasks: queries, mutations and the order the list shows them in.
 
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type NewTask, type Priority, type Task, type TaskPatch, type TaskStatus } from "./api";
 import { queryKeys } from "./queries";
@@ -90,6 +91,16 @@ export const useClearDone = () =>
     (list) => list.filter((t) => t.status !== "done"),
   );
 
+/** Removes the done tasks of one workspace only, leaving the others' alone. */
+export const useClearDoneIn = (workspaceId: number) =>
+  useTaskMutation(
+    async (ids: number[]) => {
+      await Promise.all(ids.map((id) => api.taskDelete(id)));
+      return ids.length;
+    },
+    (list, ids) => list.filter((t) => !ids.includes(t.id) && !(t.status === "done" && t.workspace_id === workspaceId)),
+  );
+
 /** Board order: the place a task was put in its column, oldest first when none was chosen. */
 export function compareBySort(a: Task, b: Task) {
   return a.sort - b.sort || a.id - b.id;
@@ -114,3 +125,20 @@ export const useMoveTask = () =>
       });
     },
   );
+
+type TasksView = "list" | "board";
+const VIEW_KEY = "qorvii.tasks.view";
+
+/** List or board, remembered between visits. */
+export function useTasksView(): [TasksView, (v: TasksView) => void] {
+  const [view, setView] = useState<TasksView>(() =>
+    localStorage.getItem(VIEW_KEY) === "board" ? "board" : "list",
+  );
+  return [
+    view,
+    (v) => {
+      localStorage.setItem(VIEW_KEY, v);
+      setView(v);
+    },
+  ];
+}

@@ -11,6 +11,7 @@ import {
   useCreateTask,
   useDeleteTask,
   useTasks,
+  useTasksView,
   useUpdateTask,
 } from "../lib/tasks";
 import { todayIso } from "../lib/dates";
@@ -240,23 +241,6 @@ export function TasksPage() {
       </div>
     </>
   );
-}
-
-type TasksView = "list" | "board";
-const VIEW_KEY = "qorvii.tasks.view";
-
-/** List or board, remembered between visits. */
-function useTasksView(): [TasksView, (v: TasksView) => void] {
-  const [view, setView] = useState<TasksView>(() =>
-    localStorage.getItem(VIEW_KEY) === "board" ? "board" : "list",
-  );
-  return [
-    view,
-    (v) => {
-      localStorage.setItem(VIEW_KEY, v);
-      setView(v);
-    },
-  ];
 }
 
 export function WsChip({
