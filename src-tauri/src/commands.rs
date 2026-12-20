@@ -102,18 +102,32 @@ pub async fn workspace_unarchive(db: State<'_, Db>, id: i64) -> AppResult<Worksp
         .await
 }
 
-/// Deletes a workspace. Its linked folders go with it, so if it had its own
-/// ignore list, they are rescanned and what it hid comes back.
+/// What deleting a workspace would take with it, for the confirmation.
+#[tauri::command]
+pub async fn workspace_delete_impact(
+    db: State<'_, Db>,
+    id: i64,
+) -> AppResult<workspaces::DeleteImpact> {
+    db.call(move |c| workspaces::delete_impact(c, id)).await
+}
+
+/// Deletes a workspace with its tasks, notes and scripts. Folders linked to it
+/// only are removed from Qorvii; the others are rescanned if it had its own
+/// ignore list, so what it hid comes back.
 #[tauri::command]
 pub async fn workspace_delete(db: State<'_, Db>, ix: State<'_, Indexer>, id: i64) -> AppResult<()> {
-    let rescan = db
+    let (rescan, removed) = db
         .call(move |c| {
             let rescan = workspaces::roots_to_rescan(c, id)?;
-            workspaces::delete(c, id)?;
-            Ok(rescan)
+            let removed = workspaces::delete(c, id)?;
+            Ok((rescan, removed))
         })
         .await?;
-    rescan.into_iter().for_each(|r| ix.scan(r));
+    removed.iter().for_each(|r| ix.forget(*r));
+    rescan
+        .into_iter()
+        .filter(|r| !removed.contains(r))
+        .for_each(|r| ix.scan(r));
     Ok(())
 }
 
@@ -169,18 +183,12 @@ fn ignore_changes(
     Ok(false)
 }
 
-// Folders and the indexer. Removing a folder forgets its metadata only.
+// Folders and the indexer. A folder is added by linking it to a workspace
+// (workspace_link_folder). Removing a folder forgets its metadata only.
 
 #[tauri::command]
 pub async fn root_list(db: State<'_, Db>) -> AppResult<Vec<Root>> {
     db.call(|c| roots::list(c)).await
-}
-
-#[tauri::command]
-pub async fn root_add(db: State<'_, Db>, ix: State<'_, Indexer>, path: String) -> AppResult<Root> {
-    let root = db.call(move |c| roots::add(c, &path)).await?;
-    ix.scan(root.id);
-    Ok(root)
 }
 
 #[tauri::command]
@@ -575,8 +583,8 @@ pub async fn task_delete(db: State<'_, Db>, id: i64) -> AppResult<()> {
 }
 
 #[tauri::command]
-pub async fn task_clear_done(db: State<'_, Db>) -> AppResult<usize> {
-    db.call(|c| tasks::clear_done(c)).await
+pub async fn task_clear_done(db: State<'_, Db>, workspace_id: i64) -> AppResult<usize> {
+    db.call(move |c| tasks::clear_done(c, workspace_id)).await
 }
 
 #[tauri::command]
@@ -615,29 +623,48 @@ pub async fn note_delete(db: State<'_, Db>, id: i64) -> AppResult<()> {
     db.call(move |c| notes::delete(c, id)).await
 }
 
-/// Writes an exported note to the file the user picked in the save dialog.
-/// Only the export formats' extensions are allowed, so the UI can't be made
-/// to overwrite anything else.
-#[tauri::command]
-pub async fn note_export(path: String, contents: String) -> AppResult<()> {
+/// What a note can be exported as: text formats come as text, files with
+/// their own binary format (PDF, Word) as base64.
+const EXPORT_TEXT: &[&str] = &["md", "markdown", "html", "htm", "txt"];
+const EXPORT_BINARY: &[&str] = &["pdf", "docx"];
+
+fn export_path(path: String, allowed: &[&str]) -> AppResult<std::path::PathBuf> {
     let path = std::path::PathBuf::from(path);
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
         .map(str::to_ascii_lowercase);
-    let allowed = matches!(
-        ext.as_deref(),
-        Some("md" | "markdown" | "html" | "htm" | "doc" | "txt")
-    );
-    if !path.is_absolute() || !allowed {
+    if !path.is_absolute() || !ext.is_some_and(|e| allowed.contains(&e.as_str())) {
         return Err(AppError::Invalid(
-            "Notes can only be exported to .md, .doc, .html or .txt files".into(),
+            "Notes can only be exported to .pdf, .docx, .md, .html or .txt files".into(),
         ));
     }
-    tauri::async_runtime::spawn_blocking(move || std::fs::write(&path, contents))
+    Ok(path)
+}
+
+async fn write_export(path: std::path::PathBuf, bytes: Vec<u8>) -> AppResult<()> {
+    tauri::async_runtime::spawn_blocking(move || std::fs::write(&path, bytes))
         .await
         .map_err(|e| AppError::Internal(e.to_string()))??;
     Ok(())
+}
+
+/// Writes an exported note to the file the user picked in the save dialog.
+/// Only the export formats' extensions are allowed, so the UI can't be made
+/// to overwrite anything else.
+#[tauri::command]
+pub async fn note_export(path: String, contents: String) -> AppResult<()> {
+    write_export(export_path(path, EXPORT_TEXT)?, contents.into_bytes()).await
+}
+
+/// Like `note_export`, for the PDF and Word files, sent as base64.
+#[tauri::command]
+pub async fn note_export_file(path: String, base64: String) -> AppResult<()> {
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(base64)
+        .map_err(|_| AppError::Invalid("The file's data was damaged on the way".into()))?;
+    write_export(export_path(path, EXPORT_BINARY)?, bytes).await
 }
 
 // Scripts
@@ -656,6 +683,40 @@ pub async fn script_runs(db: State<'_, Db>, id: i64) -> AppResult<Vec<RunSummary
 #[tauri::command]
 pub async fn script_run_log(db: State<'_, Db>, run_id: i64) -> AppResult<String> {
     db.call(move |c| runner::read_log(c, run_id)).await
+}
+
+/// Stops offering a script (its file stays where it is and stays indexed).
+#[tauri::command]
+pub async fn script_ignore(db: State<'_, Db>, id: i64) -> AppResult<()> {
+    db.call(move |c| scripts::ignore(c, id)).await
+}
+
+#[tauri::command]
+pub async fn script_ignored(
+    db: State<'_, Db>,
+    workspace_id: i64,
+) -> AppResult<Vec<scripts::IgnoredScript>> {
+    db.call(move |c| scripts::ignored(c, workspace_id)).await
+}
+
+/// Offers an ignored script again.
+#[tauri::command]
+pub async fn script_unignore(db: State<'_, Db>, root_id: i64, rel_path: String) -> AppResult<()> {
+    db.call(move |c| scripts::unignore(c, root_id, &rel_path))
+        .await
+}
+
+/// The text of one file of a script, to show it before running.
+#[tauri::command]
+pub async fn script_source(db: State<'_, Db>, file_id: i64) -> AppResult<scripts::Source> {
+    db.call(move |c| scripts::source(c, file_id)).await
+}
+
+/// Saves what the person typed into a script's file.
+#[tauri::command]
+pub async fn script_save_source(db: State<'_, Db>, file_id: i64, text: String) -> AppResult<()> {
+    db.call(move |c| scripts::save_source(c, file_id, &text))
+        .await
 }
 
 /// Starts a script. Output and the exit arrive on `on_event`.
@@ -692,8 +753,11 @@ pub async fn script_folder_add(
     db: State<'_, Db>,
     ix: State<'_, Indexer>,
     path: String,
+    workspace_id: i64,
 ) -> AppResult<ScriptFolder> {
-    let (folder, added) = db.call(move |c| scripts::add_folder(c, &path)).await?;
+    let (folder, added) = db
+        .call(move |c| scripts::add_folder(c, &path, workspace_id))
+        .await?;
     if let Some(root_id) = added {
         ix.scan(root_id);
     }

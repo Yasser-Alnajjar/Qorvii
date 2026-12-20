@@ -1,117 +1,95 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { NavLink, useNavigate } from "react-router";
-import type { Root } from "../lib/api";
-import { useAddRoot, useRoots, useWorkspaces } from "../lib/queries";
+import type { LinkedFolder, Root, Workspace } from "../lib/api";
+import { useRoots } from "../lib/queries";
+import { useLinkedFolders, useLinkFolder } from "../lib/files";
 import { isBusy, markQueued, useIndexStatus } from "../lib/indexer";
 import { pickFolder } from "../lib/pickFolder";
+import { toast } from "../lib/toast";
 import { FolderPlusIcon } from "./icons";
-import { AddFolderDialog } from "./AddFolderDialog";
 import { registerTourFlow } from "../lib/tour";
 
 import { t } from "../i18n";
 const navClass = ({ isActive }: { isActive: boolean }) =>
   isActive ? "nav-item folder-item active" : "nav-item folder-item";
 
-/** The Folders group at the foot of the sidebar. */
-export function FolderNav() {
-  const { data, isError, error } = useRoots();
-  const add = useAddRoot();
+/** The folders linked to the workspace being shown. A folder always belongs to one. */
+export function FolderNav({ ws }: { ws: Workspace }) {
+  const linked = useLinkedFolders(ws.id);
+  const roots = useRoots().data;
+  const link = useLinkFolder();
   const navigate = useNavigate();
-  const workspaces = useWorkspaces();
-  const [picked, setPicked] = useState<string | null>(null);
 
-  // Settles the tour's wait when the link-to-workspace dialog closes.
-  const settle = useRef<((added: boolean) => void) | null>(null);
-  const added = useRef(false);
-
-  /** Resolves when the person is done: true if a folder was added. */
+  /** Resolves when the person is done: true if a folder was linked. */
   async function addFolder(): Promise<boolean> {
-    add.reset();
+    link.reset();
     const path = await pickFolder();
     if (!path) return false;
-    // With workspaces around, offer to link the new folder to one.
-    if (workspaces.data?.some((w) => !w.archived)) {
-      added.current = false;
-      setPicked(path);
-      return new Promise((resolve) => {
-        settle.current = resolve;
-      });
-    }
     try {
-      const root = await add.mutateAsync(path);
-      markQueued(root.id);
-      navigate(`/folders/${root.id}`);
+      const known = new Set(roots?.map((r) => r.id));
+      const l = await link.mutateAsync({ workspaceId: ws.id, path });
+      if (!known.has(l.root_id)) markQueued(l.root_id);
+      toast(t("{display_path} is linked to {name}", { display_path: l.display_path, name: ws.name }));
+      navigate(`/folders/${l.root_id}`);
       return true;
     } catch {
-      return false; // shown below through add.error
+      return false; // shown below through link.error
     }
   }
 
-  function closePicked() {
-    setPicked(null);
-    settle.current?.(added.current);
-    settle.current = null;
-  }
-
-  useEffect(() => registerTourFlow("add-folder", addFolder));
+  // The tour and Overview start the same flow, for the workspace shown now.
+  const startAddFolder = useEffectEvent(() => addFolder());
+  useEffect(() => registerTourFlow("add-folder", () => startAddFolder()), []);
 
   return (
     <section className="nav-group" aria-labelledby="nav-folders" data-tour="folders">
       <div className="nav-group-title" id="nav-folders">
-        {t("Folders")}<button
+        {t("Folders")}
+        <button
           className="icon-button"
           aria-label={t("Add folder")}
           title={t("Add folder")}
           onClick={() => void addFolder()}
-          disabled={add.isPending}
+          disabled={link.isPending}
         >
           <FolderPlusIcon />
         </button>
       </div>
 
-      {isError ? (
-        <p className="nav-empty err" title={error.message}>
-          {t("Couldn't load folders")}</p>
-      ) : data && data.length === 0 ? (
-        <button className="nav-empty nav-empty-action" onClick={() => void addFolder()}>
-          {t("No folders yet · Add one")}</button>
-      ) : (
-        data?.map((r) => <FolderLink key={r.id} root={r} />)
-      )}
-
-      {add.error && (
-        <p className="nav-empty err" role="alert">
-          {add.error.message}
+      {linked.isError ? (
+        <p className="nav-empty err" title={linked.error.message}>
+          {t("Couldn't load folders")}
         </p>
+      ) : linked.data && linked.data.length === 0 ? (
+        <button className="nav-empty nav-empty-action" onClick={() => void addFolder()}>
+          {t("No folders yet · Add one")}
+        </button>
+      ) : (
+        linked.data?.map((l) => <FolderLink key={l.id} link={l} root={roots?.find((r) => r.id === l.root_id)} />)
       )}
 
-      {picked && (
-        <AddFolderDialog
-          path={picked}
-          onClose={closePicked}
-          onAdded={() => {
-            added.current = true;
-          }}
-        />
+      {link.error && (
+        <p className="nav-empty err" role="alert">
+          {link.error.message}
+        </p>
       )}
     </section>
   );
 }
 
-function FolderLink({ root }: { root: Root }) {
-  const status = useIndexStatus(root.id);
+function FolderLink({ link, root }: { link: LinkedFolder; root: Root | undefined }) {
+  const status = useIndexStatus(link.root_id);
+  const name = link.display_path.split(/[\\/]/).filter(Boolean).pop() ?? link.display_path;
   return (
-    <NavLink to={`/folders/${root.id}`} className={navClass} title={root.path}>
-      <span className={root.online ? "nav-label" : "nav-label offline"}>
-        {root.name}
-      </span>
+    <NavLink to={`/folders/${link.root_id}`} className={navClass} title={link.path}>
+      <span className={root && !root.online ? "nav-label offline" : "nav-label"}>{name}</span>
       {isBusy(status) ? (
         <span className="mode-badge busy" aria-label={t("Indexing")}>
           <span className="spinner" />
         </span>
-      ) : !root.online ? (
+      ) : root && !root.online ? (
         <span className="mode-badge offline">{t("Offline")}</span>
-      ) : root.mode === "managed" ? (
+      ) : root?.mode === "managed" ? (
         <span className="mode-badge managed">{t("Managed")}</span>
       ) : (
         <span className="mode-badge">{t("Index only")}</span>

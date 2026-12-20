@@ -187,6 +187,14 @@ export const LockIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const EyeOffIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3 3l18 18" />
+    <path d="M10.6 6.1A9.8 9.8 0 0112 6c5 0 8.5 4.5 9.5 6a14.6 14.6 0 01-3.2 3.7M6.6 7.6A14.5 14.5 0 002.5 12C3.5 13.5 7 18 12 18c1.2 0 2.3-.3 3.3-.7" />
+    <path d="M9.9 10a3 3 0 004.1 4.1" />
+  </Icon>
+);
+
 export const PlayIcon = (p: IconProps) => (
   <Icon fill="currentColor" stroke="none" {...p}>
     <path d="M7 4l13 8-13 8z" />

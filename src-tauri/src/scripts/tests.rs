@@ -50,7 +50,7 @@ fn names(db: &Db) -> Vec<String> {
 
 fn add_root_folder(db: &Db, root_id: i64) {
     let path = root_path(db, root_id);
-    db.blocking(|c| add_folder(c, &path)).unwrap();
+    db.blocking(|c| add_folder(c, &path, 1)).unwrap();
 }
 
 fn root_path(db: &Db, root_id: i64) -> String {
@@ -101,7 +101,7 @@ fn script_files_in_added_folders_become_scripts() {
 
     // A script folder still counts its scripts; removing it keeps them.
     let path = format!("{}/scripts", root_path(&db, root));
-    let (folder, added) = db.blocking(|c| add_folder(c, &path)).unwrap();
+    let (folder, added) = db.blocking(|c| add_folder(c, &path, 1)).unwrap();
     assert_eq!(added, None);
     assert_eq!(folder.rel_dir, "scripts");
     assert_eq!(folder.script_count, 3);
@@ -226,10 +226,12 @@ fn workspace_comes_from_header_or_folder() {
 #[test]
 fn saved_commands() {
     let db = Db::open_in_memory().unwrap();
+    db.blocking(|c| Ok(c.execute("INSERT INTO workspaces (id, name) VALUES (1, 'Home')", [])?))
+        .unwrap();
     let input = CommandInput {
         name: " Clear  cache ".into(),
         command: "rm -rf ./cache".into(),
-        workspace_id: None,
+        workspace_id: 1,
         params: vec![Param {
             name: "dir".into(),
             default: Some("x".into()),
@@ -452,7 +454,13 @@ fn stop_ends_the_script_and_what_it_started() {
         assert!(start.elapsed() < Duration::from_secs(10));
         std::thread::sleep(Duration::from_millis(20));
     }
-    let pid: i32 = std::fs::read_to_string(dir.path().join("child.pid"))
+    // "started" is printed before the script writes the child's pid.
+    let pid_file = dir.path().join("child.pid");
+    while !std::fs::read_to_string(&pid_file).is_ok_and(|t| t.trim().parse::<i32>().is_ok()) {
+        assert!(start.elapsed() < Duration::from_secs(10), "no child pid");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let pid: i32 = std::fs::read_to_string(&pid_file)
         .unwrap()
         .trim()
         .parse()
@@ -497,6 +505,8 @@ fn timeout_stops_a_run() {
 #[test]
 fn saved_commands_run_in_a_login_shell() {
     let db = Db::open_in_memory().unwrap();
+    db.blocking(|c| Ok(c.execute("INSERT INTO workspaces (id, name) VALUES (1, 'Home')", [])?))
+        .unwrap();
     let dir = tempfile::tempdir().unwrap();
     let s = db
         .blocking(|c| {
@@ -505,7 +515,7 @@ fn saved_commands_run_in_a_login_shell() {
                 CommandInput {
                     name: "Say".into(),
                     command: "echo \"hi $WHO\"".into(),
-                    workspace_id: None,
+                    workspace_id: 1,
                     params: vec![Param {
                         name: "WHO".into(),
                         default: Some("there".into()),
@@ -581,4 +591,87 @@ fn wslenv_passes_script_variables_and_keeps_the_rest() {
         runner::wslenv(&names, Some("USERPROFILE/p:host/w")),
         "USERPROFILE/p:host/w:DEPLOY_TOKEN/u"
     );
+}
+
+#[test]
+fn a_script_file_can_be_read_but_nothing_else() {
+    let (db, _dir, _root) = setup(&[("deploy.sh", "#!/bin/sh\necho hi\n"), ("notes.txt", "x")]);
+    let ids = db
+        .blocking(|c| list(c, None))
+        .unwrap()
+        .into_iter()
+        .flat_map(|s| s.variants)
+        .map(|v| v.file_id)
+        .collect::<Vec<_>>();
+    assert_eq!(ids.len(), 1);
+    let src = db.blocking(|c| source(c, ids[0])).unwrap();
+    assert_eq!(src.text, "#!/bin/sh\necho hi\n");
+    assert!(!src.truncated);
+    // A file that is not part of a script is refused.
+    let other: i64 = db
+        .blocking(|c| {
+            Ok(
+                c.query_row("SELECT id FROM files WHERE name = 'notes.txt'", [], |r| {
+                    r.get(0)
+                })?,
+            )
+        })
+        .unwrap();
+    assert_eq!(
+        db.blocking(|c| source(c, other)).unwrap_err().kind(),
+        "not_found"
+    );
+}
+
+#[test]
+fn an_ignored_script_goes_and_comes_back_without_touching_its_file() {
+    let (db, dir, root) = setup(&[("deploy.sh", "echo a\n"), ("backup.sh", "echo b\n")]);
+    db.blocking(|c| Ok(c.execute("INSERT INTO workspaces (id, name) VALUES (1, 'Home')", [])?))
+        .unwrap();
+    db.blocking(|c| Ok(c.execute("UPDATE scripts SET workspace_id = 1", [])?))
+        .unwrap();
+    assert_eq!(names(&db).len(), 2);
+    let deploy = db
+        .blocking(|c| list(c, None))
+        .unwrap()
+        .into_iter()
+        .find(|s| s.name == "Deploy")
+        .unwrap();
+    db.blocking(|c| ignore(c, deploy.id)).unwrap();
+    assert_eq!(names(&db), vec!["Backup"]);
+    assert!(dir.path().join("deploy.sh").exists());
+    // It stays out through a rescan.
+    rescan(&db, root);
+    assert_eq!(names(&db), vec!["Backup"]);
+    let gone = db.blocking(|c| ignored(c, 1)).unwrap();
+    assert_eq!(gone.len(), 1);
+    assert_eq!(
+        (gone[0].name.as_str(), gone[0].rel_path.as_str()),
+        ("Deploy", "deploy.sh")
+    );
+    db.blocking(|c| unignore(c, gone[0].root_id, &gone[0].rel_path))
+        .unwrap();
+    assert_eq!(names(&db).len(), 2);
+    assert!(db.blocking(|c| ignored(c, 1)).unwrap().is_empty());
+}
+
+#[test]
+fn a_script_file_can_be_saved_in_place() {
+    let (db, dir, _root) = setup(&[("deploy.sh", "echo a\n")]);
+    let id = db
+        .blocking(|c| list(c, None))
+        .unwrap()
+        .into_iter()
+        .flat_map(|s| s.variants)
+        .map(|v| v.file_id)
+        .next()
+        .unwrap();
+    db.blocking(|c| save_source(c, id, "echo b\n")).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("deploy.sh")).unwrap(),
+        "echo b\n"
+    );
+    assert_eq!(db.blocking(|c| source(c, id)).unwrap().text, "echo b\n");
+    // Only a script's own file can be saved.
+    assert!(db.blocking(|c| save_source(c, id + 999, "x")).is_err());
 }

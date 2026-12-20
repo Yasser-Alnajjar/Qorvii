@@ -354,7 +354,7 @@ fn fixture(mode: Mode) -> Fixture {
                 .query_map([], |r| r.get(0))?
                 .collect::<Result<_, _>>()?;
             assign::assign_files(c, &ids, Some(falcon))?;
-            crate::scripts::add_folder(c, &format!("{}/Scripts", dir.path().to_str().unwrap()))?;
+            crate::scripts::add_folder(c, &format!("{}/Scripts", dir.path().to_str().unwrap()), 1)?;
             rules::create(
                 c,
                 RuleInput {

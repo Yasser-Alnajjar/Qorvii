@@ -1,5 +1,5 @@
-//! Tasks: one list of your own. A workspace is only an optional label, and
-//! deleting one keeps its tasks (the label is cleared).
+//! Tasks: every task belongs to a workspace, and goes with it when the
+//! workspace is deleted.
 //!
 //! `sort` orders tasks inside their status, so a Kanban view can be added
 //! later on the same rows: status is the column, sort the place in it.
@@ -50,7 +50,7 @@ pub struct Task {
     pub status: Status,
     /// 1 = Low, 2 = Medium, 3 = High.
     pub priority: i64,
-    pub workspace_id: Option<i64>,
+    pub workspace_id: i64,
     /// `YYYY-MM-DD`
     pub due: Option<String>,
     /// `HH:MM`, only with a `due` date.
@@ -67,8 +67,7 @@ pub struct NewTask {
     pub title: String,
     #[serde(default)]
     pub priority: Option<i64>,
-    #[serde(default)]
-    pub workspace_id: Option<i64>,
+    pub workspace_id: i64,
     #[serde(default)]
     pub due: Option<String>,
     #[serde(default)]
@@ -87,8 +86,9 @@ pub struct TaskPatch {
     pub status: Option<Status>,
     #[serde(default)]
     pub priority: Option<i64>,
-    #[serde(default, deserialize_with = "present")]
-    pub workspace_id: Option<Option<i64>>,
+    /// Moves the task to another workspace.
+    #[serde(default)]
+    pub workspace_id: Option<i64>,
     #[serde(default, deserialize_with = "present")]
     pub due: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
@@ -148,9 +148,7 @@ pub fn create(conn: &mut Connection, input: NewTask) -> AppResult<Task> {
     let due_time = clean_time(input.due_time.as_deref(), due.is_some())?;
     let notes = clean_notes(input.notes)?;
     let tx = conn.transaction()?;
-    if let Some(ws) = input.workspace_id {
-        crate::files::ensure_workspace(&tx, ws)?;
-    }
+    crate::files::ensure_workspace(&tx, input.workspace_id)?;
     tx.execute(
         "INSERT INTO tasks (title, status, priority, workspace_id, due, due_time, notes, sort)
          VALUES (?1, 'todo', ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -210,9 +208,7 @@ pub fn update(conn: &mut Connection, id: i64, patch: TaskPatch) -> AppResult<Tas
         )?;
     }
     if let Some(ws) = patch.workspace_id {
-        if let Some(ws) = ws {
-            crate::files::ensure_workspace(&tx, ws)?;
-        }
+        crate::files::ensure_workspace(&tx, ws)?;
         tx.execute(
             "UPDATE tasks SET workspace_id = ?1 WHERE id = ?2",
             params![ws, id],
@@ -251,9 +247,12 @@ pub fn delete(conn: &Connection, id: i64) -> AppResult<()> {
     Ok(())
 }
 
-/// Deletes every Done task. Returns how many.
-pub fn clear_done(conn: &Connection) -> AppResult<usize> {
-    Ok(conn.execute("DELETE FROM tasks WHERE status = 'done'", [])?)
+/// Deletes every Done task in a workspace. Returns how many.
+pub fn clear_done(conn: &Connection, workspace_id: i64) -> AppResult<usize> {
+    Ok(conn.execute(
+        "DELETE FROM tasks WHERE status = 'done' AND workspace_id = ?1",
+        [workspace_id],
+    )?)
 }
 
 /// Sets the order inside one status: `ids` in their new order, all of them
@@ -395,15 +394,19 @@ mod tests {
     use crate::db::Db;
     use crate::workspaces::{self, NewWorkspace};
 
+    /// A database with one workspace, id 1, that `new` puts tasks in.
     fn conn() -> Connection {
-        Db::open_in_memory().unwrap().into_connection()
+        let c = Db::open_in_memory().unwrap().into_connection();
+        c.execute("INSERT INTO workspaces (id, name) VALUES (1, 'Home')", [])
+            .unwrap();
+        c
     }
 
     fn new(title: &str) -> NewTask {
         NewTask {
             title: title.into(),
             priority: None,
-            workspace_id: None,
+            workspace_id: 1,
             due: None,
             due_time: None,
             notes: None,
@@ -471,7 +474,7 @@ mod tests {
         bad.priority = Some(4);
         assert_eq!(create(&mut c, bad).unwrap_err().kind(), "invalid");
         let mut bad = new("x");
-        bad.workspace_id = Some(99);
+        bad.workspace_id = 99;
         assert_eq!(create(&mut c, bad).unwrap_err().kind(), "not_found");
         let mut ok = new("x");
         ok.due = Some("".into());
@@ -526,7 +529,9 @@ mod tests {
         assert_eq!(p.workspace_id, None);
         let p: TaskPatch =
             serde_json::from_value(serde_json::json!({ "workspace_id": 3 })).unwrap();
-        assert_eq!(p.workspace_id, Some(Some(3)));
+        assert_eq!(p.workspace_id, Some(3));
+        // A new task must name its workspace.
+        assert!(serde_json::from_value::<NewTask>(serde_json::json!({ "title": "x" })).is_err());
     }
 
     #[test]
@@ -567,7 +572,7 @@ mod tests {
             TaskPatch {
                 title: Some("b".into()),
                 priority: Some(3),
-                workspace_id: Some(Some(ws)),
+                workspace_id: Some(ws),
                 due: Some(Some("2026-12-20".into())),
                 notes: Some(Some("note".into())),
                 ..Default::default()
@@ -581,19 +586,18 @@ mod tests {
                 t.workspace_id,
                 t.due.as_deref()
             ),
-            ("b", 3, Some(ws), Some("2026-12-20"))
+            ("b", 3, ws, Some("2026-12-20"))
         );
         let t = update(
             &mut c,
             t.id,
             TaskPatch {
-                workspace_id: Some(None),
                 due: Some(None),
                 ..Default::default()
             },
         )
         .unwrap();
-        assert_eq!((t.workspace_id, t.due), (None, None));
+        assert_eq!((t.workspace_id, t.due), (ws, None));
         assert_eq!(t.notes.as_deref(), Some("note"));
         assert_eq!(
             update(&mut c, 999, TaskPatch::default())
@@ -604,7 +608,7 @@ mod tests {
     }
 
     #[test]
-    fn deleting_a_workspace_keeps_the_task() {
+    fn deleting_a_workspace_deletes_its_tasks() {
         let mut c = conn();
         let ws = workspaces::create(
             &mut c,
@@ -617,11 +621,21 @@ mod tests {
         .unwrap()
         .id;
         let mut n = new("a");
-        n.workspace_id = Some(ws);
+        n.workspace_id = ws;
         let t = create(&mut c, n).unwrap();
+        let other = create(&mut c, new("b")).unwrap();
         c.execute("DELETE FROM workspaces WHERE id = ?1", [ws])
             .unwrap();
-        assert_eq!(get(&c, t.id).unwrap().workspace_id, None);
+        assert_eq!(get(&c, t.id).unwrap_err().kind(), "not_found");
+        assert!(get(&c, other.id).is_ok());
+        let told: i64 = c
+            .query_row(
+                "SELECT count(*) FROM sync_deleted WHERE kind = 'task'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(told, 1);
     }
 
     #[test]
@@ -652,7 +666,8 @@ mod tests {
             reorder(&mut c, Status::Todo, &[ids[1]]).unwrap_err().kind(),
             "invalid"
         );
-        assert_eq!(clear_done(&c).unwrap(), 1);
+        assert_eq!(clear_done(&c, 2).unwrap(), 0, "only the given workspace");
+        assert_eq!(clear_done(&c, 1).unwrap(), 1);
         delete(&c, ids[3]).unwrap();
         assert_eq!(delete(&c, ids[3]).unwrap_err().kind(), "not_found");
         assert_eq!(titles(&c), vec!["c", "a"]);

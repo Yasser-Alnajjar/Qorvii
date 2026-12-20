@@ -5,17 +5,24 @@ import { Modal } from "../Modal";
 import { DiagramIcon, NoteIcon, UploadIcon } from "../icons";
 
 import { t } from "../../i18n";
-const KINDS: { kind: NoteKind; name: string; hint: string; Icon: typeof NoteIcon }[] = [
+const KINDS: {
+  kind: NoteKind;
+  name: string;
+  hint: string;
+  Icon: typeof NoteIcon;
+}[] = [
   {
     kind: "markdown",
     name: t("Document"),
-    hint: t("Write like in Word: headings, lists and tables. Or import .md files."),
+    hint: t(
+      "Write like in Word: headings, lists and tables. Or import .md files.",
+    ),
     Icon: NoteIcon,
   },
   {
     kind: "diagram",
     name: t("Diagram"),
-    hint: t("A free whiteboard: shapes, arrows, text and sketches, like Miro."),
+    hint: t("A free whiteboard: shapes, arrows, text and sketches."),
     Icon: DiagramIcon,
   },
 ];
@@ -24,12 +31,12 @@ const KINDS: { kind: NoteKind; name: string; hint: string; Icon: typeof NoteIcon
 export function NewNoteDialog({
   onClose,
   onCreated,
-  workspaceId = null,
+  workspaceId,
 }: {
   onClose: () => void;
   onCreated: (first: Note) => void;
-  /** Where new notes go; none by default. */
-  workspaceId?: number | null;
+  /** The workspace new notes go in. */
+  workspaceId: number;
 }) {
   const create = useCreateNote();
   const [kind, setKind] = useState<NoteKind>("markdown");
@@ -46,7 +53,10 @@ export function NewNoteDialog({
     setError(null);
     create.mutate(
       { title: name, kind, workspace_id: workspaceId },
-      { onSuccess: (n) => (onCreated(n), onClose()), onError: (err) => setError(err.message) },
+      {
+        onSuccess: (n) => (onCreated(n), onClose()),
+        onError: (err) => setError(err.message),
+      },
     );
   }
 
@@ -64,7 +74,14 @@ export function NewNoteDialog({
       }
       const made: Note[] = [];
       for (const n of notes) {
-        made.push(await create.mutateAsync({ title: n.title, kind: "markdown", body: n.body, workspace_id: workspaceId }));
+        made.push(
+          await create.mutateAsync({
+            title: n.title,
+            kind: "markdown",
+            body: n.body,
+            workspace_id: workspaceId,
+          }),
+        );
       }
       onCreated(made[0]);
       onClose();
@@ -78,7 +95,11 @@ export function NewNoteDialog({
   return (
     <Modal title={t("New note")} onClose={onClose} className="new-note-dialog">
       <form onSubmit={submit}>
-        <div className="kind-grid" role="radiogroup" aria-label={t("Note type")}>
+        <div
+          className="kind-grid"
+          role="radiogroup"
+          aria-label={t("Note type")}
+        >
           {KINDS.map(({ kind: k, name, hint, Icon }) => (
             <button
               key={k}
@@ -98,13 +119,18 @@ export function NewNoteDialog({
         </div>
 
         <label className="field" htmlFor={titleId}>
-          {t("Title")}</label>
+          {t("Title")}
+        </label>
         <input
           id={titleId}
           className="input"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder={kind === "markdown" ? t("e.g. Meeting notes") : t("e.g. System overview")}
+          placeholder={
+            kind === "markdown"
+              ? t("e.g. Meeting notes")
+              : t("e.g. System overview")
+          }
           maxLength={200}
           autoComplete="off"
           data-autofocus
@@ -131,14 +157,19 @@ export function NewNoteDialog({
                 title={t("Each file becomes its own note")}
               >
                 <UploadIcon size={14} />
-                {t("Import .md files")}</button>
+                {t("Import .md files")}
+              </button>
               <span className="spacer" />
             </>
           )}
           <button type="button" className="btn" onClick={onClose}>
-            {t("Cancel")}</button>
-          <button className="btn primary" disabled={!title.trim() || busy || create.isPending}>
-            {t("Create")}{" "}{kind === "markdown" ? "note" : "diagram"}
+            {t("Cancel")}
+          </button>
+          <button
+            className="btn primary"
+            disabled={!title.trim() || busy || create.isPending}
+          >
+            {t("Create")} {kind === "markdown" ? "note" : "diagram"}
           </button>
         </div>
         {busy && <p className="muted small">{t("Importing…")}</p>}

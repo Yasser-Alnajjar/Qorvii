@@ -26,6 +26,7 @@ function buildSteps(): Step[] {
       body: (
         <>
           <p>{t("This short tour shows you where everything is, one step at a time. It takes about a minute.")}</p>
+          <p>{t("Qorvii keeps each company, client or project in its own workspace. You see one at a time, with only its own folders, files, scripts, tasks and notes.")}</p>
           <p>
             {tx("Use {right} and {left} to move, or {esc} to close it. You can replay it any time from Settings.", {
               right: <kbd>→</kbd>,
@@ -37,61 +38,61 @@ function buildSteps(): Step[] {
       ),
     },
     {
-      target: "folders",
-      title: t("Step 1: Add a folder"),
-      body: (
-        <>
-          <p>{tx("Start with a folder you work in, such as Documents or a project folder. Press the folder button next to {folders} and pick it.", { folders: <b>{t("Folders")}</b> })}</p>
-          <p>{t("Your files stay where they are. Qorvii only indexes their names, sizes and dates so you can find them.")}</p>
-        </>
-      ),
-      action: { label: t("Add a folder now"), flow: "add-folder", done: t("Folder added. Now let's group your work.") },
-    },
-    {
       target: "workspaces",
-      title: t("Step 2: Make a workspace"),
+      title: t("Step 1: Your workspace"),
       body: (
         <>
-          <p>{t("A workspace groups everything for one company, client or project: its folders, files, tasks, notes and scripts.")}</p>
-          <p>{tx("Press {plus} next to Workspaces, give it a name, then link folders to it.", { plus: <b>+</b> })}</p>
+          <p>{t("This is the workspace you are in. Open the list to switch to another, or to make a new one for the next company or project.")}</p>
+          <p>{t("Everything below belongs to the workspace you picked, and nothing from the others shows up.")}</p>
         </>
       ),
       action: { label: t("Create a workspace now"), flow: "new-workspace", done: t("Workspace created.") },
     },
     {
-      target: "search",
-      title: t("Step 3: Search everything"),
+      target: "folders",
+      title: t("Step 2: Add a folder"),
       body: (
-        <p>{tx("Press {key} from anywhere to find a file, folder, workspace, script or task by name. This is the fastest way around the app.", { key: <kbd>{K}</kbd> })}</p>
+        <>
+          <p>{tx("Add a folder this workspace works in, such as a project folder. Press the folder button next to {folders} and pick it.", { folders: <b>{t("Folders")}</b> })}</p>
+          <p>{t("Your files stay where they are. Qorvii only indexes their names, sizes and dates so you can find them.")}</p>
+        </>
+      ),
+      action: { label: t("Add a folder now"), flow: "add-folder", done: t("Folder added to this workspace.") },
+    },
+    {
+      target: "search",
+      title: t("Step 3: Search the workspace"),
+      body: (
+        <p>{tx("Press {key} from anywhere to find a file, folder, script, task or note in this workspace by name. A chip lets you search the other workspaces too.", { key: <kbd>{K}</kbd> })}</p>
       ),
     },
     {
       target: "home",
       route: "/",
-      title: t("Step 4: Home"),
-      body: <p>{t("Home shows what needs you today: tasks that are due, recent files and your workspaces at a glance.")}</p>,
+      title: t("Step 4: Overview"),
+      body: <p>{t("The overview shows what needs you in this workspace: tasks that are due, recent notes and files, and its folders and scripts at a glance.")}</p>,
     },
     {
       target: "tasks",
       route: "/tasks",
       title: t("Step 5: Tasks"),
       body: (
-        <p>{t("Write down what you need to do. Give each task a priority and a due date, and Qorvii reminds you before it is due. Tasks can belong to a workspace.")}</p>
+        <p>{t("Write down what you need to do in this workspace. Give each task a priority and a due date, and Qorvii reminds you before it is due.")}</p>
       ),
     },
     {
       target: "notes",
       route: "/notes",
       title: t("Step 6: Notes"),
-      body: <p>{t("Write documents with tables, or draw a diagram. Like tasks, a note can belong to a workspace.")}</p>,
+      body: <p>{t("Write documents with tables, or draw a diagram. Like tasks, notes stay in their workspace.")}</p>,
     },
     {
       target: "global",
-      title: t("Step 7: Pinned and scripts"),
+      title: t("Step 7: Files and scripts"),
       body: (
         <>
-          <p>{tx("{pinned} keeps the files you open most one click away. Right-click any file and choose Pin.", { pinned: <b>{t("Pinned")}</b> })}</p>
-          <p>{tx("{library} saves commands you run often, so you can start them with one click.", { library: <b>{t("Script library")}</b> })}</p>
+          <p>{tx("{files} lists everything in this workspace's folders. Right-click any file and choose Pin to keep it at the top.", { files: <b>{t("Files")}</b> })}</p>
+          <p>{tx("{scripts} saves the commands you run for this company, with their own Env values and secrets, so you can start them with one click.", { scripts: <b>{t("Scripts")}</b> })}</p>
         </>
       ),
     },
@@ -107,11 +108,11 @@ function buildSteps(): Step[] {
       title: t("You're ready"),
       body: (
         <>
-          <p>{t("The best first step is to add a folder. Everything else builds on it.")}</p>
+          <p>{t("The best first step is to add a folder to your workspace. Everything else builds on it.")}</p>
           <p>{tx("To see this tour again, open Settings and press {replay}.", { replay: <b>{t("Replay the tour")}</b> })}</p>
         </>
       ),
-      action: { label: t("Add your first folder"), flow: "add-folder", done: t("Folder added.") },
+      action: { label: t("Add a folder"), flow: "add-folder", done: t("Folder added.") },
     },
   ];
 }

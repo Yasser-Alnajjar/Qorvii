@@ -229,12 +229,15 @@ a.home-row:hover {
   border-color: color-mix(in srgb, var(--acc) 60%, var(--rule));
 }
 
-.home-quick-task .input {
+.home-quick-task .input,
+.home-quick-task .input:focus,
+.home-quick-task .input:focus-visible {
   flex: 1;
   min-width: 0;
   border-color: transparent;
   background: none;
   box-shadow: none;
+  outline: none;
 }
 
 .home-actions .btn {

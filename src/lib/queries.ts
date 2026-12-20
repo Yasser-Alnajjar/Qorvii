@@ -91,13 +91,22 @@ export const useSetArchived = () =>
     archived ? api.workspaceArchive(id) : api.workspaceUnarchive(id),
   );
 
+/** What deleting a workspace would remove, for its confirmation. */
+export function useDeleteImpact(id: number) {
+  return useQuery({
+    queryKey: [...queryKeys.workspaces, "impact", id],
+    queryFn: () => api.workspaceDeleteImpact(id),
+    gcTime: 0,
+  });
+}
+
 export function useDeleteWorkspace() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: api.workspaceDelete,
     onSettled: () =>
       Promise.all(
-        [queryKeys.workspaces, queryKeys.files, queryKeys.roots, queryKeys.scripts, queryKeys.tasks].map(
+        [queryKeys.workspaces, queryKeys.files, queryKeys.roots, queryKeys.scripts, queryKeys.tasks, queryKeys.notes].map(
           (queryKey) => qc.invalidateQueries({ queryKey }),
         ),
       ),
@@ -121,14 +130,6 @@ function putRoot(qc: ReturnType<typeof useQueryClient>, root: Root) {
     return list.some((r) => r.id === root.id)
       ? list.map((r) => (r.id === root.id ? root : r))
       : [...list, root].sort((a, b) => a.path.localeCompare(b.path, undefined, { sensitivity: "base" }));
-  });
-}
-
-export function useAddRoot() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: api.rootAdd,
-    onSuccess: (root) => putRoot(qc, root),
   });
 }
 

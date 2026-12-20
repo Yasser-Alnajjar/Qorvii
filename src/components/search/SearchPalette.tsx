@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { matchPath, useLocation, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
+import { setCurrentWorkspace, useCurrentWorkspace } from "../../lib/currentWorkspace";
 import {
   api,
   type FileRow,
@@ -50,15 +51,14 @@ function Palette() {
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
-  const location = useLocation();
   const workspaces = useWorkspaces();
 
-  const here = matchPath("/workspaces/:id/*", location.pathname);
-  const hereWs = workspaces.data?.find((w) => w.id === Number(here?.params.id));
+  // Search is about the workspace being shown; the chip below widens it.
+  const hereWs = useCurrentWorkspace();
 
   const [q, setQ] = useState(paletteQuery.last);
   const [kind, setKind] = useState<SearchKind | undefined>(undefined);
-  const [wsOnly, setWsOnly] = useState(false);
+  const [wsOnly, setWsOnly] = useState(true);
   const [archived, setArchived] = useState(false);
   const [active, setActive] = useState(0);
 
@@ -142,12 +142,18 @@ function Palette() {
       return;
     }
     closeSearch();
+    // A hit from another workspace (the chip was off) switches to it first.
+    const open = (ws: number | null, tab: string, state: object) => {
+      if (ws === null) return;
+      setCurrentWorkspace(ws);
+      navigate(`/workspaces/${ws}/${tab}`, { state });
+    };
     if (item.type === "script") {
-      navigate("/scripts", { state: { scriptId: item.script.id } });
+      open(item.script.workspace_id, "scripts", { scriptId: item.script.id });
     } else if (item.type === "note") {
-      navigate("/notes", { state: { openNote: item.note.id } });
+      open(item.note.workspace_id, "notes", { openNote: item.note.id });
     } else {
-      navigate("/tasks", { state: { focusTask: item.task.id } });
+      open(item.task.workspace_id, "tasks", { focusTask: item.task.id });
     }
   }
 

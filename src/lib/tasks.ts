@@ -85,12 +85,6 @@ export const useDeleteTask = () =>
     (list, id) => list.filter((t) => t.id !== id),
   );
 
-export const useClearDone = () =>
-  useTaskMutation(
-    () => api.taskClearDone(),
-    (list) => list.filter((t) => t.status !== "done"),
-  );
-
 /** Removes the done tasks of one workspace only, leaving the others' alone. */
 export const useClearDoneIn = (workspaceId: number) =>
   useTaskMutation(

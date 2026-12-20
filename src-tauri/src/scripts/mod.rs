@@ -23,7 +23,7 @@ pub mod secrets;
 mod tests;
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -164,8 +164,8 @@ pub struct ScriptFolder {
 pub struct CommandInput {
     pub name: String,
     pub command: String,
-    #[serde(default)]
-    pub workspace_id: Option<i64>,
+    /// Every saved command belongs to a workspace.
+    pub workspace_id: i64,
     #[serde(default)]
     pub params: Vec<Param>,
     #[serde(default)]
@@ -388,6 +388,135 @@ fn unavailable_text(platforms: &[Platform]) -> String {
     }
 }
 
+/// A script file the person chose to ignore, for the list that brings it back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct IgnoredScript {
+    pub root_id: i64,
+    pub rel_path: String,
+    pub name: String,
+    /// Where the file is, home shown as `~`.
+    pub location: String,
+}
+
+/// Stops offering a script: its files stay indexed, but are no longer scripts.
+/// A saved command has no file to ignore; delete it instead.
+pub fn ignore(conn: &mut Connection, script_id: i64) -> AppResult<()> {
+    let script = get(conn, script_id)?;
+    let ws = script
+        .workspace_id
+        .ok_or_else(|| AppError::Invalid("This script has no workspace".into()))?;
+    if script.command.is_some() {
+        return Err(AppError::Invalid(
+            "A saved command can't be ignored. Delete it instead.".into(),
+        ));
+    }
+    {
+        let tx = conn.transaction()?;
+        tx.execute(
+            "INSERT OR REPLACE INTO script_ignored (root_id, rel_path, name, workspace_id)
+             SELECT f.root_id, f.rel_path, ?2, ?3
+               FROM script_files sf JOIN files f ON f.id = sf.file_id
+              WHERE sf.script_id = ?1",
+            params![script_id, script.name, ws],
+        )?;
+        tx.commit()?;
+    }
+    sync(conn)?;
+    Ok(())
+}
+
+/// The ignored scripts of a workspace, by name.
+pub fn ignored(conn: &Connection, workspace_id: i64) -> AppResult<Vec<IgnoredScript>> {
+    let mut stmt = conn.prepare(
+        "SELECT i.root_id, i.rel_path, i.name, r.path
+           FROM script_ignored i JOIN roots r ON r.id = i.root_id
+          WHERE i.workspace_id = ?1
+          ORDER BY i.name COLLATE NOCASE, i.rel_path",
+    )?;
+    let rows = stmt.query_map([workspace_id], |r| {
+        let root: String = r.get(3)?;
+        let rel: String = r.get(1)?;
+        let abs = abs_path(Path::new(&root), &rel);
+        let parent = abs.parent().unwrap_or(Path::new(&root));
+        Ok(IgnoredScript {
+            root_id: r.get(0)?,
+            rel_path: rel,
+            name: r.get(2)?,
+            location: display_path(&parent.to_string_lossy()),
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Offers an ignored script again.
+pub fn unignore(conn: &mut Connection, root_id: i64, rel_path: &str) -> AppResult<()> {
+    conn.execute(
+        "DELETE FROM script_ignored WHERE root_id = ?1 AND rel_path = ?2",
+        params![root_id, rel_path],
+    )?;
+    sync(conn)?;
+    Ok(())
+}
+
+/// The most of a script file that is sent to the window.
+pub const SOURCE_MAX: usize = 256 * 1024;
+
+/// What the window shows of a script file: its text, cut at [`SOURCE_MAX`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Source {
+    pub text: String,
+    /// The file is longer than what is shown.
+    pub truncated: bool,
+}
+
+/// Where a script's file is on disk. Only files that belong to a script resolve,
+/// so neither reading nor saving can reach anything else.
+fn script_file_path(conn: &Connection, file_id: i64) -> AppResult<PathBuf> {
+    let (root, rel): (String, String) = conn
+        .query_row(
+            "SELECT r.path, f.rel_path
+               FROM script_files sf
+               JOIN files f ON f.id = sf.file_id
+               JOIN roots r ON r.id = f.root_id
+              WHERE sf.file_id = ?1",
+            [file_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?
+        .ok_or_else(|| AppError::NotFound(format!("Script file {file_id} not found")))?;
+    Ok(abs_path(Path::new(&root), &rel))
+}
+
+/// The text of one file of a script.
+pub fn source(conn: &Connection, file_id: i64) -> AppResult<Source> {
+    use std::io::Read;
+    let path = script_file_path(conn, file_id)?;
+    let file = std::fs::File::open(&path)
+        .map_err(|_| AppError::NotFound(format!("{} can't be read right now", path.display())))?;
+    let mut bytes = Vec::new();
+    file.take(SOURCE_MAX as u64 + 1).read_to_end(&mut bytes)?;
+    let truncated = bytes.len() > SOURCE_MAX;
+    bytes.truncate(SOURCE_MAX);
+    Ok(Source {
+        text: String::from_utf8_lossy(&bytes).into_owned(),
+        truncated,
+    })
+}
+
+/// Saves new text into a script's file, in place, so its permissions stay.
+/// The file must already exist: this edits a script, it doesn't make one.
+pub fn save_source(conn: &Connection, file_id: i64, text: &str) -> AppResult<()> {
+    let path = script_file_path(conn, file_id)?;
+    if !path.is_file() {
+        return Err(AppError::NotFound(format!(
+            "{} can't be found right now",
+            path.display()
+        )));
+    }
+    std::fs::write(&path, text)?;
+    Ok(())
+}
+
 /// Every script, or a workspace's only, by name.
 pub fn list(conn: &Connection, workspace_id: Option<i64>) -> AppResult<Vec<Script>> {
     load_rows(conn, None)?
@@ -436,9 +565,14 @@ pub fn folders(conn: &Connection) -> AppResult<Vec<ScriptFolder>> {
 }
 
 /// Makes a folder picked on disk a script folder. A folder inside an added
-/// folder is used there; any other is added as a new folder first. Returns
-/// the id of a root it added, so the caller can scan it.
-pub fn add_folder(conn: &mut Connection, path: &str) -> AppResult<(ScriptFolder, Option<i64>)> {
+/// folder is used there; any other is added as a new folder first, linked to
+/// `workspace_id` (every folder belongs to a workspace). Returns the id of a
+/// root it added, so the caller can scan it.
+pub fn add_folder(
+    conn: &mut Connection,
+    path: &str,
+    workspace_id: i64,
+) -> AppResult<(ScriptFolder, Option<i64>)> {
     let path = roots::normalize(Path::new(path.trim()))?;
     let containing = roots::list(conn)?
         .into_iter()
@@ -450,8 +584,9 @@ pub fn add_folder(conn: &mut Connection, path: &str) -> AppResult<(ScriptFolder,
             (root.id, rel, None)
         }
         None => {
-            let root = roots::add(conn, &path.to_string_lossy())?;
-            (root.id, String::new(), Some(root.id))
+            let (link, added) =
+                crate::files::assign::link_path(conn, workspace_id, &path.to_string_lossy())?;
+            (link.root_id, String::new(), added)
         }
     };
     let rel_dir = clean_rel_dir(&rel_dir)?;
@@ -555,6 +690,8 @@ pub fn sync(conn: &mut Connection) -> AppResult<SyncStats> {
                FROM files f
                JOIN roots r ON r.id = f.root_id
               WHERE f.missing_since IS NULL AND lower(f.ext) IN ({marks})
+                AND NOT EXISTS (SELECT 1 FROM script_ignored i
+                                 WHERE i.root_id = f.root_id AND i.rel_path = f.rel_path)
               ORDER BY f.id"
         ))?;
         let rows = stmt.query_map([], |r| {
@@ -820,9 +957,7 @@ fn clean_command(conn: &Connection, input: &CommandInput) -> AppResult<CleanComm
         Some(p) => p.clone(),
         None => Runtime::Command.default_platforms(),
     };
-    if let Some(ws) = input.workspace_id {
-        crate::files::ensure_workspace(conn, ws)?;
-    }
+    crate::files::ensure_workspace(conn, input.workspace_id)?;
     Ok(CleanCommand {
         name,
         command,

@@ -223,14 +223,91 @@ pub fn set_archived(conn: &Connection, id: i64, archived: bool) -> AppResult<Wor
     get(conn, id)
 }
 
-/// Deletes a workspace. Its files, scripts and tasks stay, with no workspace;
-/// its linked folders and organizer rules go with it. Nothing on disk changes.
-pub fn delete(conn: &Connection, id: i64) -> AppResult<()> {
-    let n = conn.execute("DELETE FROM workspaces WHERE id = ?1", [id])?;
-    if n == 0 {
-        return Err(AppError::NotFound(format!("Workspace {id} not found")));
+/// The name of the workspace that holds what has no other.
+pub const GENERAL: &str = "General";
+
+/// The id of the "General" workspace, made if there is none.
+pub fn general(conn: &Connection) -> AppResult<i64> {
+    if let Some(id) = conn
+        .query_row(
+            "SELECT id FROM workspaces WHERE name = ?1 COLLATE NOCASE",
+            [GENERAL],
+            |r| r.get(0),
+        )
+        .optional()?
+    {
+        return Ok(id);
     }
-    Ok(())
+    conn.execute(
+        "INSERT INTO workspaces (name, color) VALUES (?1, '#64748b')",
+        [GENERAL],
+    )?;
+    Ok(conn.last_insert_rowid())
+}
+
+/// What deleting a workspace takes with it, for the confirmation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DeleteImpact {
+    pub tasks: i64,
+    pub notes: i64,
+    pub scripts: i64,
+    /// Added folders that are linked to this workspace only, so Qorvii stops
+    /// indexing them (nothing on disk changes).
+    pub folders: i64,
+}
+
+pub fn delete_impact(conn: &Connection, id: i64) -> AppResult<DeleteImpact> {
+    ensure_exists(conn, id)?;
+    Ok(conn.query_row(
+        "SELECT (SELECT count(*) FROM tasks WHERE workspace_id = ?1),
+                (SELECT count(*) FROM notes WHERE workspace_id = ?1),
+                (SELECT count(*) FROM scripts WHERE workspace_id = ?1),
+                (SELECT count(DISTINCT wf.root_id) FROM workspace_folders wf
+                  WHERE wf.workspace_id = ?1
+                    AND NOT EXISTS (SELECT 1 FROM workspace_folders o
+                                     WHERE o.root_id = wf.root_id AND o.workspace_id <> ?1))",
+        [id],
+        |r| {
+            Ok(DeleteImpact {
+                tasks: r.get(0)?,
+                notes: r.get(1)?,
+                scripts: r.get(2)?,
+                folders: r.get(3)?,
+            })
+        },
+    )?)
+}
+
+/// Deletes a workspace with its tasks, notes, scripts, linked
+/// folders and organizer rules. Added folders left with no link are removed
+/// from Qorvii (their metadata only: nothing on disk changes); their ids are
+/// returned so the indexer can stop watching them.
+pub fn delete(conn: &mut Connection, id: i64) -> AppResult<Vec<i64>> {
+    let tx = conn.transaction()?;
+    ensure_exists(&tx, id)?;
+    let roots: Vec<i64> = tx
+        .prepare("SELECT DISTINCT root_id FROM workspace_folders WHERE workspace_id = ?1")?
+        .query_map([id], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    // Its scripts go too. A script file still in another workspace's folder
+    // comes back there at the next script refresh.
+    tx.execute("DELETE FROM scripts WHERE workspace_id = ?1", [id])?;
+    tx.execute("DELETE FROM workspaces WHERE id = ?1", [id])?;
+    let mut removed = Vec::new();
+    for root in roots {
+        let linked: bool = tx
+            .prepare("SELECT 1 FROM workspace_folders WHERE root_id = ?1")?
+            .exists([root])?;
+        if linked {
+            // Files it held follow the deepest link left.
+            crate::files::assign::relabel_unowned(&tx, root)?;
+        } else {
+            tx.execute("DELETE FROM roots WHERE id = ?1", [root])?;
+            removed.push(root);
+        }
+    }
+    tx.commit()?;
+    Ok(removed)
 }
 
 fn ensure_exists(conn: &Connection, id: i64) -> AppResult<()> {
@@ -529,25 +606,57 @@ mod tests {
     }
 
     #[test]
-    fn delete_keeps_files_and_scripts_unassigned() {
+    fn delete_takes_its_content_and_folders_only_it_had() {
         let mut c = conn();
-        let ws = create(&mut c, new("Falcon")).unwrap();
+        let ws = create(&mut c, new("Orbit")).unwrap().id;
+        let other = create(&mut c, new("Nova")).unwrap().id;
         c.execute_batch(&format!(
-            "INSERT INTO roots (id, path) VALUES (1, '/w');
-             INSERT INTO files (root_id, rel_path, name, workspace_id) VALUES (1, 'a.txt', 'a.txt', {id});
-             INSERT INTO workspace_folders (workspace_id, root_id, rel_dir) VALUES ({id}, 1, '');",
-            id = ws.id
+            "INSERT INTO roots (id, path) VALUES (1, '/w'), (2, '/shared');
+             INSERT INTO workspace_folders (workspace_id, root_id, rel_dir)
+               VALUES ({ws}, 1, ''), ({other}, 2, ''), ({ws}, 2, 'orbit');
+             INSERT INTO files (root_id, rel_path, name, workspace_id) VALUES
+               (1, 'a.txt', 'a.txt', {ws}), (2, 'orbit/b.txt', 'b.txt', {ws}), (2, 'c.txt', 'c.txt', {other});
+             INSERT INTO tasks (title, workspace_id) VALUES ('t', {ws}), ('keep', {other});
+             INSERT INTO notes (title, kind, workspace_id) VALUES ('n', 'markdown', {ws});
+             INSERT INTO scripts (name, runtime, command, workspace_id) VALUES ('s', 'command', 'ls', {ws});"
         ))
         .unwrap();
-        delete(&c, ws.id).unwrap();
-        assert!(list(&c).unwrap().is_empty());
-        let (n, wsid): (i64, Option<i64>) = c
-            .query_row("SELECT count(*), max(workspace_id) FROM files", [], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })
-            .unwrap();
-        assert_eq!((n, wsid), (1, None));
-        assert_eq!(delete(&c, ws.id).unwrap_err().kind(), "not_found");
+        let impact = delete_impact(&c, ws).unwrap();
+        assert_eq!(
+            impact,
+            DeleteImpact {
+                tasks: 1,
+                notes: 1,
+                scripts: 1,
+                folders: 1
+            }
+        );
+        assert_eq!(
+            delete(&mut c, ws).unwrap(),
+            vec![1],
+            "only /w was its alone"
+        );
+        let count = |sql: &str| -> i64 { c.query_row(sql, [], |r| r.get(0)).unwrap() };
+        assert_eq!(count("SELECT count(*) FROM tasks"), 1);
+        assert_eq!(count("SELECT count(*) FROM notes"), 0);
+        assert_eq!(count("SELECT count(*) FROM scripts"), 0);
+        assert_eq!(count("SELECT count(*) FROM roots"), 1);
+        // The shared folder's file follows the link left: Nova's.
+        assert_eq!(
+            count(&format!(
+                "SELECT count(*) FROM files WHERE workspace_id = {other}"
+            )),
+            2
+        );
+        assert_eq!(delete(&mut c, ws).unwrap_err().kind(), "not_found");
+    }
+
+    #[test]
+    fn general_is_found_or_made_once() {
+        let c = conn();
+        let a = general(&c).unwrap();
+        assert_eq!(general(&c).unwrap(), a);
+        assert_eq!(get(&c, a).unwrap().name, GENERAL);
     }
 
     #[test]

@@ -411,3 +411,222 @@
   gap: 8px;
   font-size: 13.5px;
 }
+
+/* The script's own text, above the run output. */
+.script-source summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.script-source pre {
+  margin: 0;
+  max-height: 260px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--chip);
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre;
+  user-select: text;
+}
+
+/* Scripts the person chose to ignore, with a way back. */
+.script-ignored {
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.script-ignored summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.script-ignored ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.script-ignored li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.script-ignored li > .mono {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Ticking several scripts for a batch action. */
+.script-row-wrap {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+
+.script-row-wrap > .script-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.script-tick {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 8px;
+  margin: 0;
+  opacity: 0;
+  z-index: 1;
+  accent-color: var(--accent);
+}
+
+.script-row-wrap:hover .script-tick,
+.script-row-wrap.any .script-tick,
+.script-row-wrap.ticked .script-tick,
+.script-tick:focus-visible {
+  opacity: 1;
+}
+
+.script-row-wrap.ticked > .script-row {
+  background: var(--hi);
+}
+
+.script-batch {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--rule);
+  font-size: 12.5px;
+}
+
+.script-batch > span {
+  flex: 1;
+  font-weight: 600;
+}
+
+/* Colours for the script's text. */
+.script-source {
+  --tok-keyword: #a626a4;
+  --tok-string: #2f7d32;
+  --tok-number: #b45309;
+  --tok-comment: #7a8689;
+  --tok-title: #1d4ed8;
+  --tok-variable: #b91c1c;
+  --tok-built: #0e7490;
+}
+
+:root[data-theme="dark"] .script-source {
+  --tok-keyword: #d2a8ff;
+  --tok-string: #8fd18f;
+  --tok-number: #f0b45a;
+  --tok-comment: #7d8b8d;
+  --tok-title: #7cb2ff;
+  --tok-variable: #ff9b8f;
+  --tok-built: #6ed3e6;
+}
+
+.script-source code { font: inherit; }
+.script-source .hljs-keyword,
+.script-source .hljs-literal,
+.script-source .hljs-selector-tag { color: var(--tok-keyword); }
+.script-source .hljs-string,
+.script-source .hljs-regexp,
+.script-source .hljs-meta .hljs-string { color: var(--tok-string); }
+.script-source .hljs-number,
+.script-source .hljs-symbol { color: var(--tok-number); }
+.script-source .hljs-comment,
+.script-source .hljs-quote,
+.script-source .hljs-meta { color: var(--tok-comment); font-style: italic; }
+.script-source .hljs-title,
+.script-source .hljs-function .hljs-title,
+.script-source .hljs-section { color: var(--tok-title); }
+.script-source .hljs-variable,
+.script-source .hljs-template-variable,
+.script-source .hljs-params,
+.script-source .hljs-attr { color: var(--tok-variable); }
+.script-source .hljs-built_in,
+.script-source .hljs-type,
+.script-source .hljs-class .hljs-title { color: var(--tok-built); }
+
+/* Switching the script's text between read-only and editing. */
+.script-source summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.script-source-actions {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+
+/* The textarea sits over a coloured copy of its own text, so what is typed is
+   coloured too. Both share the same font, padding and wrapping. */
+.script-editor-wrap {
+  position: relative;
+  height: min(60vh, 380px);
+  min-height: 200px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--chip);
+  resize: vertical;
+  overflow: hidden;
+}
+
+.script-editor-wrap > pre,
+.script-editor-wrap > textarea {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  tab-size: 4;
+  white-space: pre;
+  overflow: auto;
+}
+
+.script-editor-wrap > pre {
+  max-height: none;
+  overflow: hidden;
+  pointer-events: none;
+  background: transparent;
+}
+
+.script-editor {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--ink);
+  resize: none;
+  outline: none;
+}
+
+.script-editor::selection {
+  background: var(--hi);
+  color: transparent;
+}

@@ -6,11 +6,11 @@ import { Sidebar } from "./Sidebar";
 import { SearchPalette } from "./search/SearchPalette";
 import { dismissToast, useToast } from "../lib/toast";
 import { modKey, openSearch, toggleSearch } from "../lib/search";
-import { queryKeys, useRoots, useWorkspaces } from "../lib/queries";
+import { queryKeys, useWorkspaces } from "../lib/queries";
 import { UndoBar } from "./organize/UndoBar";
 import { ContextMenuHost } from "./ContextMenu";
 import { useDeadlineAlerts } from "../lib/deadlines";
-import { Welcome, WELCOMED_KEY } from "./Welcome";
+import { Welcome } from "./Welcome";
 import { goBack, goForward } from "../lib/navHistory";
 import { Tour } from "./tour/Tour";
 import { startTour, tourSeen } from "../lib/tour";
@@ -63,15 +63,13 @@ export function Shell() {
     };
   }, []);
 
-  // First launch: nothing added yet and the welcome not dismissed.
-  const roots = useRoots();
+  // No workspace yet (first launch, or the last one was deleted): the welcome
+  // makes one. It stays up once started, through its second step.
   const workspaces = useWorkspaces();
-  const [welcomed, setWelcomed] = useState(() => localStorage.getItem(WELCOMED_KEY) === "1");
-  const firstRun =
-    !welcomed && roots.data?.length === 0 && workspaces.data?.length === 0;
+  const [welcoming, setWelcoming] = useState(false);
+  if (workspaces.data?.length === 0 && !welcoming) setWelcoming(true);
   const dismissWelcome = () => {
-    localStorage.setItem(WELCOMED_KEY, "1");
-    setWelcomed(true);
+    setWelcoming(false);
     // Right after the welcome, walk a new user through the window.
     if (!tourSeen()) startTour();
   };
@@ -80,7 +78,7 @@ export function Shell() {
     <div className="shell">
       <Sidebar />
       <main className="content">
-        {firstRun ? <Welcome onDone={dismissWelcome} /> : <Outlet />}
+        {welcoming ? <Welcome onDone={dismissWelcome} /> : <Outlet />}
       </main>
       <SearchPalette />
       <UndoBar />

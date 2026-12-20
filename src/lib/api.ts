@@ -192,6 +192,8 @@ export type LinkedFolder = {
   file_count: number;
 };
 
+export type DeleteImpact = { tasks: number; notes: number; scripts: number; folders: number };
+
 export type TagCount = { name: string; count: number };
 
 export type SearchKind = "files" | "folders" | "scripts" | "tasks" | "notes";
@@ -222,7 +224,8 @@ export type Task = {
   title: string;
   status: TaskStatus;
   priority: Priority;
-  workspace_id: number | null;
+  /** Every task belongs to a workspace. */
+  workspace_id: number;
   /** `YYYY-MM-DD` */
   due: string | null;
   /** `HH:MM` (24-hour, local), only with a due date. */
@@ -237,7 +240,7 @@ export type Task = {
 export type NewTask = {
   title: string;
   priority?: Priority;
-  workspace_id?: number | null;
+  workspace_id: number;
   due?: string | null;
   due_time?: string | null;
   notes?: string | null;
@@ -245,6 +248,7 @@ export type NewTask = {
 
 /** Only the fields present change; `null` clears a nullable one. */
 export type TaskPatch = Partial<Omit<NewTask, "title">> & { title?: string; status?: TaskStatus };
+// `workspace_id` moves the task to another workspace; it can't be cleared.
 
 export type NoteKind = "markdown" | "diagram";
 
@@ -254,8 +258,8 @@ export type Note = {
   title: string;
   kind: NoteKind;
   body: string;
-  /** The workspace it belongs to, if any. */
-  workspace_id: number | null;
+  /** The workspace it belongs to. */
+  workspace_id: number;
   created_at: string;
   updated_at: string;
 };
@@ -263,9 +267,9 @@ export type Note = {
 /** A note without its body; `preview` is the first words of a Markdown note. */
 export type NoteSummary = Omit<Note, "body"> & { preview: string };
 
-export type NewNote = { title: string; kind: NoteKind; body?: string; workspace_id?: number | null };
-/** `workspace_id: null` takes the note out of its workspace; leaving it out keeps it. */
-export type NotePatch = { title?: string; body?: string; workspace_id?: number | null };
+export type NewNote = { title: string; kind: NoteKind; body?: string; workspace_id: number };
+/** `workspace_id` moves the note to another workspace; leaving it out keeps it. */
+export type NotePatch = { title?: string; body?: string; workspace_id?: number };
 
 export type TaskHit = {
   id: number;
@@ -354,6 +358,10 @@ export type Script = {
   problems: string[];
   last_run: RunSummary | null;
 };
+
+export type IgnoredScript = { root_id: number; rel_path: string; name: string; location: string };
+
+export type ScriptSource = { text: string; truncated: boolean };
 
 export type ScriptFolder = {
   id: number;
@@ -476,14 +484,15 @@ export const api = {
     call<Workspace>("workspace_set_template", { id, templateId }),
   workspaceArchive: (id: number) => call<Workspace>("workspace_archive", { id }),
   workspaceUnarchive: (id: number) => call<Workspace>("workspace_unarchive", { id }),
-  /** Removes the workspace; its files, scripts and tasks stay without one. */
+  /** What deleting the workspace would take with it, for the confirmation. */
+  workspaceDeleteImpact: (id: number) => call<DeleteImpact>("workspace_delete_impact", { id }),
+  /** Removes the workspace with its tasks, notes and scripts, and the folders only it had. */
   workspaceDelete: (id: number) => call<void>("workspace_delete", { id }),
   /** Saves a workspace's own ignore list; the folders linked to it are rescanned. */
   workspaceSetIgnore: (id: number, patterns: string[]) =>
     call<Workspace>("workspace_set_ignore", { id, patterns }),
 
   rootList: () => call<Root[]>("root_list"),
-  rootAdd: (path: string) => call<Root>("root_add", { path }),
   /** Forgets the folder's metadata. Nothing on disk changes. */
   rootRemove: (id: number) => call<void>("root_remove", { id }),
   rootSetMode: (id: number, mode: RootMode) => call<Root>("root_set_mode", { id, mode }),
@@ -541,8 +550,8 @@ export const api = {
   taskCreate: (input: NewTask) => call<Task>("task_create", { input }),
   taskUpdate: (id: number, patch: TaskPatch) => call<Task>("task_update", { id, patch }),
   taskDelete: (id: number) => call<void>("task_delete", { id }),
-  /** Deletes every Done task; returns how many. */
-  taskClearDone: () => call<number>("task_clear_done"),
+  /** Deletes every Done task of a workspace; returns how many. */
+  taskClearDone: (workspaceId: number) => call<number>("task_clear_done", { workspaceId }),
   taskReorder: (status: TaskStatus, ids: number[]) => call<void>("task_reorder", { status, ids }),
   noteList: () => call<NoteSummary[]>("note_list"),
   noteGet: (id: number) => call<Note>("note_get", { id }),
@@ -551,8 +560,17 @@ export const api = {
   noteDelete: (id: number) => call<void>("note_delete", { id }),
   /** Writes an exported note to the path the user picked in the save dialog. */
   noteExport: (path: string, contents: string) => call<void>("note_export", { path, contents }),
+  noteExportFile: (path: string, base64: string) => call<void>("note_export_file", { path, base64 }),
 
   scriptList: (workspaceId: number | null = null) => call<Script[]>("script_list", { workspaceId }),
+  /** The text of one file of a script (cut at 256 KB), to show it before running. */
+  /** Stops offering a script. Its file stays where it is. */
+  scriptIgnore: (id: number) => call<void>("script_ignore", { id }),
+  scriptIgnored: (workspaceId: number) => call<IgnoredScript[]>("script_ignored", { workspaceId }),
+  scriptUnignore: (rootId: number, relPath: string) => call<void>("script_unignore", { rootId, relPath }),
+  /** Saves text into a script's file, in place. */
+  scriptSaveSource: (fileId: number, text: string) => call<void>("script_save_source", { fileId, text }),
+  scriptSource: (fileId: number) => call<ScriptSource>("script_source", { fileId }),
   scriptRuns: (id: number) => call<RunSummary[]>("script_runs", { id }),
   /** A run's saved output. Lines starting `[stderr] ` came on stderr. */
   scriptRunLog: (runId: number) => call<string>("script_run_log", { runId }),
@@ -565,7 +583,8 @@ export const api = {
   scriptStop: (runId: number) => call<void>("script_stop", { runId }),
   scriptActive: () => call<{ run_id: number; script_id: number }[]>("script_active"),
   scriptFolderList: () => call<ScriptFolder[]>("script_folder_list"),
-  scriptFolderAdd: (path: string) => call<ScriptFolder>("script_folder_add", { path }),
+  scriptFolderAdd: (path: string, workspaceId: number) =>
+    call<ScriptFolder>("script_folder_add", { path, workspaceId }),
   scriptFolderRemove: (id: number) => call<void>("script_folder_remove", { id }),
   scriptRefresh: () => call<SyncStats>("script_refresh"),
   commandCreate: (input: CommandInput) => call<Script>("command_create", { input }),

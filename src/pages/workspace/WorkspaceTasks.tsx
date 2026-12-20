@@ -90,8 +90,7 @@ export function WorkspaceTasks({ ws }: { ws: Workspace }) {
       </div>
 
       <AddTask
-        workspaces={ws.archived ? [...active, ws] : active}
-        defaultWs={ws.id}
+        workspaceId={ws.id}
         onAdded={() => {
           if (status === "done" || status === "in_progress") setStatus("open");
         }}

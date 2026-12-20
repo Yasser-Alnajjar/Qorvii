@@ -409,32 +409,40 @@ fn deeper_links_win() {
     assert_eq!(ws_of(&c, ids[1]), Some(falcon));
     assert_eq!(ws_of(&c, new_finance_file), Some(falcon));
 
-    // Unlinking the root clears them all.
+    // The last link of a folder can't go: a folder belongs to a workspace.
     let link = linked_folders(&c, falcon).unwrap()[0].id;
-    unlink_folder(&mut c, link).unwrap();
-    assert!(ids.iter().all(|&id| ws_of(&c, id).is_none()));
-    assert_eq!(unlink_folder(&mut c, link).unwrap_err().kind(), "not_found");
+    assert_eq!(unlink_folder(&mut c, link).unwrap_err().kind(), "invalid");
+    assert!(ids.iter().take(3).all(|&id| ws_of(&c, id) == Some(falcon)));
+    assert_eq!(unlink_folder(&mut c, 999).unwrap_err().kind(), "not_found");
 }
 
 #[test]
 fn unlinking_keeps_files_labelled_by_hand_with_another_workspace() {
     let (mut c, falcon, orbit, ids) = fixture();
+    assign_folder(&mut c, 1, "", Some(orbit)).unwrap();
     assign_folder(&mut c, 1, "Ops", Some(falcon)).unwrap();
     let extra = file(&c, 1, "Ops/other.xlsx", 1, 1);
     assign_files(&mut c, &[extra], Some(orbit)).unwrap();
     let link = linked_folders(&c, falcon).unwrap()[0].id;
     unlink_folder(&mut c, link).unwrap();
-    assert_eq!(ws_of(&c, ids[2]), None);
+    // The folder's own files fall back to the link above; the one labelled by hand stays.
+    assert_eq!(ws_of(&c, ids[2]), Some(orbit));
     assert_eq!(ws_of(&c, extra), Some(orbit));
 }
 
 #[test]
-fn folder_assign_none_clears_the_folder() {
-    let (mut c, falcon, _, ids) = fixture();
+fn folder_assign_none_hands_the_folder_to_the_link_above() {
+    let (mut c, falcon, orbit, ids) = fixture();
+    assign_folder(&mut c, 1, "", Some(orbit)).unwrap();
     assign_folder(&mut c, 1, "Contracts", Some(falcon)).unwrap();
     assert_eq!(assign_folder(&mut c, 1, "Contracts", None).unwrap(), 1);
-    assert_eq!(ws_of(&c, ids[0]), None);
+    assert_eq!(ws_of(&c, ids[0]), Some(orbit));
     assert!(linked_folders(&c, falcon).unwrap().is_empty());
+    // The only link left can't be removed.
+    assert_eq!(
+        assign_folder(&mut c, 1, "", None).unwrap_err().kind(),
+        "invalid"
+    );
     assert_eq!(
         assign_folder(&mut c, 1, "../x", Some(falcon))
             .unwrap_err()

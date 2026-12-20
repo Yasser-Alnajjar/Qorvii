@@ -16,7 +16,9 @@ fn ws(c: &Connection, name: &str) -> i64 {
     c.last_insert_rowid()
 }
 
+/// A task in `ws`, or in "General" (made if needed) when `None`.
 fn task(c: &Connection, title: &str, ws: Option<i64>) -> i64 {
+    let ws = ws.unwrap_or_else(|| crate::workspaces::general(c).unwrap());
     c.execute(
         "INSERT INTO tasks (title, workspace_id) VALUES (?1, ?2)",
         params![title, ws],
@@ -26,9 +28,10 @@ fn task(c: &Connection, title: &str, ws: Option<i64>) -> i64 {
 }
 
 fn note(c: &Connection, title: &str, body: &str) -> i64 {
+    let ws = crate::workspaces::general(c).unwrap();
     c.execute(
-        "INSERT INTO notes (title, kind, body) VALUES (?1, 'markdown', ?2)",
-        params![title, body],
+        "INSERT INTO notes (title, kind, body, workspace_id) VALUES (?1, 'markdown', ?2, ?3)",
+        params![title, body, ws],
     )
     .unwrap();
     c.last_insert_rowid()
@@ -62,12 +65,18 @@ fn another_device_gets_workspaces_tasks_and_notes() {
 
     run(&mut a, dir.path()).unwrap();
     let r = run(&mut b, dir.path()).unwrap();
-    assert_eq!((r.devices, r.applied), (1, 3));
+    assert_eq!(
+        (r.devices, r.applied),
+        (1, 4),
+        "two workspaces, a task and a note"
+    );
 
     let (name, env): (String, String) = b
-        .query_row("SELECT name, env_json FROM workspaces", [], |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })
+        .query_row(
+            "SELECT name, env_json FROM workspaces WHERE name = 'Example Co'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
         .unwrap();
     assert_eq!(name, "Example Co");
     // Env values never leave the device.

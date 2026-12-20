@@ -1,15 +1,19 @@
 import { useState, type FormEvent } from "react";
 import type { Param, Platform, Script } from "../../lib/api";
-import { useWorkspaces } from "../../lib/queries";
-import { PLATFORM_LABELS, useCreateCommand, useUpdateCommand } from "../../lib/scripts";
+import {
+  PLATFORM_LABELS,
+  useCreateCommand,
+  useUpdateCommand,
+} from "../../lib/scripts";
 import { Modal } from "../Modal";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import { t } from "../../i18n";
 /** “NAME = default” per line, or just NAME. */
 function paramsToText(params: Param[]) {
-  return params.map((p) => (p.default !== null ? `${p.name} = ${p.default}` : p.name)).join("\n");
+  return params
+    .map((p) => (p.default !== null ? `${p.name} = ${p.default}` : p.name))
+    .join("\n");
 }
 
 function textToParams(text: string): Param[] {
@@ -35,18 +39,21 @@ export function CommandDialog({
   onSaved,
 }: {
   command?: Script;
-  defaultWorkspace?: number | null;
+  /** The workspace a new command goes in. */
+  defaultWorkspace: number;
   onClose: () => void;
   onSaved?: (s: Script) => void;
 }) {
-  const workspaces = (useWorkspaces().data ?? []).filter((w) => !w.archived || w.id === command?.workspace_id);
   const [name, setName] = useState(command?.name ?? "");
   const [text, setText] = useState(command?.command ?? "");
-  const [workspace, setWorkspace] = useState<number | null>(command?.workspace_id ?? defaultWorkspace ?? null);
+  // A command belongs to the workspace it is made in; it is not picked here.
+  const workspace = command?.workspace_id ?? defaultWorkspace;
   const [params, setParams] = useState(paramsToText(command?.params ?? []));
   const [secrets, setSecrets] = useState((command?.secrets ?? []).join(", "));
   const [confirm, setConfirm] = useState(command?.confirm ?? false);
-  const [platforms, setPlatforms] = useState<Platform[]>(command?.platforms ?? PLATFORMS);
+  const [platforms, setPlatforms] = useState<Platform[]>(
+    command?.platforms ?? PLATFORMS,
+  );
   const create = useCreateCommand();
   const update = useUpdateCommand();
   const pending = create.isPending || update.isPending;
@@ -78,10 +85,15 @@ export function CommandDialog({
   }
 
   return (
-    <Modal title={command ? t("Edit command") : t("New command")} onClose={onClose} className="command-dialog">
+    <Modal
+      title={command ? t("Edit command") : t("New command")}
+      onClose={onClose}
+      className="command-dialog"
+    >
       <form onSubmit={submit}>
         <label className="field" htmlFor="cmd-name">
-          {t("Name")}</label>
+          {t("Name")}
+        </label>
         <input
           id="cmd-name"
           className="input"
@@ -94,7 +106,8 @@ export function CommandDialog({
         />
 
         <label className="field" htmlFor="cmd-text">
-          {t("Command")}</label>
+          {t("Command")}
+        </label>
         <textarea
           id="cmd-text"
           className="input mono"
@@ -104,26 +117,13 @@ export function CommandDialog({
           placeholder={'ssh "$HOST" tail -f /var/log/api.log'}
           spellCheck={false}
         />
-        <p className="field-hint">{t("Runs in your login shell on Mac and in PowerShell on Windows, in your home folder.")}</p>
+        <p className="field-hint">
+          {t(
+            "Runs in your login shell on Mac and in PowerShell on Windows, in your home folder.",
+          )}
+        </p>
 
         <div className="field-row">
-          <div>
-            <label className="field" htmlFor="cmd-ws">
-              {t("Workspace")}</label>
-            <Select value={workspace === null ? "none" : String(workspace)} onValueChange={(v) => setWorkspace(v === "none" ? null : Number(v))}>
-              <SelectTrigger id="cmd-ws">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">{t("None")}</SelectItem>
-                {workspaces.map((w) => (
-                  <SelectItem key={w.id} value={String(w.id)}>
-                    {w.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
           <div>
             <span className="field">{t("Runs on")}</span>
             <div className="check-row">
@@ -133,7 +133,9 @@ export function CommandDialog({
                     checked={platforms.includes(p)}
                     onCheckedChange={(on) =>
                       setPlatforms((cur) =>
-                        on === true ? PLATFORMS.filter((x) => x === p || cur.includes(x)) : cur.filter((x) => x !== p),
+                        on === true
+                          ? PLATFORMS.filter((x) => x === p || cur.includes(x))
+                          : cur.filter((x) => x !== p),
                       )
                     }
                   />
@@ -145,7 +147,8 @@ export function CommandDialog({
         </div>
 
         <label className="field" htmlFor="cmd-params">
-          {t("Parameters")}</label>
+          {t("Parameters")}
+        </label>
         <textarea
           id="cmd-params"
           className="input mono"
@@ -155,10 +158,15 @@ export function CommandDialog({
           placeholder={t("HOST = staging.example.com\nBRANCH")}
           spellCheck={false}
         />
-        <p className="field-hint">{t("One per line, with an optional default. Passed as environment variables.")}</p>
+        <p className="field-hint">
+          {t(
+            "One per line, with an optional default. Passed as environment variables.",
+          )}
+        </p>
 
         <label className="field" htmlFor="cmd-secrets">
-          {t("Secrets")}</label>
+          {t("Secrets")}
+        </label>
         <input
           id="cmd-secrets"
           className="input mono"
@@ -170,7 +178,10 @@ export function CommandDialog({
         />
 
         <label className="check" style={{ marginTop: 14 }}>
-          <Checkbox checked={confirm} onCheckedChange={(c) => setConfirm(c === true)} />
+          <Checkbox
+            checked={confirm}
+            onCheckedChange={(c) => setConfirm(c === true)}
+          />
           {t("Ask to confirm before running")}
         </label>
 
@@ -181,8 +192,13 @@ export function CommandDialog({
         )}
         <div className="dialog-actions">
           <button type="button" className="btn" onClick={onClose}>
-            {t("Cancel")}</button>
-          <button type="submit" className="btn primary" disabled={!name.trim() || !text.trim() || pending}>
+            {t("Cancel")}
+          </button>
+          <button
+            type="submit"
+            className="btn primary"
+            disabled={!name.trim() || !text.trim() || pending}
+          >
             {command ? t("Save") : t("Create")}
           </button>
         </div>

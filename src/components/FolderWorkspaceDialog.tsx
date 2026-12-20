@@ -7,7 +7,7 @@ import { toast } from "../lib/toast";
 import { Modal } from "./Modal";
 
 import { t } from "../i18n";
-/** Links an added folder (as a whole) to a workspace, or unlinks it. */
+/** Moves an added folder (as a whole) to another workspace. A folder always belongs to one. */
 export function FolderWorkspaceDialog({ root, onClose }: { root: Root; onClose: () => void }) {
   const { data: workspaces } = useWorkspaces();
   const [choice, setChoice] = useState<number | null>(root.workspace_id);
@@ -54,22 +54,9 @@ export function FolderWorkspaceDialog({ root, onClose }: { root: Root; onClose: 
             {w.archived && <span className="muted small">{t("Archived")}</span>}
           </label>
         ))}
-        <label className="choice">
-          <input
-            type="radio"
-            name={name}
-            checked={choice === null}
-            onChange={() => setChoice(null)}
-            data-autofocus={choice === null || undefined}
-          />
-          <span className="ws-dot hollow" />
-          <span className="choice-label muted">{t("No workspace")}</span>
-        </label>
       </div>
       <p className="check-hint">
-        {choice === null
-          ? t("Unlinks the folder and clears the workspace from its files.")
-          : t("Its files join now, and files that appear there later join too. Subfolders linked elsewhere keep their own workspace.")}
+        {t("Its files join now, and files that appear there later join too. Subfolders linked elsewhere keep their own workspace.")}
       </p>
 
       {assign.error && (
@@ -84,7 +71,7 @@ export function FolderWorkspaceDialog({ root, onClose }: { root: Root; onClose: 
           type="button"
           className="btn primary"
           onClick={save}
-          disabled={assign.isPending || choice === root.workspace_id}
+          disabled={assign.isPending || choice === null || choice === root.workspace_id}
         >
           {t("Save")}</button>
       </div>

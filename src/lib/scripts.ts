@@ -85,7 +85,10 @@ function useInvalidating<A, R>(fn: (a: A) => Promise<R>, alsoWorkspaces = true) 
   });
 }
 
-export const useAddScriptFolder = () => useInvalidating((path: string) => api.scriptFolderAdd(path));
+export const useAddScriptFolder = () =>
+  useInvalidating(({ path, workspaceId }: { path: string; workspaceId: number }) =>
+    api.scriptFolderAdd(path, workspaceId),
+  );
 export const useRemoveScriptFolder = () => useInvalidating((id: number) => api.scriptFolderRemove(id));
 export const useRefreshScripts = () => useInvalidating(() => api.scriptRefresh());
 export const useCreateCommand = () => useInvalidating((input: CommandInput) => api.commandCreate(input));
@@ -287,4 +290,25 @@ export function formatRunTime(iso: string) {
     day: "numeric",
     year: d.getFullYear() === now.getFullYear() ? undefined : "numeric",
   });
+}
+
+export function useIgnoredScripts(workspaceId: number) {
+  return useQuery({
+    queryKey: [...queryKeys.scripts, "ignored", workspaceId],
+    queryFn: () => api.scriptIgnored(workspaceId),
+  });
+}
+
+/** Ignoring a script, or bringing it back, changes the list and the counts. */
+export function useIgnoreScript() {
+  const qc = useQueryClient();
+  const done = () =>
+    Promise.all([queryKeys.scripts, queryKeys.workspaces].map((queryKey) => qc.invalidateQueries({ queryKey })));
+  return {
+    ignore: useMutation({ mutationFn: (id: number) => api.scriptIgnore(id), onSuccess: done }),
+    restore: useMutation({
+      mutationFn: (x: { root_id: number; rel_path: string }) => api.scriptUnignore(x.root_id, x.rel_path),
+      onSuccess: done,
+    }),
+  };
 }

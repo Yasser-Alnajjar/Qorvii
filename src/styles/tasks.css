@@ -69,6 +69,16 @@
   background: none;
 }
 
+/* The whole bar shows the focus (see .task-add:focus-within), so the title
+   field inside it draws no ring or border of its own. */
+.task-add .task-add-title,
+.task-add .task-add-title:focus,
+.task-add .task-add-title:focus-visible {
+  border-color: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
 .task-add-field {
   width: auto;
   flex: none;
@@ -93,7 +103,11 @@
   /* The workspace, priority and due columns grow with the window, so on a
      small laptop the title keeps most of the row. */
   grid-template-columns:
-    24px minmax(0, 1fr) minmax(0, clamp(112px, 13vw, 180px)) clamp(84px, 8vw, 104px)
+    24px minmax(0, 1fr) minmax(0, clamp(112px, 13vw, 180px)) clamp(
+      84px,
+      8vw,
+      104px
+    )
     clamp(100px, 10vw, 136px) 32px;
   gap: clamp(8px, 1vw, 14px);
   align-items: center;
@@ -304,9 +318,15 @@
 }
 
 /* Priority colour: low green, medium amber, high red. */
-.pri-1 { --pri: var(--pri-low); }
-.pri-2 { --pri: var(--pri-med); }
-.pri-3 { --pri: var(--pri-high); }
+.pri-1 {
+  --pri: var(--pri-low);
+}
+.pri-2 {
+  --pri: var(--pri-med);
+}
+.pri-3 {
+  --pri: var(--pri-high);
+}
 
 .task-priority[class*="pri-"] {
   color: var(--pri);

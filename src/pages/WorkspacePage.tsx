@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { Link, NavLink, Navigate, useNavigate, useParams } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
 import type { Workspace } from "../lib/api";
-import { useDeleteWorkspace, useRoots, useSetArchived, useWorkspace } from "../lib/queries";
+import { useDeleteWorkspace, useDeleteImpact, useRoots, useSetArchived, useWorkspace } from "../lib/queries";
+import { setCurrentWorkspace } from "../lib/currentWorkspace";
 import { useLinkFolder } from "../lib/files";
 import { markQueued } from "../lib/indexer";
 import { pickFolder } from "../lib/pickFolder";
@@ -15,24 +16,25 @@ import { EnvEditor } from "./workspace/EnvEditor";
 import { WorkspaceScripts } from "./workspace/WorkspaceScripts";
 import { WorkspaceTasks } from "./workspace/WorkspaceTasks";
 import { NotesView } from "./NotesPage";
-import { useNotes } from "../lib/notes";
-import { useTasks } from "../lib/tasks";
 import { WorkspaceOrganize } from "./workspace/WorkspaceOrganize";
 import { WorkspaceIgnore } from "./workspace/WorkspaceIgnore";
 import { WorkspaceOverview } from "./workspace/WorkspaceOverview";
 
-import { t, tc } from "../i18n";
+import { t } from "../i18n";
 import { PageTitle } from "../components/PageTitle";
 const TABS = ["overview", "files", "organize", "scripts", "tasks", "notes", "env", "ignore"] as const;
 type Tab = (typeof TABS)[number];
-
-const tabClass = ({ isActive }: { isActive: boolean }) => (isActive ? "tab active" : "tab");
 
 export function WorkspacePage() {
   const params = useParams();
   const id = Number(params.id);
   const tab = params.tab as Tab | undefined;
   const { data: ws, isPending, isError, error } = useWorkspace(id);
+
+  // Whatever way a workspace was opened (a link, search, a notification), it is the one shown now.
+  useEffect(() => {
+    if (ws) setCurrentWorkspace(ws.id);
+  }, [ws]);
 
   // Overview lives at the workspace's own path, so its tab shows as active.
   if (tab !== undefined && (tab === "overview" || !TABS.includes(tab))) {
@@ -60,9 +62,7 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
   const setArchived = useSetArchived();
   const link = useLinkFolder();
   const roots = useRoots();
-  const openTasks = (useTasks().data ?? []).filter((t) => t.workspace_id === ws.id && t.status !== "done").length;
   const navigate = useNavigate();
-  const noteCount = (useNotes().data ?? []).filter((n) => n.workspace_id === ws.id).length;
   const base = `/workspaces/${ws.id}`;
   const hasManaged = !!roots.data?.some((r) => r.mode === "managed" && r.online);
 
@@ -85,7 +85,7 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
 
   return (
     <>
-      <header className="page-header tabbed">
+      <header className="page-header">
         <div className="page-header-row">
           <div className="page-header-text">
             <PageTitle>
@@ -113,7 +113,7 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
           <button
             className="btn danger"
             onClick={() => setDeleting(true)}
-            title={t("Delete this workspace. Its files, scripts and tasks stay, without a workspace.")}
+            title={t("Delete this workspace with its tasks, notes and scripts. Nothing on disk changes.")}
           >
             <TrashIcon size={14} />
             {t("Delete")}</button>
@@ -138,30 +138,6 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
             <SparkleIcon />
             {t("Organize")}</button>
         </div>
-
-        <nav className="tabs" aria-label={t("Workspace sections")}>
-          <NavLink to={base} end className={tabClass}>
-            {t("Overview")}</NavLink>
-          <NavLink to={`${base}/files`} className={tabClass}>
-            {t("Files")}</NavLink>
-          <NavLink to={`${base}/organize`} className={tabClass}>
-            {t("Organize")}</NavLink>
-          <NavLink to={`${base}/scripts`} className={tabClass}>
-            {t("Scripts")}{ws.script_count > 0 && <span className="tab-count">{ws.script_count}</span>}
-          </NavLink>
-          <NavLink to={`${base}/tasks`} className={tabClass}>
-            {t("Tasks")}{openTasks > 0 && <span className="tab-count">{openTasks}</span>}
-          </NavLink>
-          <NavLink to={`${base}/notes`} className={tabClass}>
-            {t("Notes")}{noteCount > 0 && <span className="tab-count">{noteCount}</span>}
-          </NavLink>
-          <NavLink to={`${base}/env`} className={tabClass}>
-            {t("Env")}{ws.env.length > 0 && <span className="tab-count">{ws.env.length}</span>}
-          </NavLink>
-          <NavLink to={`${base}/ignore`} className={tabClass}>
-            {tc("tab", "Ignore")}{ws.ignore.length > 0 && <span className="tab-count">{ws.ignore.length}</span>}
-          </NavLink>
-        </nav>
       </header>
 
       <div
@@ -209,11 +185,22 @@ function WorkspaceView({ ws, tab }: { ws: Workspace; tab: Tab }) {
 
 function DeleteDialog({ ws, onClose }: { ws: Workspace; onClose: () => void }) {
   const del = useDeleteWorkspace();
+  const impact = useDeleteImpact(ws.id);
+  const setArchived = useSetArchived();
   const navigate = useNavigate();
+  const i = impact.data;
   return (
     <Modal title={t("Delete {name}?", { name: ws.name })} onClose={onClose}>
       <p className="dialog-text">
-        {t("This can't be undone. Its {file}, {script} and tasks stay, but they won't belong to a workspace any more, and its linked folders and rules are removed. Nothing on disk changes. To just hide it, archive it instead.", { file: plural(ws.file_count, "file"), script: plural(ws.script_count, "script") })}</p>
+        {i
+          ? t("This can't be undone. It deletes {tasks}, {notes} and {scripts} in this workspace, and stops tracking {folders} that belong only to it. Nothing on disk changes: your files stay where they are. Other devices you sync with delete them too. To just hide it, archive it instead.", {
+              tasks: plural(i.tasks, "task"),
+              notes: plural(i.notes, "note"),
+              scripts: plural(i.scripts, "script"),
+              folders: plural(i.folders, "folder"),
+            })
+          : "…"}
+      </p>
       {del.error && (
         <p className="form-error" role="alert">
           {del.error.message}
@@ -222,10 +209,19 @@ function DeleteDialog({ ws, onClose }: { ws: Workspace; onClose: () => void }) {
       <div className="dialog-actions">
         <button type="button" className="btn" onClick={onClose} data-autofocus>
           {t("Cancel")}</button>
+        {!ws.archived && (
+          <button
+            type="button"
+            className="btn"
+            disabled={setArchived.isPending}
+            onClick={() => setArchived.mutate({ id: ws.id, archived: true }, { onSuccess: onClose })}
+          >
+            {t("Archive instead")}</button>
+        )}
         <button
           type="button"
           className="btn danger"
-          disabled={del.isPending}
+          disabled={del.isPending || !i}
           onClick={() =>
             del.mutate(ws.id, {
               onSuccess: () => {

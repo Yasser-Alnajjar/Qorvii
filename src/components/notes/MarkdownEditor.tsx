@@ -431,8 +431,8 @@ function MenuItem({
 }
 
 const FORMATS: { id: ExportFormat; label: string; hint: string }[] = [
-  { id: "pdf", label: "PDF", hint: t("Choose “Save as PDF” in the print window") },
-  { id: "docx", label: "Word", hint: ".doc" },
+  { id: "pdf", label: "PDF", hint: ".pdf" },
+  { id: "docx", label: "Word", hint: ".docx" },
   { id: "md", label: "Markdown", hint: ".md" },
   { id: "html", label: "HTML", hint: ".html" },
   { id: "txt", label: t("Plain text"), hint: ".txt" },

@@ -15,8 +15,9 @@ import type { Script, Task } from "../lib/api";
 import { toIsoDate } from "../lib/dates";
 import { snoozeTask } from "../lib/deadlines";
 import { queryKeys } from "../lib/queries";
-import { startRun } from "../lib/scripts";
+import { startRun, useIgnoreScript } from "../lib/scripts";
 import { useCreateTask, useDeleteTask, useUpdateTask } from "../lib/tasks";
+import { useCurrentWorkspace } from "../lib/currentWorkspace";
 
 import { t } from "../i18n";
 import { searchFor } from "../lib/search";
@@ -127,7 +128,9 @@ function Menu({
   const qc = useQueryClient();
   const update = useUpdateTask();
   const create = useCreateTask();
+  const ws = useCurrentWorkspace();
   const remove = useDeleteTask();
+  const { ignore: ignoreScript } = useIgnoreScript();
   const fail = (e: unknown) =>
     toast(e instanceof Error ? e.message : String(e), { error: true });
   const day = (n: number) => {
@@ -333,21 +336,31 @@ function Menu({
             >
               {t("Copy command")}</Item>
           )}
+          {script.command === null && (
+            <Item
+              onClick={run(() =>
+                ignoreScript.mutateAsync(script.id).then(() => toast(t("Script ignored. Bring it back from the list below the scripts."))),
+              )}
+            >
+              {t("Ignore script")}</Item>
+          )}
           <div className="menu-sep" role="separator" />
         </>
       )}
       {sel && !field && (
         <>
           <Item onClick={run(() => searchFor(sel))}>{t("Search “{short}”", { short })}</Item>
+          {ws && (
           <Item
             onClick={run(() =>
               create.mutate(
-                { title: sel.slice(0, 200) },
+                { title: sel.slice(0, 200), workspace_id: ws.id },
                 { onSuccess: () => toast(t("Task created")), onError: fail },
               ),
             )}
           >
             {t("Create task from selection")}</Item>
+          )}
           <div className="menu-sep" role="separator" />
         </>
       )}

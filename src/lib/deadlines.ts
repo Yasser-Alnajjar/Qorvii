@@ -173,7 +173,7 @@ async function announce(tasks: Task[]) {
           .map((task) => t("{title}: {when}", { title: task.title, when: dueWording(task) }))
           .join("\n") + (tasks.length > 3 ? "\n" + t("…and {n} more", { n: tasks.length - 3 }) : "");
   const title = tasks.length === 1 ? t("Task deadline") : t("{n} tasks near their deadline", { n: tasks.length });
-  notify({ kind: "deadline", title, body, link: "/tasks" });
+  notify({ kind: "deadline", title, body, link: tasks.length === 1 ? `/workspaces/${tasks[0].workspace_id}/tasks` : "/tasks" });
   const sent = await osNotify(title, body);
   if (!sent || document.hasFocus()) toast(tasks.length === 1 ? body : title);
 }

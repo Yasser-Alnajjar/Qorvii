@@ -40,6 +40,7 @@
   align-items: center;
   gap: 8px;
   height: 36px;
+  min-height: 36px;
   padding: 0 10px;
   border: 1px solid var(--rule);
   border-radius: var(--radius);
@@ -193,7 +194,6 @@
   min-width: 0;
 }
 
-
 .history-btn {
   display: grid;
   place-items: center;
@@ -288,7 +288,6 @@
   margin-inline-start: auto;
 }
 
-
 .bell-badge {
   position: absolute;
   top: 1px;
@@ -307,8 +306,14 @@
 }
 
 @keyframes bell-pop {
-  from { transform: scale(0.4); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
 }
 
 .notif-panel {
@@ -478,4 +483,27 @@
 /* The bell is not an arrow: it stays as drawn right to left. */
 [dir="rtl"] .history-btn.bell-btn svg {
   transform: none;
+}
+
+/* The workspace picker at the top of the sidebar. */
+.ws-switcher {
+  margin: 0 0 4px;
+}
+
+.ws-switcher-trigger {
+  height: 38px;
+  font-weight: 600;
+}
+
+.ws-switcher-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ws-switcher-current .ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

@@ -58,7 +58,7 @@ fn fixture() -> (Connection, i64, i64) {
     c.execute(
         "INSERT INTO tasks (title, status, workspace_id, due) VALUES
            ('Renew service agreement with legal', 'todo', ?1, '2026-12-20'),
-           ('Old contract review', 'done', NULL, NULL),
+           ('Old contract review', 'done', ?1, NULL),
            ('Close Delta contract', 'todo', ?2, NULL)",
         params![falcon, delta],
     )
@@ -145,7 +145,8 @@ fn workspace_and_kind_narrow() {
     )
     .unwrap();
     assert_eq!(r.files.len(), 2);
-    assert!(r.tasks.is_empty());
+    // Only Falcon's tasks: "Old contract review" and, by text, the renewal one.
+    assert!(r.tasks.iter().all(|t| t.workspace_id == Some(falcon)));
 
     let r = search(
         &c,
@@ -183,10 +184,10 @@ fn notes_match_title_or_text_and_titles_come_first() {
     c.execute(
         "INSERT INTO notes (title, kind, body, workspace_id, updated_at) VALUES
            ('Weekly sync', 'markdown', 'Ask legal about the contract renewal', ?1, '2026-12-19'),
-           ('Contract checklist', 'markdown', 'Signatures, dates', NULL, '2026-12-01'),
+           ('Contract checklist', 'markdown', 'Signatures, dates', ?1, '2026-12-01'),
            ('Delta handover', 'markdown', 'contract notes', ?2, '2026-12-18'),
-           ('Groceries', 'markdown', 'milk', NULL, '2026-12-19'),
-           ('Flow', 'diagram', '{\"label\":\"contract\"}', NULL, '2026-12-19')",
+           ('Groceries', 'markdown', 'milk', ?1, '2026-12-19'),
+           ('Flow', 'diagram', '{\"label\":\"contract\"}', ?1, '2026-12-19')",
         params![falcon, delta],
     )
     .unwrap();

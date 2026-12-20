@@ -10,7 +10,6 @@ import { MOD } from "../../lib/search";
 
 import { t } from "../../i18n";
 /** Radix selects can't hold an empty value, so "no workspace" is this. */
-const NONE = "none";
 
 const DiagramEditor = lazy(() => import("./DiagramEditor"));
 
@@ -107,21 +106,18 @@ function LoadedNote({ note, onDelete, chrome }: { note: Note; onDelete: () => vo
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         />
         <Select
-          value={note.workspace_id === null ? NONE : String(note.workspace_id)}
-          onValueChange={(v) => queue({ workspace_id: v === NONE ? null : Number(v) }, 0)}
+          value={String(note.workspace_id)}
+          onValueChange={(v) => queue({ workspace_id: Number(v) }, 0)}
         >
-          <SelectTrigger className="note-ws" aria-label={t("Workspace")} title={t("Workspace this note belongs to")}>
-            {current ? (
+          <SelectTrigger className="note-ws" aria-label={t("Workspace")} title={t("Move this note to another workspace")}>
+            {current && (
               <span className="task-ws">
                 <span className="ws-dot" style={{ background: current.color ?? "var(--muted)" }} />
                 {current.name}
               </span>
-            ) : (
-              <span className="note-ws-none">{t("No workspace")}</span>
             )}
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={NONE}>{t("No workspace")}</SelectItem>
             {choices.map((w) => (
               <SelectItem key={w.id} value={String(w.id)}>
                 {w.name}

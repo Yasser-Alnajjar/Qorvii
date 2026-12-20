@@ -846,24 +846,3 @@
 .ProseMirror.resize-cursor {
   cursor: col-resize;
 }
-
-/* Export to PDF prints only the note. */
-#note-print {
-  display: none;
-}
-
-@media print {
-  body.printing-note > *:not(#note-print) {
-    display: none !important;
-  }
-
-  body.printing-note #note-print {
-    display: block;
-    color: #000;
-    background: #fff;
-  }
-
-  body.printing-note {
-    background: #fff !important;
-  }
-}

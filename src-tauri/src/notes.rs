@@ -5,7 +5,7 @@
 //! list returns summaries (no body) so a long list stays light.
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 
 use crate::error::{AppError, AppResult};
 
@@ -55,8 +55,8 @@ pub struct Note {
     pub title: String,
     pub kind: Kind,
     pub body: String,
-    /// The workspace it belongs to, if any.
-    pub workspace_id: Option<i64>,
+    /// The workspace it belongs to.
+    pub workspace_id: i64,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -68,7 +68,7 @@ pub struct NoteSummary {
     pub title: String,
     pub kind: Kind,
     pub preview: String,
-    pub workspace_id: Option<i64>,
+    pub workspace_id: i64,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -79,8 +79,7 @@ pub struct NewNote {
     pub kind: Kind,
     #[serde(default)]
     pub body: Option<String>,
-    #[serde(default)]
-    pub workspace_id: Option<i64>,
+    pub workspace_id: i64,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -89,16 +88,9 @@ pub struct NotePatch {
     pub title: Option<String>,
     #[serde(default)]
     pub body: Option<String>,
-    /// `Some(None)` takes the note out of its workspace; absent leaves it.
-    #[serde(default, deserialize_with = "present")]
-    pub workspace_id: Option<Option<i64>>,
-}
-
-/// A field that is there, even as `null`, becomes `Some(..)`.
-fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
-    d: D,
-) -> Result<Option<Option<T>>, D::Error> {
-    Option::<T>::deserialize(d).map(Some)
+    /// Moves the note to another workspace; absent leaves it.
+    #[serde(default)]
+    pub workspace_id: Option<i64>,
 }
 
 const SELECT: &str =
@@ -144,6 +136,7 @@ pub fn search(
     conn: &Connection,
     query: Option<&str>,
     kind: Option<Kind>,
+    workspace_id: Option<i64>,
     limit: usize,
 ) -> AppResult<Vec<NoteSummary>> {
     let like = query.map(str::trim).filter(|q| !q.is_empty()).map(|q| {
@@ -162,20 +155,24 @@ pub fn search(
           WHERE (?1 IS NULL OR title LIKE ?1 ESCAPE '\\'
                  OR (kind = 'markdown' AND body LIKE ?1 ESCAPE '\\'))
             AND (?2 IS NULL OR kind = ?2)
+            AND (?4 IS NULL OR workspace_id = ?4)
           ORDER BY updated_at DESC, id DESC
           LIMIT ?3",
     )?;
-    let rows = stmt.query_map(params![like, kind.map(Kind::as_str), limit as i64], |r| {
-        Ok(NoteSummary {
-            id: r.get(0)?,
-            title: r.get(1)?,
-            kind: Kind::parse(&r.get::<_, String>(2)?)?,
-            preview: preview(&r.get::<_, String>(3)?),
-            created_at: r.get(4)?,
-            updated_at: r.get(5)?,
-            workspace_id: r.get(6)?,
-        })
-    })?;
+    let rows = stmt.query_map(
+        params![like, kind.map(Kind::as_str), limit as i64, workspace_id],
+        |r| {
+            Ok(NoteSummary {
+                id: r.get(0)?,
+                title: r.get(1)?,
+                kind: Kind::parse(&r.get::<_, String>(2)?)?,
+                preview: preview(&r.get::<_, String>(3)?),
+                created_at: r.get(4)?,
+                updated_at: r.get(5)?,
+                workspace_id: r.get(6)?,
+            })
+        },
+    )?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
@@ -188,9 +185,7 @@ pub fn get(conn: &Connection, id: i64) -> AppResult<Note> {
 pub fn create(conn: &mut Connection, input: NewNote) -> AppResult<Note> {
     let title = clean_title(&input.title)?;
     let body = clean_body(input.kind, input.body.unwrap_or_default())?;
-    if let Some(ws) = input.workspace_id {
-        check_workspace(conn, ws)?;
-    }
+    check_workspace(conn, input.workspace_id)?;
     conn.execute(
         "INSERT INTO notes (title, kind, body, workspace_id) VALUES (?1, ?2, ?3, ?4)",
         params![title, input.kind.as_str(), body, input.workspace_id],
@@ -206,7 +201,7 @@ pub fn update(conn: &mut Connection, id: i64, patch: NotePatch) -> AppResult<Not
         .body
         .map(|b| clean_body(current.kind, b))
         .transpose()?;
-    if let Some(Some(ws)) = patch.workspace_id {
+    if let Some(ws) = patch.workspace_id {
         check_workspace(&tx, ws)?;
     }
     // Moving a note between workspaces is filing, not editing: it keeps its
@@ -290,8 +285,12 @@ mod tests {
     use super::*;
     use crate::db::Db;
 
+    /// A database with one workspace, id 1, that `new` puts notes in.
     fn conn() -> Connection {
-        Db::open_in_memory().unwrap().into_connection()
+        let c = Db::open_in_memory().unwrap().into_connection();
+        c.execute("INSERT INTO workspaces (id, name) VALUES (1, 'Home')", [])
+            .unwrap();
+        c
     }
 
     fn new(title: &str, kind: Kind, body: Option<&str>) -> NewNote {
@@ -299,7 +298,7 @@ mod tests {
             title: title.into(),
             kind,
             body: body.map(Into::into),
-            workspace_id: None,
+            workspace_id: 1,
         }
     }
 
@@ -317,14 +316,16 @@ mod tests {
             new("Roadmap board", Kind::Diagram, Some("{\"x\":\"ship\"}")),
         )
         .unwrap();
-        let hit = |q: Option<&str>, k| search(&c, q, k, 50).unwrap().len();
+        let hit = |q: Option<&str>, k| search(&c, q, k, None, 50).unwrap().len();
         assert_eq!(hit(Some("roadmap"), None), 2);
         assert_eq!(hit(Some("ship"), None), 1); // body of the diagram is not searched
         assert_eq!(hit(Some("100%"), None), 1);
         assert_eq!(hit(Some("%"), None), 1); // a literal percent, not a wildcard
         assert_eq!(hit(None, Some(Kind::Diagram)), 1);
         assert_eq!(hit(None, None), 3);
-        assert_eq!(search(&c, None, None, 2).unwrap().len(), 2);
+        assert_eq!(search(&c, None, None, None, 2).unwrap().len(), 2);
+        assert_eq!(search(&c, None, None, Some(1), 50).unwrap().len(), 3);
+        assert_eq!(search(&c, None, None, Some(2), 50).unwrap().len(), 0);
     }
 
     #[test]
@@ -420,24 +421,24 @@ mod tests {
     }
 
     #[test]
-    fn a_note_can_join_a_workspace_and_leave_it() {
+    fn a_note_can_move_to_another_workspace() {
         let mut c = conn();
         let ws = workspace(&c, "Orbit");
         let n = create(&mut c, new("a", Kind::Markdown, Some("one"))).unwrap();
-        assert_eq!(n.workspace_id, None);
+        assert_eq!(n.workspace_id, 1);
 
-        let joined = update(
+        let moved = update(
             &mut c,
             n.id,
             NotePatch {
-                workspace_id: Some(Some(ws)),
+                workspace_id: Some(ws),
                 ..Default::default()
             },
         )
         .unwrap();
-        assert_eq!(joined.workspace_id, Some(ws));
-        assert_eq!(joined.updated_at, n.updated_at, "filing is not editing");
-        assert_eq!(list(&c).unwrap()[0].workspace_id, Some(ws));
+        assert_eq!(moved.workspace_id, ws);
+        assert_eq!(moved.updated_at, n.updated_at, "filing is not editing");
+        assert_eq!(list(&c).unwrap()[0].workspace_id, ws);
 
         // A patch that doesn't mention it leaves it alone.
         let kept = update(
@@ -449,28 +450,28 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(kept.workspace_id, Some(ws));
-
-        let left = update(
-            &mut c,
-            n.id,
-            NotePatch {
-                workspace_id: Some(None),
-                ..Default::default()
-            },
-        )
-        .unwrap();
-        assert_eq!(left.workspace_id, None);
+        assert_eq!(kept.workspace_id, ws);
     }
 
     #[test]
-    fn patch_tells_null_from_absent() {
+    fn a_note_needs_a_workspace() {
         let absent: NotePatch = serde_json::from_str(r#"{"title":"x"}"#).unwrap();
         assert_eq!(absent.workspace_id, None);
-        let null: NotePatch = serde_json::from_str(r#"{"workspace_id":null}"#).unwrap();
-        assert_eq!(null.workspace_id, Some(None));
-        let set: NotePatch = serde_json::from_str(r#"{"workspace_id":4}"#).unwrap();
-        assert_eq!(set.workspace_id, Some(Some(4)));
+        assert!(
+            serde_json::from_str::<NotePatch>(r#"{"workspace_id":null}"#)
+                .unwrap()
+                .workspace_id
+                .is_none()
+        );
+        assert!(serde_json::from_str::<NewNote>(r#"{"title":"x","kind":"markdown"}"#).is_err());
+        let c = conn();
+        assert!(
+            c.execute(
+                "INSERT INTO notes (title, kind) VALUES ('x', 'markdown')",
+                []
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -481,28 +482,39 @@ mod tests {
             &mut c,
             n.id,
             NotePatch {
-                workspace_id: Some(Some(999)),
+                workspace_id: Some(999),
                 ..Default::default()
             },
         )
         .unwrap_err();
         assert_eq!(e.kind(), "not_found");
         let mut input = new("b", Kind::Markdown, None);
-        input.workspace_id = Some(999);
+        input.workspace_id = 999;
         assert_eq!(create(&mut c, input).unwrap_err().kind(), "not_found");
     }
 
     #[test]
-    fn deleting_a_workspace_keeps_its_notes() {
+    fn deleting_a_workspace_deletes_its_notes() {
         let mut c = conn();
         let ws = workspace(&c, "Orbit");
         let mut input = new("a", Kind::Markdown, None);
-        input.workspace_id = Some(ws);
+        input.workspace_id = ws;
         let n = create(&mut c, input).unwrap();
-        assert_eq!(n.workspace_id, Some(ws));
+        let uid: String = c
+            .query_row("SELECT uid FROM notes WHERE id = ?1", [n.id], |r| r.get(0))
+            .unwrap();
         c.execute("DELETE FROM workspaces WHERE id = ?1", [ws])
             .unwrap();
-        assert_eq!(get(&c, n.id).unwrap().workspace_id, None);
+        assert_eq!(get(&c, n.id).unwrap_err().kind(), "not_found");
+        // Other devices are told, so they delete it too.
+        let told: i64 = c
+            .query_row(
+                "SELECT count(*) FROM sync_deleted WHERE kind = 'note' AND uid = ?1",
+                [uid],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(told, 1);
     }
 
     #[test]

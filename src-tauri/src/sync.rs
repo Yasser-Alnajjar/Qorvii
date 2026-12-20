@@ -11,7 +11,9 @@
 //!   (`changed_at`, kept by triggers in the database), and a deletion wins over
 //!   any change made before it.
 //! - Two workspaces made apart with the same name are one: both devices keep
-//!   the lower id. A task or note finds its workspace by id, then by name.
+//!   the lower id. A task or note finds its workspace by id, then by name, and
+//!   goes to "General" when it has none here (an older version wrote it, or
+//!   its workspace was deleted after it changed).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -457,29 +459,30 @@ pub fn apply(conn: &mut Connection, others: &[Snapshot]) -> AppResult<usize> {
     }
 
     // A task or note's workspace: by id, else by name (a workspace merged by
-    // name has another id on the device that wrote it).
-    let ws_id =
-        |tx: &Transaction, uid: &Option<String>, name: &Option<String>| -> AppResult<Option<i64>> {
-            if let Some(u) = uid
-                && let Some(id) = tx
-                    .query_row("SELECT id FROM workspaces WHERE uid = ?1", [u], |r| {
-                        r.get(0)
-                    })
-                    .optional()?
-            {
-                return Ok(Some(id));
-            }
-            Ok(match name {
-                Some(nm) => tx
-                    .query_row(
-                        "SELECT id FROM workspaces WHERE name = ?1 COLLATE NOCASE",
-                        [nm],
-                        |r| r.get(0),
-                    )
-                    .optional()?,
-                None => None,
-            })
-        };
+    // name has another id on the device that wrote it), else General.
+    let ws_id = |tx: &Transaction, uid: &Option<String>, name: &Option<String>| -> AppResult<i64> {
+        if let Some(u) = uid
+            && let Some(id) = tx
+                .query_row("SELECT id FROM workspaces WHERE uid = ?1", [u], |r| {
+                    r.get(0)
+                })
+                .optional()?
+        {
+            return Ok(id);
+        }
+        if let Some(nm) = name
+            && let Some(id) = tx
+                .query_row(
+                    "SELECT id FROM workspaces WHERE name = ?1 COLLATE NOCASE",
+                    [nm],
+                    |r| r.get(0),
+                )
+                .optional()?
+        {
+            return Ok(id);
+        }
+        crate::workspaces::general(tx)
+    };
 
     let tasks = latest(others.iter().flat_map(|s| s.tasks.iter().cloned()), |t| {
         (t.uid.clone(), t.changed_at.clone())

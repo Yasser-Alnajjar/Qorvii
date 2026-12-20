@@ -1,23 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router";
-import type { Priority, Task, TaskStatus, Workspace } from "../lib/api";
-import { useWorkspaces } from "../lib/queries";
+import { useEffect, useRef, useState } from "react";
+import type { Priority, Task, Workspace } from "../lib/api";
 import {
-  compareTasks,
   NEXT_STATUS,
   PRIORITY_LABELS,
   STATUS_LABELS,
-  useClearDone,
   useCreateTask,
   useDeleteTask,
-  useTasks,
-  useTasksView,
   useUpdateTask,
 } from "../lib/tasks";
 import { todayIso } from "../lib/dates";
 import { toast } from "../lib/toast";
-import { BoardIcon, ListIcon, PlusIcon, TrashIcon } from "../components/icons";
-import { TaskBoard } from "../components/tasks/TaskBoard";
+import { PlusIcon, TrashIcon } from "../components/icons";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
@@ -31,260 +24,24 @@ import {
 import { dueClass, useAlertPrefs } from "../lib/deadlines";
 import { StatusIcon } from "../components/tasks/StatusIcon";
 
-import { t, tc } from "../i18n";
-import { PageTitle } from "../components/PageTitle";
-type StatusFilter = "open" | TaskStatus | "all";
-/** "all", "none" (no workspace), or a workspace id. */
-type WsFilter = "all" | "none" | number;
-
-const STATUS_TABS: { id: StatusFilter; label: string }[] = [
-  { id: "all", label: t("All") },
-  { id: "open", label: tc("filter", "Open") },
-  { id: "todo", label: t("Todo") },
-  { id: "in_progress", label: t("In progress") },
-  { id: "done", label: t("Done") },
-];
-
+import { t } from "../i18n";
 const PRIORITIES: Priority[] = [3, 2, 1];
-/** Radix selects can't hold an empty value, so "no workspace" is this. */
-const NONE = "none";
-
-function matchesStatus(t: Task, f: StatusFilter) {
-  return f === "all"
-    ? true
-    : f === "open"
-      ? t.status !== "done"
-      : t.status === f;
-}
-
-function matchesWs(t: Task, f: WsFilter) {
-  return f === "all"
-    ? true
-    : f === "none"
-      ? t.workspace_id === null
-      : t.workspace_id === f;
-}
 
 const fail = (e: Error) => toast(e.message, { error: true });
 
-export function TasksPage() {
-  const tasks = useTasks();
-  const workspaces = useWorkspaces();
-  const clearDone = useClearDone();
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [status, setStatus] = useState<StatusFilter>("all");
-  const [wsFilter, setWsFilter] = useState<WsFilter>("all");
-  const [focus, setFocus] = useState<number | null>(null);
-  const [view, setView] = useTasksView();
-
-  const all = useMemo(() => tasks.data ?? [], [tasks.data]);
-  const wsById = useMemo(
-    () => new Map((workspaces.data ?? []).map((w) => [w.id, w])),
-    [workspaces.data],
-  );
-  const active = (workspaces.data ?? []).filter((w) => !w.archived);
-
-  // A task opened from search: show it, whatever the filters hid.
-  const focusTask = (location.state as { focusTask?: number } | null)
-    ?.focusTask;
-  const [handled, setHandled] = useState<number | undefined>(undefined);
-  if (focusTask !== handled) {
-    setHandled(focusTask);
-    if (focusTask !== undefined) {
-      setStatus("all");
-      setWsFilter("all");
-      setView("list");
-      setFocus(focusTask);
-    }
-  }
-  // Clear it, so opening the same task from search again works.
-  useEffect(() => {
-    if (focusTask !== undefined)
-      navigate(location.pathname, { replace: true, state: null });
-  }, [focusTask, location.pathname, navigate]);
-
-  const inWs = all.filter((t) => matchesWs(t, wsFilter));
-  const count = (f: StatusFilter) =>
-    inWs.filter((t) => matchesStatus(t, f)).length;
-  const rows = inWs.filter((t) => matchesStatus(t, status)).sort(compareTasks);
-  const doneCount = all.filter((t) => t.status === "done").length;
-
-  return (
-    <>
-      <header className="page-header">
-        <PageTitle>{t("Tasks")}</PageTitle>
-        <p>
-          {t("One list of your own. A task can carry a workspace label or stand alone.")}</p>
-      </header>
-      <div className="page-body fill tasks-body">
-        <div className="tasks-toolbar">
-          <div className="segmented tasks-view" role="radiogroup" aria-label={t("View")}>
-            <button
-              role="radio"
-              aria-checked={view === "list"}
-              className={view === "list" ? "active" : undefined}
-              onClick={() => setView("list")}
-              title={t("List")}
-            >
-              <ListIcon size={14} /> {t("List")}
-            </button>
-            <button
-              role="radio"
-              aria-checked={view === "board"}
-              className={view === "board" ? "active" : undefined}
-              onClick={() => setView("board")}
-              title={t("Board")}
-            >
-              <BoardIcon size={14} /> {t("Board")}
-            </button>
-          </div>
-          {view === "list" && (
-          <div className="segmented" role="tablist" aria-label={t("Status")}>
-            {STATUS_TABS.map((t) => (
-              <button
-                key={t.id}
-                role="tab"
-                aria-selected={status === t.id}
-                className={status === t.id ? "active" : undefined}
-                onClick={() => setStatus(t.id)}
-              >
-                {t.label} <span className="segmented-count">{count(t.id)}</span>
-              </button>
-            ))}
-          </div>
-          )}
-          <div
-            className="chip-bar tasks-ws-filter"
-            role="group"
-            aria-label={t("Workspace")}
-          >
-            <WsChip on={wsFilter === "all"} onClick={() => setWsFilter("all")}>
-              {t("Any workspace")}</WsChip>
-            {active.map((w) => (
-              <WsChip
-                key={w.id}
-                on={wsFilter === w.id}
-                onClick={() => setWsFilter(w.id)}
-              >
-                <span
-                  className="ws-dot"
-                  style={{ background: w.color ?? "var(--muted)" }}
-                />
-                {w.name}
-              </WsChip>
-            ))}
-            <WsChip
-              on={wsFilter === "none"}
-              onClick={() => setWsFilter("none")}
-            >
-              {t("No workspace")}</WsChip>
-          </div>
-        </div>
-
-        <AddTask
-          workspaces={active}
-          defaultWs={typeof wsFilter === "number" ? wsFilter : null}
-          onAdded={() => {
-            if (status === "done" || status === "in_progress")
-              setStatus("open");
-          }}
-        />
-
-        {view === "board" ? (
-          <TaskBoard key={String(wsFilter)} tasks={inWs} all={all} wsById={wsById} />
-        ) : (
-        // Keyed on the filters, so a new filter replays the list's entrance.
-        <div key={`${status}:${wsFilter}`} className="task-list" role="list" aria-label={t("Tasks")}>
-          {tasks.isError && (
-            <p className="form-error task-empty">{tasks.error.message}</p>
-          )}
-          {tasks.data && rows.length === 0 && (
-            <div className="task-empty">
-              {all.length === 0
-                ? t("No tasks yet. Add one above.")
-                : t("Nothing here. Add a task above.")}
-            </div>
-          )}
-          {rows.map((t) => (
-            <TaskRow
-              key={t.id}
-              task={t}
-              ws={t.workspace_id ? wsById.get(t.workspace_id) : undefined}
-              workspaces={active}
-              focused={focus === t.id}
-              onFocused={() => setFocus(null)}
-            />
-          ))}
-        </div>
-        )}
-
-        <div className="tasks-footer">
-          <span>
-            {view === "board"
-              ? t("Drag a card to another column or place. With a card focused, Alt and the arrow keys move it.")
-              : t("Click the circle to move a task: Todo, In progress, Done.")}
-          </span>
-          <Button
-            variant="outline"
-            disabled={doneCount === 0 || clearDone.isPending}
-            onClick={() =>
-              clearDone.mutate(undefined, {
-                onSuccess: (n) =>
-                  toast(t("Cleared {n} done {tasks}", { n, tasks: t(n === 1 ? "task" : "tasks") })),
-                onError: fail,
-              })
-            }
-          >
-            {t("Clear done ({doneCount})", { doneCount })}</Button>
-        </div>
-      </div>
-    </>
-  );
-}
-
-export function WsChip({
-  on,
-  onClick,
-  children,
-}: {
-  on: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      className={on ? "chip active" : "chip"}
-      aria-pressed={on}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
-}
-
+/** Adds a task to a workspace. */
 export function AddTask({
-  workspaces,
-  defaultWs,
+  workspaceId,
   onAdded,
 }: {
-  workspaces: Workspace[];
-  defaultWs: number | null;
+  workspaceId: number;
   onAdded: () => void;
 }) {
   const create = useCreateTask();
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState<Priority>(2);
-  const [ws, setWs] = useState<number | null>(defaultWs);
   const [due, setDue] = useState("");
   const [dueTime, setDueTime] = useState("");
-
-  // Filtering by a workspace makes it the default label for new tasks.
-  const [lastDefault, setLastDefault] = useState(defaultWs);
-  if (lastDefault !== defaultWs) {
-    setLastDefault(defaultWs);
-    setWs(defaultWs);
-  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -293,7 +50,7 @@ export function AddTask({
       {
         title,
         priority,
-        workspace_id: ws,
+        workspace_id: workspaceId,
         due: due || null,
         due_time: due && dueTime ? dueTime : null,
       },
@@ -313,7 +70,7 @@ export function AddTask({
     <form className="task-add" onSubmit={submit}>
       <PlusIcon size={16} className="muted" />
       <Input
-        className="task-add-title"
+        className="task-add-title border-0 focus-visible:ring-0"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         placeholder={t("Add a task, press Enter")}
@@ -324,7 +81,10 @@ export function AddTask({
         value={String(priority)}
         onValueChange={(v) => setPriority(Number(v) as Priority)}
       >
-        <SelectTrigger className={`w-30 pri-${priority}`} aria-label={t("Priority")}>
+        <SelectTrigger
+          className={`w-30 pri-${priority}`}
+          aria-label={t("Priority")}
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -334,22 +94,6 @@ export function AddTask({
                 <span className="pri-dot" />
                 {PRIORITY_LABELS[p]}
               </span>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Select
-        value={ws === null ? NONE : String(ws)}
-        onValueChange={(v) => setWs(v === NONE ? null : Number(v))}
-      >
-        <SelectTrigger className="w-37.5" aria-label={t("Workspace")}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={NONE}>{t("No workspace")}</SelectItem>
-          {workspaces.map((w) => (
-            <SelectItem key={w.id} value={String(w.id)}>
-              {w.name}
             </SelectItem>
           ))}
         </SelectContent>
@@ -368,11 +112,13 @@ export function AddTask({
         placeholder={t("Due date")}
       />
       <Button type="submit" disabled={!title.trim() || create.isPending}>
-        {t("Add")}</Button>
+        {t("Add")}
+      </Button>
     </form>
   );
 }
 
+/** One task. Its workspace can be changed, which moves it there. */
 export function TaskRow({
   task,
   ws,
@@ -420,8 +166,14 @@ export function TaskRow({
       <button
         className={task.status === "todo" ? "task-status" : "task-status acc"}
         onClick={() => patch({ status: next })}
-        aria-label={t("{status}, click for {next}", { status: STATUS_LABELS[task.status], next: STATUS_LABELS[next] })}
-        title={t("{status}, click for {next}", { status: STATUS_LABELS[task.status], next: STATUS_LABELS[next] })}
+        aria-label={t("{status}, click for {next}", {
+          status: STATUS_LABELS[task.status],
+          next: STATUS_LABELS[next],
+        })}
+        title={t("{status}, click for {next}", {
+          status: STATUS_LABELS[task.status],
+          next: STATUS_LABELS[next],
+        })}
       >
         <StatusIcon status={task.status} />
       </button>
@@ -446,10 +198,8 @@ export function TaskRow({
       )}
 
       <Select
-        value={task.workspace_id === null ? NONE : String(task.workspace_id)}
-        onValueChange={(v) =>
-          patch({ workspace_id: v === NONE ? null : Number(v) })
-        }
+        value={String(task.workspace_id)}
+        onValueChange={(v) => patch({ workspace_id: Number(v) })}
       >
         <SelectTrigger
           className="task-cell"
@@ -464,12 +214,9 @@ export function TaskRow({
               />
               {ws.name}
             </span>
-          ) : (
-            <span className="task-placeholder">{t("No workspace")}</span>
-          )}
+          ) : null}
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={NONE}>{t("No workspace")}</SelectItem>
           {wsChoices.map((w) => (
             <SelectItem key={w.id} value={String(w.id)}>
               {w.name}
@@ -503,10 +250,7 @@ export function TaskRow({
         </SelectContent>
       </Select>
 
-      <div
-        className={dueClass(task, prefs)}
-        title={t("Due date")}
-      >
+      <div className={dueClass(task, prefs)} title={t("Due date")}>
         <DatePicker
           variant="cell"
           value={task.due ?? ""}
@@ -529,7 +273,8 @@ export function TaskRow({
         className="task-delete"
         onClick={() =>
           remove.mutate(task.id, {
-            onSuccess: () => toast(t("Deleted “{title}”", { title: task.title })),
+            onSuccess: () =>
+              toast(t("Deleted “{title}”", { title: task.title })),
             onError: fail,
           })
         }

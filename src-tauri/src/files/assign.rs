@@ -4,6 +4,10 @@
 //! that appear there later (see migration 0004). A deeper link wins over a
 //! shallower one, so `~/Work` can belong to one workspace and `~/Work/Orbit`
 //! to another.
+//!
+//! Every added folder belongs to at least one workspace: removing the last
+//! link of a folder is refused (remove the folder instead), and a file taken
+//! out of a workspace goes back to the one its folder is linked to.
 
 use std::path::Path;
 
@@ -46,6 +50,39 @@ fn held_deeper(root: &str, dir: &str) -> String {
     )
 }
 
+/// SQL for the workspace of the deepest link that holds `f`, or NULL.
+const DEEPEST_LINK: &str = "(SELECT u.workspace_id FROM workspace_folders u
+                             WHERE u.root_id = f.root_id
+                               AND (u.rel_dir = '' OR substr(f.rel_path, 1, length(u.rel_dir) + 1) = u.rel_dir || '/')
+                             ORDER BY length(u.rel_dir) DESC LIMIT 1)";
+
+/// Gives the files of a root that have no workspace the one of the deepest
+/// link they are in.
+pub fn relabel_unowned(conn: &Connection, root_id: i64) -> AppResult<usize> {
+    Ok(conn.execute(
+        &format!(
+            "UPDATE files AS f SET workspace_id = {DEEPEST_LINK}
+              WHERE f.root_id = ?1 AND f.workspace_id IS NULL"
+        ),
+        [root_id],
+    )?)
+}
+
+/// Refuses to remove the last link of a root: a folder must belong to a workspace.
+fn ensure_not_last_link(conn: &Connection, root_id: i64) -> AppResult<()> {
+    let links: i64 = conn.query_row(
+        "SELECT count(*) FROM workspace_folders WHERE root_id = ?1",
+        [root_id],
+        |r| r.get(0),
+    )?;
+    if links <= 1 {
+        return Err(AppError::Invalid(
+            "A folder must belong to a workspace. Remove the folder from Qorvii instead.".into(),
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) fn clean_ids(ids: &[i64]) -> AppResult<Vec<i64>> {
     if ids.len() > IDS_MAX {
         return Err(AppError::Invalid(format!(
@@ -58,7 +95,8 @@ pub(crate) fn clean_ids(ids: &[i64]) -> AppResult<Vec<i64>> {
     Ok(ids)
 }
 
-/// Sets the workspace of these files; `None` clears it. Returns how many changed.
+/// Sets the workspace of these files; `None` gives them back the workspace
+/// of the folder they are in. Returns how many changed.
 pub fn assign_files(
     conn: &mut Connection,
     ids: &[i64],
@@ -72,9 +110,10 @@ pub fn assign_files(
     ensure_files_exist(&tx, &ids)?;
     let mut n = 0;
     {
-        let mut stmt = tx.prepare(
-            "UPDATE files SET workspace_id = ?2 WHERE id = ?1 AND workspace_id IS NOT ?2",
-        )?;
+        let mut stmt = tx.prepare(&format!(
+            "UPDATE files AS f SET workspace_id = coalesce(?2, {DEEPEST_LINK})
+              WHERE f.id = ?1 AND f.workspace_id IS NOT coalesce(?2, {DEEPEST_LINK})"
+        ))?;
         for id in &ids {
             n += stmt.execute(params![id, workspace_id])?;
         }
@@ -117,16 +156,23 @@ pub fn assign_folder(
             )?;
         }
         None => {
+            let linked_here = tx
+                .prepare("SELECT 1 FROM workspace_folders WHERE root_id = ?1 AND rel_dir = ?2")?
+                .exists(params![root_id, rel_dir])?;
+            if linked_here {
+                ensure_not_last_link(&tx, root_id)?;
+            }
             tx.execute(
                 "DELETE FROM workspace_folders WHERE root_id = ?1 AND rel_dir = ?2",
                 params![root_id, rel_dir],
             )?;
         }
     }
+    // Unlinked (`None`), the files follow the next link up.
     let n = tx.execute(
         &format!(
-            "UPDATE files AS f SET workspace_id = ?3
-              WHERE f.root_id = ?1 AND {} AND NOT {} AND f.workspace_id IS NOT ?3",
+            "UPDATE files AS f SET workspace_id = coalesce(?3, {DEEPEST_LINK})
+              WHERE f.root_id = ?1 AND {} AND NOT {} AND f.workspace_id IS NOT coalesce(?3, {DEEPEST_LINK})",
             under("?2"),
             held_deeper("?1", "?2")
         ),
@@ -149,6 +195,7 @@ pub fn unlink_folder(conn: &mut Connection, link_id: i64) -> AppResult<usize> {
         .optional()?;
     let (ws, root_id, rel_dir) =
         link.ok_or_else(|| AppError::NotFound(format!("Linked folder {link_id} not found")))?;
+    ensure_not_last_link(&tx, root_id)?;
     tx.execute("DELETE FROM workspace_folders WHERE id = ?1", [link_id])?;
     let n = tx.execute(
         &format!(

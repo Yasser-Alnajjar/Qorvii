@@ -10,10 +10,29 @@ import { RUN_LABELS, todayKey } from "../../lib/overview";
 import { useScripts } from "../../lib/scripts";
 import { compareTasks, useCreateTask, useTasks } from "../../lib/tasks";
 import { toast } from "../../lib/toast";
+import { startTour, useTourDone, useTourOpen } from "../../lib/tour";
 import { Stat, TaskLine } from "../../components/overview/OverviewParts";
 import { DiagramIcon, NoteIcon, PinIcon, PlusIcon } from "../../components/icons";
 
 import { t } from "../../i18n";
+
+/** Offers the tour until the person has gone through it to the end. */
+function GettingStarted() {
+  const done = useTourDone();
+  const showing = useTourOpen();
+  if (done || showing) return null;
+  return (
+    <section className="card home-getting-started" aria-labelledby="home-getting-started-title">
+      <div>
+        <h2 id="home-getting-started-title">{t("Getting started")}</h2>
+        <p className="card-intro">
+          {t("A short tour of the window, step by step: workspaces, folders, search, tasks and notes.")}</p>
+      </div>
+      <button className="btn primary" onClick={startTour}>
+        {t("Start the tour")}</button>
+    </section>
+  );
+}
 
 /** A workspace at a glance: its tasks, notes, files, folders and scripts. */
 export function WorkspaceOverview({ ws }: { ws: Workspace }) {
@@ -50,6 +69,7 @@ export function WorkspaceOverview({ ws }: { ws: Workspace }) {
 
   return (
     <div className="home ws-overview">
+      <GettingStarted />
       <QuickTask ws={ws} />
 
       <dl className="home-stats">

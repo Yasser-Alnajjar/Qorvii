@@ -25,6 +25,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0010_templates.sql"),
     include_str!("migrations/0011_sync.sql"),
     include_str!("migrations/0012_workspace_ignore.sql"),
+    include_str!("migrations/0013_workspace_owned.sql"),
+    include_str!("migrations/0014_script_ignored.sql"),
 ];
 
 pub const FILE_NAME: &str = "qorvii.db";
@@ -163,6 +165,11 @@ fn migrate_to(conn: &mut Connection, target: usize) -> rusqlite::Result<()> {
     let current = schema_version(conn)? as usize;
     for (i, sql) in MIGRATIONS.iter().enumerate().take(target).skip(current) {
         let tx = conn.transaction()?;
+        if i == 12 {
+            // 0013 rebuilds tasks and notes, so what an earlier migration
+            // should have added must be there first.
+            repair(&tx)?;
+        }
         tx.execute_batch(sql)?;
         tx.pragma_update(None, "user_version", (i + 1) as u32)?;
         tx.commit()?;
@@ -195,8 +202,10 @@ mod tests {
         // Recorded as 7 without 0007 having run.
         conn.pragma_update(None, "user_version", 7u32).unwrap();
         migrate(&mut conn).unwrap();
+        conn.execute("INSERT INTO workspaces (id, name) VALUES (1, 'W')", [])
+            .unwrap();
         conn.execute(
-            "INSERT INTO tasks (title, due_time) VALUES ('a', '09:30')",
+            "INSERT INTO tasks (title, due_time, workspace_id) VALUES ('a', '09:30', 1)",
             [],
         )
         .unwrap();
@@ -206,14 +215,16 @@ mod tests {
     fn task_status_is_constrained() {
         let mut conn = fresh();
         migrate(&mut conn).unwrap();
+        conn.execute("INSERT INTO workspaces (id, name) VALUES (1, 'W')", [])
+            .unwrap();
         conn.execute(
-            "INSERT INTO tasks (title, status) VALUES ('a', 'in_progress')",
+            "INSERT INTO tasks (title, status, workspace_id) VALUES ('a', 'in_progress', 1)",
             [],
         )
         .unwrap();
         assert!(
             conn.execute(
-                "INSERT INTO tasks (title, status) VALUES ('b', 'blocked')",
+                "INSERT INTO tasks (title, status, workspace_id) VALUES ('b', 'blocked', 1)",
                 []
             )
             .is_err()
@@ -224,23 +235,35 @@ mod tests {
     fn task_priority_defaults_to_medium_and_is_constrained() {
         let mut conn = fresh();
         migrate(&mut conn).unwrap();
-        conn.execute("INSERT INTO tasks (title) VALUES ('a')", [])
+        conn.execute("INSERT INTO workspaces (id, name) VALUES (1, 'W')", [])
             .unwrap();
+        conn.execute(
+            "INSERT INTO tasks (title, workspace_id) VALUES ('a', 1)",
+            [],
+        )
+        .unwrap();
         let p: i64 = conn
             .query_row("SELECT priority FROM tasks", [], |r| r.get(0))
             .unwrap();
         assert_eq!(p, 2);
         assert!(
-            conn.execute("INSERT INTO tasks (title, priority) VALUES ('b', 4)", [])
-                .is_err()
+            conn.execute(
+                "INSERT INTO tasks (title, priority, workspace_id) VALUES ('b', 4, 1)",
+                []
+            )
+            .is_err()
         );
     }
 
     #[test]
-    fn deleting_a_workspace_keeps_its_tasks() {
+    fn a_task_needs_a_workspace_and_goes_with_it() {
         let mut conn = fresh();
         migrate(&mut conn).unwrap();
-        conn.execute("INSERT INTO workspaces (id, name) VALUES (1, 'Falcon')", [])
+        assert!(
+            conn.execute("INSERT INTO tasks (title) VALUES ('x')", [])
+                .is_err()
+        );
+        conn.execute("INSERT INTO workspaces (id, name) VALUES (1, 'W')", [])
             .unwrap();
         conn.execute(
             "INSERT INTO tasks (title, workspace_id) VALUES ('t', 1)",
@@ -249,10 +272,73 @@ mod tests {
         .unwrap();
         conn.execute("DELETE FROM workspaces WHERE id = 1", [])
             .unwrap();
-        let ws: Option<i64> = conn
-            .query_row("SELECT workspace_id FROM tasks", [], |r| r.get(0))
+        let n: i64 = conn
+            .query_row("SELECT count(*) FROM tasks", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(ws, None);
+        assert_eq!(n, 0);
+    }
+
+    #[test]
+    fn migration_0013_moves_what_has_no_workspace_to_general() {
+        let mut conn = fresh();
+        migrate_to(&mut conn, 12).unwrap();
+        conn.execute_batch(
+            "INSERT INTO workspaces (id, name) VALUES (1, 'Orbit');
+             INSERT INTO tasks (id, title, workspace_id) VALUES (1, 'loose', NULL), (2, 'kept', 1);
+             INSERT INTO notes (id, title, kind, workspace_id) VALUES (1, 'loose', 'markdown', NULL);
+             INSERT INTO roots (id, path) VALUES (1, '/free'), (2, '/split');
+             INSERT INTO workspace_folders (workspace_id, root_id, rel_dir) VALUES (1, 2, 'orbit');
+             INSERT INTO files (id, root_id, rel_path, name, workspace_id) VALUES
+               (1, 1, 'a.txt', 'a.txt', NULL),
+               (2, 2, 'orbit/b.txt', 'b.txt', 1),
+               (3, 2, 'c.txt', 'c.txt', NULL);
+             INSERT INTO scripts (id, name, runtime, command) VALUES (1, 'ls', 'command', 'ls');",
+        )
+        .unwrap();
+        let uid_before: String = conn
+            .query_row("SELECT uid FROM tasks WHERE id = 1", [], |r| r.get(0))
+            .unwrap();
+        migrate(&mut conn).unwrap();
+        let general: i64 = conn
+            .query_row(
+                "SELECT id FROM workspaces WHERE name = 'General'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let ws = |sql: &str| -> i64 { conn.query_row(sql, [], |r| r.get(0)).unwrap() };
+        assert_eq!(ws("SELECT workspace_id FROM tasks WHERE id = 1"), general);
+        assert_eq!(ws("SELECT workspace_id FROM tasks WHERE id = 2"), 1);
+        assert_eq!(ws("SELECT workspace_id FROM notes WHERE id = 1"), general);
+        assert_eq!(ws("SELECT workspace_id FROM files WHERE id = 1"), general);
+        assert_eq!(ws("SELECT workspace_id FROM files WHERE id = 2"), 1);
+        assert_eq!(ws("SELECT workspace_id FROM files WHERE id = 3"), general);
+        assert_eq!(ws("SELECT workspace_id FROM scripts WHERE id = 1"), general);
+        assert_eq!(
+            ws("SELECT count(*) FROM workspace_folders WHERE rel_dir = ''"),
+            2
+        );
+        // Ids and sync ids are kept, and triggers still work on the new tables.
+        let uid_after: String = conn
+            .query_row("SELECT uid FROM tasks WHERE id = 1", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(uid_before, uid_after);
+        conn.execute(
+            "INSERT INTO notes (title, kind, workspace_id) VALUES ('n', 'markdown', 1)",
+            [],
+        )
+        .unwrap();
+        assert_eq!(ws("SELECT count(*) FROM notes WHERE uid IS NULL"), 0);
+    }
+
+    #[test]
+    fn migration_0013_makes_no_general_when_nothing_needs_it() {
+        let mut conn = fresh();
+        migrate(&mut conn).unwrap();
+        let n: i64 = conn
+            .query_row("SELECT count(*) FROM workspaces", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 0);
     }
 
     #[test]

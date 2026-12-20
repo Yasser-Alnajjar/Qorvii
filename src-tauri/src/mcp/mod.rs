@@ -203,6 +203,8 @@ struct ListNotes {
     query: Option<String>,
     /// Only "markdown" or only "diagram".
     kind: Option<Kind>,
+    /// Only notes in this workspace (an id from list_workspaces).
+    workspace_id: Option<i64>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -213,6 +215,8 @@ struct NoteId {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct CreateNote {
+    /// The workspace's id, from list_workspaces. Everything in Qorvii belongs to a workspace.
+    workspace_id: i64,
     title: String,
     /// The note's text, in Markdown.
     markdown: String,
@@ -236,6 +240,8 @@ struct AppendNote {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct CreateDiagram {
+    /// The workspace's id, from list_workspaces. Everything in Qorvii belongs to a workspace.
+    workspace_id: i64,
     title: String,
     /// The boxes. Each has a unique `id` (used by edges), a `label`, and an
     /// optional `shape`: rectangle (default), ellipse or diamond.
@@ -252,6 +258,8 @@ struct CreateDiagram {
 struct ListTasks {
     /// Only tasks with this status: todo, in_progress or done.
     status: Option<Status>,
+    /// Only tasks in this workspace (an id from list_workspaces).
+    workspace_id: Option<i64>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -259,8 +267,8 @@ struct CreateTask {
     title: String,
     /// 1 low, 2 medium (default), 3 high.
     priority: Option<i64>,
-    /// A workspace id, from list_workspaces.
-    workspace_id: Option<i64>,
+    /// The workspace's id, from list_workspaces. Everything in Qorvii belongs to a workspace.
+    workspace_id: i64,
     /// Due date, YYYY-MM-DD.
     due: Option<String>,
     /// Due time, HH:MM. Only with a due date.
@@ -284,13 +292,13 @@ struct UpdateTask {
 #[tool_router]
 impl Qorvii {
     #[tool(
-        description = "List notes (Markdown notes and diagrams), newest first, without their full text. Filter by text in the title or Markdown, or by kind.",
+        description = "List notes (Markdown notes and diagrams), newest first, without their full text. Filter by text in the title or Markdown, by kind, or by workspace.",
         annotations(read_only_hint = true)
     )]
     async fn list_notes(&self, Parameters(p): Parameters<ListNotes>) -> ToolResult {
         match self
             .db
-            .call(move |c| notes::search(c, p.query.as_deref(), p.kind, LIST_LIMIT))
+            .call(move |c| notes::search(c, p.query.as_deref(), p.kind, p.workspace_id, LIST_LIMIT))
             .await
         {
             Ok(list) => json(&list),
@@ -322,7 +330,7 @@ impl Qorvii {
     }
 
     #[tool(
-        description = "Add a Markdown note to Qorvii. Write the text in Markdown; it appears in the Notes page.",
+        description = "Add a Markdown note to a workspace in Qorvii. Write the text in Markdown; it appears in that workspace's Notes.",
         annotations(read_only_hint = false, destructive_hint = false)
     )]
     async fn create_note(&self, Parameters(p): Parameters<CreateNote>) -> ToolResult {
@@ -333,7 +341,7 @@ impl Qorvii {
             title: p.title,
             kind: Kind::Markdown,
             body: Some(p.markdown),
-            workspace_id: None,
+            workspace_id: p.workspace_id,
         };
         match self.db.call(move |c| notes::create(c, input)).await {
             Ok(n) => json(&serde_json::json!({ "id": n.id, "title": n.title, "kind": n.kind })),
@@ -433,7 +441,7 @@ impl Qorvii {
             title: p.title,
             kind: Kind::Diagram,
             body: Some(body),
-            workspace_id: None,
+            workspace_id: p.workspace_id,
         };
         match self.db.call(move |c| notes::create(c, input)).await {
             Ok(n) => json(&serde_json::json!({
@@ -448,7 +456,7 @@ impl Qorvii {
     }
 
     #[tool(
-        description = "List tasks, in progress first, then todo, then done. Optionally only one status.",
+        description = "List tasks, in progress first, then todo, then done. Optionally only one status or one workspace.",
         annotations(read_only_hint = true)
     )]
     async fn list_tasks(&self, Parameters(p): Parameters<ListTasks>) -> ToolResult {
@@ -457,6 +465,7 @@ impl Qorvii {
                 let list: Vec<_> = list
                     .into_iter()
                     .filter(|t| p.status.is_none_or(|s| s == t.status))
+                    .filter(|t| p.workspace_id.is_none_or(|w| w == t.workspace_id))
                     .collect();
                 json(&list)
             }
@@ -465,7 +474,7 @@ impl Qorvii {
     }
 
     #[tool(
-        description = "Add a task. Priority is 1 (low), 2 (medium, default) or 3 (high). Due is a YYYY-MM-DD date.",
+        description = "Add a task to a workspace. Priority is 1 (low), 2 (medium, default) or 3 (high). Due is a YYYY-MM-DD date.",
         annotations(read_only_hint = false, destructive_hint = false)
     )]
     async fn create_task(&self, Parameters(p): Parameters<CreateTask>) -> ToolResult {
@@ -509,7 +518,7 @@ impl Qorvii {
     }
 
     #[tool(
-        description = "List workspaces (id, name), to attach tasks to one.",
+        description = "List workspaces (id, name). Every note and task belongs to one: call this first to get the workspace_id to create them in.",
         annotations(read_only_hint = true)
     )]
     async fn list_workspaces(&self) -> ToolResult {
@@ -528,7 +537,7 @@ impl Qorvii {
 
 #[tool_handler(
     name = "qorvii",
-    instructions = "Qorvii keeps a person's notes, diagrams, tasks and workspaces on their computer. Notes are Markdown or diagrams. To add a diagram, call create_diagram with nodes and edges: you never write coordinates, Qorvii lays the boxes out. To add text, call create_note with Markdown. Tasks have a status (todo, in_progress, done), a priority (1 low, 2 medium, 3 high) and an optional due date (YYYY-MM-DD). The app shows changes the next time its window is focused."
+    instructions = "Qorvii keeps a person's notes, diagrams, tasks and workspaces on their computer. Everything belongs to a workspace (one per company, client or project): call list_workspaces first and pass a workspace_id when you create a note, diagram or task. Notes are Markdown or diagrams. To add a diagram, call create_diagram with nodes and edges: you never write coordinates, Qorvii lays the boxes out. To add text, call create_note with Markdown. Tasks have a status (todo, in_progress, done), a priority (1 low, 2 medium, 3 high) and an optional due date (YYYY-MM-DD). The app shows changes the next time its window is focused."
 )]
 impl ServerHandler for Qorvii {}
 
