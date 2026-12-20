@@ -3,7 +3,7 @@
 /* On a wide screen the cards would stretch the whole width and their lines
    get too long to read; they stop at a comfortable width instead. */
 .settings-body {
-  max-width: 980px;
+  max-width: 1024px;
 }
 
 .settings-body .card .btn {
