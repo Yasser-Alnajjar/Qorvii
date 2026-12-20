@@ -2,6 +2,7 @@
   "name": "qorvii",
   "private": true,
   "version": "1.0.7",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "sync-config": "node scripts/sync-config.mjs",

@@ -2,13 +2,7 @@
 
 ## Every change
 
-CI (`.github/workflows/ci.yml`) runs on `macos-latest` and `windows-latest` for each push to `main` and each pull request:
-
-- typecheck, lint and build the frontend
-- `cargo fmt --check`, clippy with warnings as errors, and the Rust tests
-- `tauri build --no-bundle`, to catch build errors without making installers
-
-To run the same checks locally:
+There's no CI workflow for pushes and pull requests yet, so run every check locally before you tag a release:
 
 ```bash
 npm run check
@@ -28,7 +22,7 @@ Tags must look like `v1.2.3` (Windows installers accept only numbers). Each rele
 
 1. Creates a draft release named `Qorvii v0.2.0`, with notes listing the commits since the last release.
 2. Writes the version from the tag into `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` (with `scripts/set-version.mjs`, which updates `app.config.json` and syncs the rest), and builds:
-   - a `.dmg` and an `.app` for Apple silicon and for Intel Macs
+   - a `.dmg` and an `.app` for Apple silicon (the Intel Mac build is turned off in the workflow for now)
    - an NSIS `.exe` (per-user install) and an `.msi` for Windows
 3. Publishes the release as the latest, once every platform built. If any build fails, the release stays a draft and nobody sees it; fix the problem, delete the draft and the tag, then tag again.
 
@@ -63,7 +57,7 @@ gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD
 
 Then put the contents of `~/.tauri/qorvii.key.pub` in `plugins.updater.pubkey`.
 
-Only copies that already have the updater can update themselves. People on 1.7.2 or older need to install one version by hand.
+Only copies that already have the updater can update themselves. Builds older than v0.1.7, and the early v1.6.0–v1.7.2 test builds, don't have it: people on those need to install one version by hand.
 
 ## What needs your accounts (not done yet)
 
@@ -90,7 +84,7 @@ Without signing, SmartScreen warns when the installer runs. Buy a code-signing c
 
 ### A full pass on Windows
 
-CI runs the tests on Windows, but nobody has used the app on a real Windows machine yet. Before the first release, on a Windows 10/11 machine or VM:
+Before a release that changes anything Windows-specific, check on a Windows 10/11 machine or VM:
 
 - [ ] Install from the NSIS installer and the MSI; the app starts, and uninstall works.
 - [ ] Add a folder, including one on a second drive. Files are indexed, and renames in Explorer are followed.

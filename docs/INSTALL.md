@@ -1,13 +1,13 @@
 # Installing Qorvii
 
-Download the latest installer from the project's **Releases** page.
+Download the latest installer from the [Releases page](https://github.com/Yasser-Alnajjar/Qorvii/releases/latest).
 
 | System | File | Notes |
 | --- | --- | --- |
 | macOS (Apple silicon: M1 and later) | `Qorvii_<version>_aarch64.dmg` | See [macOS](#macos) below |
 | Windows | `Qorvii_<version>_x64-setup.exe` or `.msi` | See [Windows](#windows) below |
 
-Intel Macs are not built at the moment.
+Requirements: macOS 11 or later on Apple silicon, or Windows 10/11 (64-bit). Intel Macs are not supported yet.
 
 ## macOS
 
@@ -35,7 +35,7 @@ This removes the "downloaded from the internet" flag. Then open the app normally
 
 ### The app closes right after opening (or "is damaged")
 
-This happens with a build whose signature is incomplete. Install a newer release (v0.1.1 and later are signed correctly). To fix a copy you already installed, run:
+macOS shows this for apps downloaded from the internet that aren't notarized. Run this once, then open the app again:
 
 ```bash
 xattr -cr /Applications/Qorvii.app && codesign --force --deep -s - /Applications/Qorvii.app
@@ -50,8 +50,13 @@ Then open the app again, using Option A if the unknown-developer warning appears
 
 ## Updating and uninstalling
 
-- **Update:** install the newer release over the old one. Your data stays.
+- **Update:** Qorvii checks for updates when it starts and offers **Install and restart**. You can also check in **Settings → Updates**, or install a newer release over the old one by hand. Your data stays either way.
+- **Back up:** in **Settings**, save a backup file of everything Qorvii keeps (workspaces, folders, tags, notes, tasks and settings). Use it to restore on this computer or move to a new one.
 - **Uninstall (macOS):** drag Qorvii from Applications to the Bin.
 - **Uninstall (Windows):** Settings → Apps → Qorvii → Uninstall.
 
-Qorvii only stores metadata about your files; uninstalling never touches your files.
+Qorvii only stores metadata about your files; uninstalling never touches your files. Its own data stays in `~/Library/Application Support/com.yasseralnajjar.qorvii/` on macOS and `%APPDATA%\com.yasseralnajjar.qorvii\` on Windows; delete that folder to remove it completely.
+
+## Problems
+
+[Open an issue](https://github.com/Yasser-Alnajjar/Qorvii/issues) with your system, your Qorvii version (shown in **Settings**) and what happened.

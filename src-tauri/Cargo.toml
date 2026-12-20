@@ -3,6 +3,7 @@ name = "qorvii"
 version = "1.0.7"
 description = "Qorvii: offline file, script and task organizer per workspace"
 authors = ["Yasser Alnajjar"]
+license = "MIT"
 edition = "2024"
 default-run = "qorvii"
 

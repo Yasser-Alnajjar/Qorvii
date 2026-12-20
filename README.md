@@ -1,123 +1,132 @@
-# Qorvii
+<p align="center">
+  <img src="public/logo.svg" width="96" alt="Qorvii logo">
+</p>
 
-Offline desktop app (macOS + Windows) that organizes files, scripts and tasks per workspace (one per company). Files stay where they are: Qorvii stores metadata only.
+<h1 align="center">Qorvii</h1>
 
-Stack: Tauri 2 · Rust · React + Vite + TypeScript · SQLite + FTS5.
+<p align="center">
+  Your files, scripts, notes and tasks, organized by company. On your computer, offline.
+</p>
 
-## The idea
+<p align="center">
+  <a href="https://github.com/Yasser-Alnajjar/Qorvii/releases/latest"><strong>Download for macOS and Windows</strong></a>
+  ·
+  <a href="docs/INSTALL.md">Install guide</a>
+</p>
 
-If you work with several companies or clients, your files end up scattered across folders, disks and sync services, mixed with personal files, and your deploy scripts and to-dos live somewhere else again. Qorvii gives each company its own **workspace** and ties everything for that company together, **without copying or moving a single file** unless you ask it to.
+<p align="center">
+  <img src="docs/screenshots/overview.png" alt="A workspace's Overview in Qorvii: open tasks, recent notes, files by type and linked folders" width="900">
+</p>
 
-You give the app access to folders. It indexes them (names, paths, sizes and dates; it reads a small part of each file only to recognize it after a move or rename) and lets you link files to workspaces. All the extra information (workspaces, tags, pins, notes) lives in a local SQLite database. Everything works offline.
+---
+
+If you work with several companies or clients, their files end up spread across folders, disks and cloud drives. Their deploy scripts, notes and to-dos sit somewhere else. Qorvii gives each company its own **workspace** and brings everything for it together, **without copying or moving your files**.
+
+- **Works offline.** No account, no Qorvii server, nothing uploaded.
+- **Your files stay where they are.** Qorvii keeps only names, paths, sizes and dates. It doesn't read what's in your documents; it only reads a small piece of each file to recognize it after a move or rename.
+- **Nothing moves unless you approve it.** Even then you can undo the whole change in one click.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/tasks.png" alt="Tasks on a Kanban board"><p align="center"><b>Tasks</b>: a list or a Kanban board</p></td>
+    <td width="50%"><img src="docs/screenshots/notes.png" alt="A note with headings, a table and a checklist"><p align="center"><b>Notes</b>: rich documents and diagrams</p></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/files.png" alt="The files linked to a workspace, filtered by type"><p align="center"><b>Files</b>: every file for a company in one list</p></td>
+    <td width="50%"><img src="docs/screenshots/search.png" alt="Search showing files, folders and tasks for one word"><p align="center"><b>Search</b>: files, notes, tasks and scripts in one place</p></td>
+  </tr>
+</table>
+
+## Features
 
 ### Workspaces
+One workspace per company or client. Each one holds its files and folders, scripts, notes, tasks and environment values, and has an **Overview** of what's going on. When a project ends, **archive** the workspace instead of deleting it.
 
-A workspace is one company or client. It holds:
+### Files
+Add the folders you work in. Qorvii indexes them and keeps up with changes as they happen. Link a file or a whole folder to a workspace; files added to that folder later are linked too. Tag and pin files. Qorvii follows a file you rename or move, so it keeps its workspace and tags.
 
-- **Files and folders**, linked by path. Linking a whole folder also covers files that appear in it later; a deeper link wins over a shallower one.
-- **Scripts** for that company (deploy, DB backup, ...).
-- **Tasks**, as an optional label (tasks also have their own page, and survive deleting a workspace).
-- **Notes** and **Env** values (`HOST`, `VPN_NAME`, ...) that scripts can use.
+### Organize
+In folders you set to **Managed**, Qorvii can tidy up for you:
 
-When you stop working with a company, you **archive** the workspace instead of deleting it. Anything that doesn't belong to a company stays in **Global** (pinned files, a general script library).
+1. **Plan:** it works out a new place for each file from a template, for example `{workspace}/{category}/{year}/{name}`.
+2. **Preview:** you see each change as before → after and untick anything you want left alone.
+3. **Apply**, then **Undo** the whole batch whenever you like.
 
-### Two modes per folder
-
-| Mode | What Qorvii does |
-| --- | --- |
-| **Index only** (default) | Scans and watches the folder. Never writes to the disk. Good for synced company folders or anything nobody should touch. |
-| **Managed** | Same as above, plus the **Organize** button, which can move and rename files *inside the same folder*. You can switch back at any time. |
-
-### Organize: plan, preview, apply, undo
-
-Organize first builds the whole plan in memory; nothing moves until you approve.
-
-1. **Plan**: computes a new location for every file from a template, for example `{workspace}/{category}/{year}/{name}`, so `Work/Invoice-March.pdf` becomes `Work/CompanyX/Finance/2026/Invoice-March.pdf`. The category (Documents, Images, Code, Archives, Finance, Contracts, ...) comes from the extension and name, and per-workspace rules can override it.
-2. **Preview**: shows before → after; untick any file you don't want moved.
-3. **Apply**: runs the plan and records every operation in a batch.
-4. **Undo**: reverses the whole batch in one click.
-
-Fixed guarantees: **no delete** (at most the Trash / Recycle Bin), **no overwrite** (a taken name becomes `report (2).pdf`), **no move to another disk**, and a file that changed after the plan is **skipped**.
-
-### Files are tracked, not just their paths
-
-Every file gets a `file_key` (inode on macOS, File ID on Windows) that survives renames and moves on the same disk, plus a `quick_hash` (first and last 64KB plus size) as a fallback. So moving a file in Finder doesn't lose its workspace or tags.
-
-| Event | What Qorvii does |
-| --- | --- |
-| Rename or move inside the root | Same `file_key`, only the path is updated |
-| File deleted and recreated | Looks it up by `quick_hash` and size, and suggests relinking |
-| File can't be found | Marked `missing`, kept in the index for 30 days |
-| External disk not connected | The root goes offline and its metadata is kept as is |
+Qorvii never deletes a file, never overwrites one (a taken name becomes `report (2).pdf`) and never moves files to another disk. Folders left as **Index only** (the default) are never written to.
 
 ### Scripts
+Run your `.sh`, `.py`, `.js` and `.ps1` scripts, or one-line commands, from the app on macOS and Windows. A short comment header at the top of a script sets its name, workspace, parameters and secrets:
 
-Scripts (`.py`, `.js`, `.sh`, `.ps1`, or one-line commands) are discovered in folders you choose and can be run from the app on both systems. A script describes itself in a comment header at the top of the file:
-
-```
+```bash
 # @name: Deploy staging
 # @workspace: company-x
 # @param: host = staging.company-x.com
 # @secret: DEPLOY_TOKEN
 # @confirm: true
-# @platforms: mac, windows
 ```
 
-Parameters are passed as environment variables, secret values are kept in the OS keychain (never in the database), and every run is logged with its status, exit code and duration.
+Secrets are kept in the system keychain and hidden in the output. Every run is logged with its status, exit code and duration.
 
-### Tasks, search and pins
+### Notes and diagrams
+Write notes in a rich editor with tables, checklists and code blocks, or draw diagrams on a canvas. Export a note as PDF, Word, Markdown, HTML or plain text.
 
-- **Tasks**: a list with Todo / In Progress / Done, priority and due date.
-- **Search** (`Cmd+K` on macOS, `Ctrl+K` on Windows): one palette for file names, tags, scripts, tasks and notes. Archived workspaces appear only if you enable that filter.
-- **Sync between your devices** (Settings): pick a folder in a cloud you already use (iCloud Drive, Dropbox, OneDrive, Google Drive) on each device. Workspaces, tasks and notes stay the same everywhere; the later change wins. Each device writes only its own file in `Qorvii Sync/devices/`, so the cloud never sees two devices write one file. Env values, secrets, folders, files and scripts stay on each device. There is no Qorvii server and no account.
-- **Pins**: keep important files and scripts one click away.
+### Tasks
+A list or a Kanban board with Todo, In progress and Done, plus priority and due date. Qorvii notifies you before a task is due.
 
-More detail: [docs/Qorvii-Plan.md](docs/Qorvii-Plan.md) (design) and [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) (milestones).
+### Search
+Press `Cmd+K` on macOS or `Ctrl+K` on Windows to search file names, tags, scripts, tasks and notes in one place. You can also open search from any app with a global shortcut.
+
+### Sync between your devices
+Choose a folder in a cloud drive you already use (iCloud Drive, Dropbox, OneDrive, Google Drive) on each device. Your workspaces, tasks and notes stay the same on all of them. Folders, files, scripts, environment values and secrets stay on each device.
+
+### Backup and restore
+Save everything (workspaces, folders, tags, pins, rules, notes, tasks and settings) to one file, and restore it on this computer or a new one, from **Settings**.
+
+### Work with AI tools
+Qorvii can connect to Claude Code, Claude Desktop, Cursor or any other tool that supports MCP. The tool can then read your notes and tasks, and add notes, diagrams and tasks. It runs on your computer and nothing is uploaded. You can make the connection read-only. To set it up, go to **Settings → AI tools**.
+
+### Made for you
+Light and dark themes with an accent color you choose, in English and Arabic (right-to-left). A short tour shows you around on first launch.
+
+## Requirements
+
+| System | Version |
+| --- | --- |
+| macOS | 11 Big Sur or later, Apple silicon (M1 and later) |
+| Windows | 10 or 11, 64-bit |
+
+Intel Macs are not supported yet.
 
 ## Install
 
-See [docs/INSTALL.md](docs/INSTALL.md) for installing a release, including the macOS first-launch warning.
+Download the latest release from the [Releases page](https://github.com/Yasser-Alnajjar/Qorvii/releases/latest):
 
-## Run
+- **macOS:** `Qorvii_<version>_aarch64.dmg`
+- **Windows:** `Qorvii_<version>_x64-setup.exe` (recommended, no admin rights needed) or `.msi`
 
-```bash
-npm install
-npm run tauri dev
-```
+The first time you open Qorvii, macOS or Windows may warn that the app comes from an unidentified developer. The [install guide](docs/INSTALL.md) shows how to open it safely.
 
-Checks (all of them run with `npm run check`):
+Qorvii checks for updates when it starts and offers to install them. You can also check in **Settings → Updates**.
 
-```bash
-npm run typecheck     # tsc
-npm run lint          # eslint
-npm run rust:fmt      # cargo fmt (rust:fmt:check to verify only)
-npm run rust:clippy   # cargo clippy, warnings are errors
-npm run rust:test     # cargo test
-```
+## Privacy
 
-## Layout
+Qorvii has no servers, no account, no analytics and no tracking. Your data lives in a local database on your computer, and your secrets are in your system keychain. Only two things use the network:
 
-```
-src-tauri/src/
-  db/          SQLite open + migrations (db/migrations/*.sql)
-  indexer/     scan, watcher, file identity        (phase 1)
-  organizer/   plan, preview, apply, undo          (phase 3)
-  scripts/     header parser, runner mac/win       (phase 2)
-  commands.rs  Tauri commands for the UI (async, Result<T, AppError>)
-  error.rs     AppError: serializes to { kind, message }
-src/
-  app/         router (memory), react-query client, theme
-  components/  shell, sidebar, icons
-  pages/       one per route
-  lib/api.ts   typed invoke wrappers (throw ApiError)
-  styles/      tokens.css (light/dark), base, shell
-```
+- The update check, which downloads release information from GitHub.
+- Sync, but only if you turn it on. It writes to a cloud folder you choose, and your cloud drive's own app does the uploading.
 
-DB and disk work always runs through `Db::call`, which uses `spawn_blocking`.
+Uninstalling Qorvii never touches your files.
 
-## Decisions (v1)
+## Support
 
-- Windows shell scripts: PowerShell 7, falling back to Windows PowerShell 5.1. `.sh` runs with Git Bash when Git for Windows is installed, otherwise in WSL.
-- Cross-platform scripts: Python and Node.js.
-- No Qorvii server, no accounts and no web version: sync goes through a folder the user picks in their own cloud.
-- Tasks: a list or a Kanban board (drag cards, or Alt + arrows) on the same `tasks` table, with Todo / In Progress / Done, priority and due date. Deadline alerts notify before a task is due.
+Found a bug or have an idea? [Open an issue](https://github.com/Yasser-Alnajjar/Qorvii/issues). Please include your system (macOS or Windows and its version) and your Qorvii version, which you can find in **Settings**.
+
+## For developers
+
+Qorvii is built with Tauri 2, Rust, React, TypeScript and SQLite. To build it, run it and contribute, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). To publish a release, see [docs/RELEASE.md](docs/RELEASE.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Yasser Alnajjar
