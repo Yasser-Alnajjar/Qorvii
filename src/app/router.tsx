@@ -21,6 +21,7 @@ export const router = createMemoryRouter(
         { path: "notes", element: <CurrentWorkspace tab="notes" /> },
         { path: "files", element: <CurrentWorkspace tab="files" /> },
         { path: "scripts", element: <CurrentWorkspace tab="scripts" /> },
+        { path: "organize", element: <CurrentWorkspace tab="organize" /> },
         { path: "pinned", element: <CurrentWorkspace tab="files" /> },
         { path: "workspaces/:id/:tab?", element: <WorkspacePage /> },
         { path: "folders/:id/:tab?", element: <FolderPage /> },

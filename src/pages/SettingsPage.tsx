@@ -28,6 +28,7 @@ import {
 import { IgnoreEditor } from "../components/IgnoreEditor";
 import { AiToolsCard } from "../components/AiToolsCard";
 import { SyncCard } from "../components/SyncCard";
+import { BackupCard } from "../components/BackupCard";
 import { startTour } from "../lib/tour";
 import { checkForUpdate, installUpdate, useUpdateState } from "../lib/updater";
 
@@ -126,7 +127,11 @@ export function SettingsPage() {
     <>
       <header className="page-header">
         <PageTitle>{t("Settings")}</PageTitle>
-        <p>{t("Saved on this computer only, apart from what you choose to sync.")}</p>
+        <p>
+          {t(
+            "Saved on this computer only, apart from what you choose to sync.",
+          )}
+        </p>
       </header>
       <div className="page-body folder-body settings-body">
         <div
@@ -174,6 +179,7 @@ export function SettingsPage() {
                 <ShortcutCard current={settings.data.global_shortcut} />
               )}
               <SyncCard />
+              <BackupCard />
               <UpdatesCard />
               {info.data && (
                 <p className="muted settings-about">

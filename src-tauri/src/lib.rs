@@ -40,6 +40,10 @@ pub fn run() {
     builder
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
+            // A backup the person chose to restore is applied before anything reads the database.
+            if let Err(e) = db::apply_pending_restore(&dir) {
+                eprintln!("Restoring the backup failed: {e}");
+            }
             let db = db::Db::open(&dir)?;
             db.blocking(|c| scripts::runner::mark_interrupted(c))?;
             // Picks up scripts in folders indexed before every folder counted
@@ -143,6 +147,9 @@ pub fn run() {
             commands::note_delete,
             commands::note_export,
             commands::note_export_file,
+            commands::db_backup,
+            commands::db_backup_inspect,
+            commands::db_restore_stage,
             commands::script_list,
             commands::script_runs,
             commands::script_run_log,

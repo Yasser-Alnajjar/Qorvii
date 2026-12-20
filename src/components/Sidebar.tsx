@@ -107,6 +107,7 @@ function WorkspaceSections({ ws }: { ws: Workspace }) {
         to={`${base}/files`}
         className={navClass}
         style={{ fontWeight: 500 }}
+        data-tour="files"
       >
         <FolderIcon />
         {t("Files")}
@@ -118,7 +119,7 @@ function WorkspaceSections({ ws }: { ws: Workspace }) {
         to={`${base}/scripts`}
         className={navClass}
         style={{ fontWeight: 500 }}
-        data-tour="global"
+        data-tour="scripts"
       >
         <CodeIcon />
         {t("Scripts")}
@@ -130,6 +131,7 @@ function WorkspaceSections({ ws }: { ws: Workspace }) {
         to={`${base}/organize`}
         className={navClass}
         style={{ fontWeight: 500 }}
+        data-tour="organize"
       >
         <SparkleIcon />
         {t("Organize")}

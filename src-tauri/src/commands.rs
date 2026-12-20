@@ -667,6 +667,43 @@ pub async fn note_export_file(path: String, base64: String) -> AppResult<()> {
     write_export(export_path(path, EXPORT_BINARY)?, bytes).await
 }
 
+/// Saves a copy of the whole database (workspaces, tasks, notes, folders,
+/// files, tags, pins, rules, settings) to the file the user picked. Secrets
+/// are in the system Keychain and are not part of it.
+#[tauri::command]
+pub async fn db_backup(db: State<'_, Db>, path: String) -> AppResult<()> {
+    let dest = std::path::PathBuf::from(path);
+    let is_db = dest
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("db"));
+    if !dest.is_absolute() || !is_db {
+        return Err(AppError::Invalid("A backup is saved as a .db file".into()));
+    }
+    let db = db.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || db.backup_to(&dest))
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))?
+}
+
+/// What a backup file holds, shown before it is restored.
+#[tauri::command]
+pub async fn db_backup_inspect(path: String) -> AppResult<db::BackupInfo> {
+    tauri::async_runtime::spawn_blocking(move || db::inspect_backup(std::path::Path::new(&path)))
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))?
+}
+
+/// Gets a backup ready to replace everything when Qorvii next starts. The
+/// window then restarts the app. What is there now is kept beside it.
+#[tauri::command]
+pub async fn db_restore_stage(db: State<'_, Db>, path: String) -> AppResult<db::BackupInfo> {
+    let db = db.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || db.stage_restore(std::path::Path::new(&path)))
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))?
+}
+
 // Scripts
 
 #[tauri::command]

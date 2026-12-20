@@ -11,6 +11,11 @@ pub const MISSING_DAYS_KEY: &str = "missing_days";
 pub const DEFAULT_MISSING_DAYS: i64 = 30;
 pub const SHORTCUT_KEY: &str = "global_shortcut";
 pub const DEFAULT_SHORTCUT: &str = "CommandOrControl+Shift+K";
+/// Whether the getting-started tour has been shown, and whether it was finished.
+/// Kept with the data, not in the web view, so an empty database starts fresh
+/// and a restored backup doesn't show the tour again.
+pub const TOUR_SEEN_KEY: &str = "tour_seen";
+pub const TOUR_DONE_KEY: &str = "tour_done";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Settings {
@@ -20,6 +25,8 @@ pub struct Settings {
     pub script_timeout_secs: i64,
     /// Opens search from any app. Empty when turned off.
     pub global_shortcut: String,
+    pub tour_seen: bool,
+    pub tour_done: bool,
 }
 
 /// Only the fields that are present change.
@@ -28,6 +35,8 @@ pub struct SettingsPatch {
     pub missing_days: Option<i64>,
     pub script_timeout_secs: Option<i64>,
     pub global_shortcut: Option<String>,
+    pub tour_seen: Option<bool>,
+    pub tour_done: Option<bool>,
 }
 
 pub fn read(conn: &Connection, key: &str) -> AppResult<Option<String>> {
@@ -53,6 +62,10 @@ fn number(conn: &Connection, key: &str, default: i64) -> AppResult<i64> {
         .unwrap_or(default))
 }
 
+fn flag(conn: &Connection, key: &str) -> AppResult<bool> {
+    Ok(read(conn, key)?.is_some_and(|v| v == "1"))
+}
+
 pub fn missing_days(conn: &Connection) -> AppResult<i64> {
     Ok(number(conn, MISSING_DAYS_KEY, DEFAULT_MISSING_DAYS)?.clamp(1, 3650))
 }
@@ -66,6 +79,8 @@ pub fn get(conn: &Connection) -> AppResult<Settings> {
         missing_days: missing_days(conn)?,
         script_timeout_secs: number(conn, SETTING_TIMEOUT, DEFAULT_TIMEOUT_SECS as i64)?.max(0),
         global_shortcut: shortcut(conn)?,
+        tour_seen: flag(conn, TOUR_SEEN_KEY)?,
+        tour_done: flag(conn, TOUR_DONE_KEY)?,
     })
 }
 
@@ -90,6 +105,14 @@ pub fn set(conn: &Connection, patch: &SettingsPatch) -> AppResult<Settings> {
     }
     if let Some(s) = &patch.global_shortcut {
         write(conn, SHORTCUT_KEY, &clean_shortcut(s)?)?;
+    }
+    for (key, value) in [
+        (TOUR_SEEN_KEY, patch.tour_seen),
+        (TOUR_DONE_KEY, patch.tour_done),
+    ] {
+        if let Some(v) = value {
+            write(conn, key, if v { "1" } else { "0" })?;
+        }
     }
     get(conn)
 }
@@ -153,6 +176,7 @@ mod tests {
                         missing_days: Some(7),
                         script_timeout_secs: Some(0),
                         global_shortcut: Some(" Alt + Space ".into()),
+                        ..Default::default()
                     },
                 )
             })
@@ -230,5 +254,36 @@ mod tests {
             Ok(())
         })
         .unwrap();
+    }
+
+    #[test]
+    fn the_tour_flags_live_in_the_database() {
+        let db = Db::open_in_memory().unwrap();
+        let s = db.blocking(|c| get(c)).unwrap();
+        assert!(!s.tour_seen && !s.tour_done);
+        let s = db
+            .blocking(|c| {
+                set(
+                    c,
+                    &SettingsPatch {
+                        tour_seen: Some(true),
+                        ..Default::default()
+                    },
+                )
+            })
+            .unwrap();
+        assert!(s.tour_seen && !s.tour_done);
+        let s = db
+            .blocking(|c| {
+                set(
+                    c,
+                    &SettingsPatch {
+                        tour_done: Some(true),
+                        ..Default::default()
+                    },
+                )
+            })
+            .unwrap();
+        assert!(s.tour_seen && s.tour_done);
     }
 }

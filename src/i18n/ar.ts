@@ -23,6 +23,8 @@ export const ar: Record<string, string> = {
   hours: "ساعات",
   script: "سكربت",
   scripts: "سكربتات",
+  workspace: "مساحة عمل",
+  workspaces: "مساحات عمل",
   note: "ملاحظة",
   notes: "ملاحظات",
   header: "ترويسة",
@@ -1241,4 +1243,49 @@ export const ar: Record<string, string> = {
     "أبقِ سكريبتات الفولدر في مكانها: لن ينقل Organize ملفاته. والفولدر مرتبط بمساحة العمل هذه.",
   "No scripts in {name} yet. A script joins it with a {header} header, or by sitting in a folder linked to it, or {save}.":
     "لا توجد سكريبتات في {name} بعد. ينضم السكريبت إليها بترويسة {header}، أو بوجوده في فولدر مرتبط بها، أو {save}.",
+  "Step 4: Files": "الخطوة 4: الملفات",
+  "{files} lists everything in this workspace's folders, found by name, type or tag. Right-click a file to pin it, tag it or show it in Finder.":
+    "يعرض {files} كل ما في فولدرات مساحة العمل هذه، ويمكنك إيجاده بالاسم أو النوع أو الوسم. انقر بزر الفأرة الأيمن على أي ملف لتثبيته أو وسمه أو إظهاره في Finder.",
+  "Qorvii only reads your folders. Nothing is moved, renamed or deleted unless you approve it.":
+    "يقرأ Qorvii فولدراتك فقط. لا يُنقل شيء ولا يُعاد تسميته ولا يُحذف إلا بموافقتك.",
+  "Step 5: Scripts": "الخطوة 5: السكريبتات",
+  "{scripts} finds the scripts in this workspace's folders, and lets you save the commands you type often. Run one with a click and watch its output live.":
+    "يعثر {scripts} على السكريبتات في فولدرات مساحة العمل هذه، ويتيح لك حفظ الأوامر التي تكتبها كثيرًا. شغّل أي منها بنقرة وتابع مخرجاته مباشرة.",
+  "Each workspace has its own {env} values, like HOST or BRANCH, and secrets such as tokens stay in the system Keychain, never in a file. The same script runs against the right company.":
+    "لكل مساحة عمل قيم {env} الخاصة بها، مثل HOST أو BRANCH، وتبقى الأسرار مثل الـ tokens في Keychain النظام، ولا تُكتب في أي ملف. فيعمل السكريبت نفسه على الشركة الصحيحة.",
+  "Step 6: Organize": "الخطوة 6: التنظيم",
+  "{organize} files into folders by rules you set, such as by type or date. It shows the whole plan first and moves nothing until you approve it.":
+    "يرتّب {organize} الملفات في فولدرات حسب قواعد تضعها، مثل النوع أو التاريخ. يعرض الخطة كاملة أولًا ولا ينقل شيئًا حتى توافق عليها.",
+  "Every move can be undone, and files in script folders are left where they are.":
+    "يمكن التراجع عن كل عملية نقل، وتبقى الملفات في فولدرات السكريبتات في أماكنها.",
+  "Step 7: Tasks and notes": "الخطوة 7: المهام والملاحظات",
+  "Tasks and notes live in the workspace too, next to its files and scripts. Give a task a priority and a due date, and Qorvii reminds you before it is due.":
+    "المهام والملاحظات أيضًا داخل مساحة العمل، بجانب ملفاتها وسكريبتاتها. حدّد لكل مهمة أولوية وموعدًا، وسيذكّرك Qorvii قبل حلوله.",
+  "The {overview} page gathers what needs you today in this workspace.":
+    "تجمع صفحة {overview} ما يحتاج انتباهك اليوم في مساحة العمل هذه.",
+  "Step 8: AI tools and settings":
+    "الخطوة 8: أدوات الذكاء الاصطناعي والإعدادات",
+  "Connect an AI tool, such as Claude, and it can read your workspaces and add tasks and notes to the right one for you. Everything stays on this computer.":
+    "اربط أداة ذكاء اصطناعي مثل Claude، فتستطيع قراءة مساحات عملك وإضافة المهام والملاحظات إلى المساحة الصحيحة نيابةً عنك. كل شيء يبقى على هذا الجهاز.",
+  "Theme, reminders and shortcuts are here too.":
+    "المظهر والتذكيرات والاختصارات هنا أيضًا.",
+  "Create a workspace first, in step 1.": "أنشئ مساحة عمل أولًا، في الخطوة 1.",
+  "Qorvii backup": "نسخة Qorvii الاحتياطية",
+  "Backup saved to {path}": "تم حفظ النسخة الاحتياطية في {path}",
+  Backup: "نسخة احتياطية",
+  "Save a copy of everything Qorvii keeps on this computer: workspaces, tasks, notes, folders, tags, pins, rules and settings. It is one file you can keep anywhere.":
+    "احفظ نسخة من كل ما يحتفظ به Qorvii على هذا الجهاز: مساحات العمل والمهام والملاحظات والفولدرات والوسوم والمثبّتات والقواعد والإعدادات. هي ملف واحد يمكنك الاحتفاظ به في أي مكان.",
+  "Secrets are not in it, because they stay in the system Keychain. To restore, quit Qorvii and replace the database file (its path is at the bottom of this page) with your backup, named qorvii.db.":
+    "الأسرار ليست فيها، لأنها تبقى في Keychain النظام. للاستعادة، أغلق Qorvii واستبدل ملف قاعدة البيانات (مساره أسفل هذه الصفحة) بنسختك الاحتياطية بعد تسميتها qorvii.db.",
+  "Back up now…": "احفظ نسخة الآن…",
+  "Restore from a backup…": "استعادة من نسخة احتياطية…",
+  "Restore this backup?": "استعادة هذه النسخة الاحتياطية؟",
+  "It holds {workspaces}, {tasks}, {notes} and {folders}.":
+    "تحتوي على {workspaces} و{tasks} و{notes} و{folders}.",
+  "Everything in Qorvii now is replaced by it, and Qorvii restarts. What you have now is kept first, in a file named qorvii.before-restore.db next to the database, in case you change your mind. Your files on disk are not touched.":
+    "سيُستبدل كل ما في Qorvii الآن بها، ثم يُعاد تشغيل Qorvii. ما لديك الآن يُحفظ أولًا في ملف اسمه qorvii.before-restore.db بجانب قاعدة البيانات، تحسبًا لتغيير رأيك. ملفاتك على القرص لا تُمسّ.",
+  "Replace and restart": "استبدل وأعد التشغيل",
+  "Restoring…": "جارٍ الاستعادة…",
+  "Secrets are not in it, because they stay in the system Keychain: enter them again after restoring.":
+    "الأسرار ليست فيها، لأنها تبقى في Keychain النظام: أدخلها مجددًا بعد الاستعادة.",
 };

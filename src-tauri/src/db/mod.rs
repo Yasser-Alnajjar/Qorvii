@@ -6,7 +6,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OpenFlags};
+use serde::Serialize;
 
 use crate::error::{AppError, AppResult};
 
@@ -30,6 +31,97 @@ const MIGRATIONS: &[&str] = &[
 ];
 
 pub const FILE_NAME: &str = "qorvii.db";
+/// A backup the person chose to restore, waiting for the next start: the
+/// running app can't swap its own database, so it is applied when it opens.
+pub const PENDING_RESTORE: &str = "restore.pending.db";
+/// What the database held just before a restore, kept in case it was a mistake.
+pub const BEFORE_RESTORE: &str = "qorvii.before-restore.db";
+/// A backup that could not be applied at start, left for the person to look at.
+const FAILED_RESTORE: &str = "restore.failed.db";
+
+/// What a backup file holds, to show before it replaces anything.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BackupInfo {
+    pub workspaces: i64,
+    pub tasks: i64,
+    pub notes: i64,
+    pub folders: i64,
+}
+
+fn not_a_backup() -> AppError {
+    AppError::Invalid("That file isn't a Qorvii backup".into())
+}
+
+/// Checks that `path` is a whole Qorvii database this version can use, and
+/// says what is in it. Reads only: nothing is changed.
+pub fn inspect_backup(path: &Path) -> AppResult<BackupInfo> {
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .map_err(|_| not_a_backup())?;
+    // Some indexes use the app's own functions, which a check or a copy needs.
+    configure(&conn).map_err(|_| not_a_backup())?;
+    let version: i64 = conn
+        .pragma_query_value(None, "user_version", |r| r.get(0))
+        .map_err(|_| not_a_backup())?;
+    if version == 0 {
+        return Err(not_a_backup());
+    }
+    if version as usize > MIGRATIONS.len() {
+        return Err(AppError::Invalid(
+            "That backup was made by a newer Qorvii. Update Qorvii first, then restore it".into(),
+        ));
+    }
+    let count = |table: &str| -> AppResult<i64> {
+        conn.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+            .map_err(|_| not_a_backup())
+    };
+    let info = BackupInfo {
+        workspaces: count("workspaces")?,
+        tasks: count("tasks")?,
+        notes: count("notes")?,
+        folders: count("roots")?,
+    };
+    let check: String = conn
+        .query_row("PRAGMA quick_check", [], |r| r.get(0))
+        .map_err(|_| not_a_backup())?;
+    if check != "ok" {
+        return Err(AppError::Invalid("That backup file is damaged".into()));
+    }
+    Ok(info)
+}
+
+/// If a restore is waiting in `dir`, copies it into the database there. It is
+/// copied page by page into the existing file (not swapped for it), so other
+/// Qorvii processes that have the database open, such as AI tools' MCP
+/// servers, see the restored data too. Returns whether one was applied.
+pub fn apply_pending_restore(dir: &Path) -> AppResult<bool> {
+    let pending = dir.join(PENDING_RESTORE);
+    if !pending.exists() {
+        return Ok(false);
+    }
+    let applied = (|| -> AppResult<()> {
+        inspect_backup(&pending)?;
+        let from = Connection::open_with_flags(&pending, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let mut to = Connection::open(dir.join(FILE_NAME))?;
+        to.busy_timeout(std::time::Duration::from_secs(10))?;
+        rusqlite::backup::Backup::new(&from, &mut to)?.run_to_completion(
+            256,
+            std::time::Duration::from_millis(50),
+            None,
+        )?;
+        to.pragma_update(None, "journal_mode", "WAL")?;
+        Ok(())
+    })();
+    match applied {
+        Ok(()) => {
+            std::fs::remove_file(&pending)?;
+            Ok(true)
+        }
+        Err(e) => {
+            let _ = std::fs::rename(&pending, dir.join(FAILED_RESTORE));
+            Err(e)
+        }
+    }
+}
 
 #[derive(Clone)]
 pub struct Db {
@@ -73,6 +165,70 @@ impl Db {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// Gets `backup` ready to replace everything at the next start. What is in
+    /// the database now is saved first, beside it, in case this was a mistake.
+    pub fn stage_restore(&self, backup: &Path) -> AppResult<BackupInfo> {
+        let dir = self.path.parent().ok_or_else(not_a_backup)?.to_path_buf();
+        if std::fs::canonicalize(backup).ok() == std::fs::canonicalize(&self.path).ok() {
+            return Err(AppError::Invalid(
+                "Pick a backup file, not the database Qorvii is using".into(),
+            ));
+        }
+        let info = inspect_backup(backup)?;
+        self.backup_to(&dir.join(BEFORE_RESTORE))?;
+        // A clean single file, even if the backup came with a journal beside it.
+        let pending = dir.join(PENDING_RESTORE);
+        let _ = std::fs::remove_file(&pending);
+        let from = Connection::open_with_flags(backup, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        configure(&from)?;
+        from.execute("VACUUM INTO ?1", [pending.to_string_lossy().as_ref()])?;
+        Ok(info)
+    }
+
+    /// Saves a consistent copy of the whole database to `dest`, while the app
+    /// keeps running. The copy is written beside `dest` and moved into place, so
+    /// a failed backup never leaves a half-written file where a good one was.
+    pub fn backup_to(&self, dest: &Path) -> AppResult<()> {
+        if self.path == Path::new(":memory:") {
+            return Err(AppError::Invalid(
+                "There is no database file to back up".into(),
+            ));
+        }
+        let same = match (
+            std::fs::canonicalize(dest),
+            std::fs::canonicalize(&self.path),
+        ) {
+            (Ok(a), Ok(b)) => a == b,
+            _ => dest == self.path,
+        };
+        if same {
+            return Err(AppError::Invalid(
+                "Pick another file: that one is the database Qorvii is using".into(),
+            ));
+        }
+        let dir = dest
+            .parent()
+            .ok_or_else(|| AppError::Invalid("That file has no folder".into()))?;
+        let part = dir.join(format!(
+            ".{}.partial",
+            dest.file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("backup")
+        ));
+        let _ = std::fs::remove_file(&part);
+        let copied = self
+            .conn
+            .lock()?
+            .execute("VACUUM INTO ?1", [part.to_string_lossy().as_ref()])
+            .map(|_| ())
+            .map_err(AppError::from)
+            .and_then(|()| std::fs::rename(&part, dest).map_err(AppError::from));
+        if copied.is_err() {
+            let _ = std::fs::remove_file(&part);
+        }
+        copied
     }
 
     /// Runs `f` with the connection on the current thread. For code that is
@@ -384,5 +540,108 @@ mod tests {
         let db = Db::open_in_memory().unwrap();
         let v = tauri::async_runtime::block_on(db.call(|c| Ok(schema_version(c)?))).unwrap();
         assert_eq!(v as usize, MIGRATIONS.len());
+    }
+
+    #[test]
+    fn a_backup_is_a_whole_database_that_opens_on_its_own() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(&dir.path().join("live")).unwrap();
+        db.blocking(|c| {
+            c.execute("INSERT INTO workspaces (name) VALUES ('Example Co')", [])?;
+            Ok(())
+        })
+        .unwrap();
+        let dest = dir.path().join("copy.db");
+        db.backup_to(&dest).unwrap();
+
+        let copy = Connection::open(&dest).unwrap();
+        let name: String = copy
+            .query_row("SELECT name FROM workspaces", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(name, "Example Co");
+        let version: i64 = copy
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        assert_eq!(version as usize, MIGRATIONS.len());
+        // Nothing is left beside it, and a second backup replaces the first.
+        db.backup_to(&dest).unwrap();
+        let left: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .filter_map(|e| e.ok().map(|e| e.file_name().to_string_lossy().into_owned()))
+            .filter(|n| n.starts_with('.'))
+            .collect();
+        assert!(left.is_empty(), "{left:?}");
+        // The live database can't be overwritten by its own backup.
+        assert!(db.backup_to(db.path()).is_err());
+    }
+
+    #[test]
+    fn a_restore_replaces_the_database_at_the_next_start_and_keeps_what_was_there() {
+        let dir = tempfile::tempdir().unwrap();
+        let live = dir.path().join("live");
+        let db = Db::open(&live).unwrap();
+        db.blocking(|c| {
+            c.execute("INSERT INTO workspaces (name) VALUES ('Before')", [])?;
+            Ok(())
+        })
+        .unwrap();
+        let backup = dir.path().join("b.db");
+        db.backup_to(&backup).unwrap();
+        db.blocking(|c| {
+            c.execute("INSERT INTO workspaces (name) VALUES ('After')", [])?;
+            Ok(())
+        })
+        .unwrap();
+
+        let info = db.stage_restore(&backup).unwrap();
+        assert_eq!(info.workspaces, 1);
+        // Nothing changes until the next start.
+        let names = |db: &Db| -> Vec<String> {
+            db.blocking(|c| {
+                let mut s = c.prepare("SELECT name FROM workspaces ORDER BY id")?;
+                Ok(s.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?)
+            })
+            .unwrap()
+        };
+        assert_eq!(names(&db), ["Before", "After"]);
+        drop(db);
+
+        assert!(apply_pending_restore(&live).unwrap());
+        assert!(!live.join(PENDING_RESTORE).exists());
+        let db = Db::open(&live).unwrap();
+        assert_eq!(names(&db), ["Before"]);
+        // What was there is still around, whole.
+        let kept = Connection::open(live.join(BEFORE_RESTORE)).unwrap();
+        let n: i64 = kept
+            .query_row("SELECT count(*) FROM workspaces", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 2);
+        // Nothing waiting: nothing happens.
+        assert!(!apply_pending_restore(&live).unwrap());
+    }
+
+    #[test]
+    fn only_a_qorvii_backup_can_be_restored() {
+        let dir = tempfile::tempdir().unwrap();
+        let text = dir.path().join("notes.db");
+        std::fs::write(&text, "not a database at all").unwrap();
+        assert!(inspect_backup(&text).is_err());
+        let other = dir.path().join("other.db");
+        Connection::open(&other)
+            .unwrap()
+            .execute_batch("CREATE TABLE t (x); PRAGMA user_version = 3;")
+            .unwrap();
+        assert!(inspect_backup(&other).is_err());
+        let newer = dir.path().join("newer.db");
+        let c = Db::open(&dir.path().join("n")).unwrap();
+        c.backup_to(&newer).unwrap();
+        Connection::open(&newer)
+            .unwrap()
+            .pragma_update(None, "user_version", MIGRATIONS.len() as i64 + 1)
+            .unwrap();
+        let err = inspect_backup(&newer).unwrap_err().to_string();
+        assert!(err.contains("newer Qorvii"), "{err}");
+        // The live database can't be its own backup.
+        assert!(c.stage_restore(c.path()).is_err());
     }
 }
